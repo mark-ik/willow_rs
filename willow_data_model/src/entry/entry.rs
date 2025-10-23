@@ -61,7 +61,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 ///     .payload_length(17)
 ///     .build().unwrap();
 ///
-/// assert_eq!(*entry.subspace_id(), "alfie");
+/// assert_eq!(*entry.wdm_subspace_id(), "alfie");
 ///
 /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
 /// assert!(newer.prunes(&entry));
@@ -119,7 +119,7 @@ where
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*entry.subspace_id(), "alfie");
+    /// assert_eq!(*entry.wdm_subspace_id(), "alfie");
     /// ```
     pub fn builder() -> EntryBuilder<MCL, MCC, MPL, N, S, PD> {
         EntryBuilder::create_empty()
@@ -144,7 +144,7 @@ where
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*first_entry.payload_digest(), "some_hash");
+    /// assert_eq!(*first_entry.wdm_payload_digest(), "some_hash");
     ///
     /// let second_entry = Entry::prefilled_builder(&first_entry)
     ///     .timestamp(67890)
@@ -152,7 +152,7 @@ where
     ///     .payload_length(4)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*second_entry.payload_digest(), "another_hash");
+    /// assert_eq!(*second_entry.wdm_payload_digest(), "another_hash");
     /// ```
     pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<MCL, MCC, MPL, N, S, PD>
     where
@@ -451,7 +451,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// let entry = Entry::builder()
     ///     .namespace_id("family")
     ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b"])?)
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b"])?)
     ///     .timestamp(12345)
     ///     .payload_digest("b")
     ///     .payload_length(17)
@@ -462,12 +462,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// assert!(newer.prunes(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a"])?).build().unwrap();
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a"])?).build().unwrap();
     /// assert!(!entry.prunes(&newer_and_prefix));
     /// assert!(newer_and_prefix.prunes(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b", "c"])?).build().unwrap();
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b", b"c"])?).build().unwrap();
     /// assert!(!entry.prunes(&newer_and_extension));
     /// assert!(!newer_and_extension.prunes(&entry));
     ///
@@ -519,7 +519,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// let entry = Entry::builder()
     ///     .namespace_id("family")
     ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b"])?)
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b"])?)
     ///     .timestamp(12345)
     ///     .payload_digest("b")
     ///     .payload_length(17)
@@ -530,12 +530,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// assert!(!newer.is_pruned_by(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a"])?).build().unwrap();
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a"])?).build().unwrap();
     /// assert!(entry.is_pruned_by(&newer_and_prefix));
     /// assert!(!newer_and_prefix.is_pruned_by(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b", "c"])?).build().unwrap();
+    ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b", b"c"])?).build().unwrap();
     /// assert!(!entry.is_pruned_by(&newer_and_extension));
     /// assert!(!newer_and_extension.is_pruned_by(&entry));
     ///

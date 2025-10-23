@@ -61,7 +61,7 @@ impl<const MCL: usize> Component<MCL> {
     /// Returns the raw bytes of the component.
     ///
     /// ```
-    /// use willow25::prelude::*;
+    /// use willow_data_model::prelude::*;
     /// assert_eq!(Component::<3>::new(b"yay").unwrap().as_bytes(), b"yay");
     /// ```
     pub fn as_bytes(&self) -> &[u8] {
@@ -173,7 +173,7 @@ impl<const MCL: usize> OwnedComponent<MCL> {
     /// Returns the raw bytes of the component.
     ///
     /// ```
-    /// use willow25::prelude::*;
+    /// use willow_data_model::prelude::*;
     /// assert_eq!(OwnedComponent::<3>::new(b"yay").unwrap().as_bytes(), b"yay");
     /// ```
     pub fn as_bytes(&self) -> &[u8] {

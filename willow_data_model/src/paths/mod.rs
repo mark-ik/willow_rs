@@ -319,18 +319,18 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     /// use willow_data_model::prelude::*;
     /// // Ok
-    /// let path = Path::<12, 3, 30>::from_slices(&["alfie", "notes"]).unwrap();
+    /// let path = Path::<12, 3, 30>::from_slices(&[b"alfie", b"notes"]).unwrap();
     ///
     /// // Err
-    /// let result1 = Path::<12, 3, 30>::from_slices(&["themaxpath", "lengthis30", "thisislonger"]);
+    /// let result1 = Path::<12, 3, 30>::from_slices(&[b"themaxpath", b"lengthis30", b"thisislonger"]);
     /// assert_eq!(result1, Err(PathError::PathTooLong));
     ///
     /// // Err
-    /// let result2 = Path::<12, 3, 30>::from_slices(&["too", "many", "components", "error"]);
+    /// let result2 = Path::<12, 3, 30>::from_slices(&[b"too", b"many", b"components", b"error"]);
     /// assert_eq!(result2, Err(PathError::TooManyComponents));
     ///
     /// // Err
-    /// let result3 = Path::<12, 3, 30>::from_slices(&["overencumbered"]);
+    /// let result3 = Path::<12, 3, 30>::from_slices(&[b"overencumbered"]);
     /// assert_eq!(result3, Err(PathError::ComponentTooLong));
     /// ```
     pub fn from_slices(slices: &[&[u8]]) -> Result<Self, PathError> {
@@ -1186,7 +1186,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> GreatestElement for P
     ///
     /// ```
     /// use willow_data_model::prelude::*;
-    /// let p = Path::<4, 4, 4>::maximum();
+    /// use order_theory::GreatestElement;
+    ///
+    /// let p = Path::<4, 4, 4>::greatest();
     /// assert_eq!(p.component_count(), 4);
     /// assert_eq!(p.component(0).unwrap().as_ref(), &[255, 255, 255, 255]);
     /// assert!(p.component(1).unwrap().is_empty());
@@ -1233,13 +1235,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path
     ///
     /// ```
     /// use willow_data_model::prelude::*;
+    /// use order_theory::TrySuccessor;
     ///
     /// let p: Path<3, 3, 3> = Path::from_slices(&[
     ///     [255].as_slice(),
     ///     [9, 255].as_slice(),
     ///     [].as_slice(),
     /// ])?;
-    /// assert_eq!(p.successor(), Some(Path::from_slices(&[
+    /// assert_eq!(p.try_successor(), Some(Path::from_slices(&[
     ///     [255].as_slice(),
     ///     [10].as_slice(),
     /// ])?));
