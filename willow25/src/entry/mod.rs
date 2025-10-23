@@ -1,4 +1,16 @@
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
+
+pub use willow_data_model::entry::Timestamp;
+
+mod keylike;
+pub use keylike::*;
+
+mod entry;
+pub use entry::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct NamespaceId([u8; 32]);
 
 impl From<[u8; 32]> for NamespaceId {
@@ -16,7 +28,8 @@ impl NamespaceId {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct SubspaceId([u8; 32]);
 
 impl From<[u8; 32]> for SubspaceId {
@@ -34,7 +47,8 @@ impl SubspaceId {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PayloadDigest([u8; 32]);
 
 impl From<[u8; 32]> for PayloadDigest {
@@ -51,3 +65,11 @@ impl PayloadDigest {
         &self.0
     }
 }
+
+// impl anyhash::BuildHasher<PayloadDigest> for () {
+//     type Hasher = !;
+
+//     fn build_hasher(&self) -> Self::Hasher {
+//         todo!()
+//     }
+// }

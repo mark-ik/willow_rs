@@ -21,6 +21,7 @@ use crate::MCL;
 ///
 /// Most of the time, you might be working with [`Paths`](crate::prelude::Path) and will have no need to directly interact with individual components.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(transparent)]
 pub struct Component(wdm::Component<MCL>);
 
 impl Component {
@@ -100,6 +101,13 @@ impl AsRef<wdm::Component<MCL>> for Component {
     }
 }
 
+impl AsRef<Component> for wdm::Component<MCL> {
+    fn as_ref(&self) -> &Component {
+        // Safe because `Component` is `#[rep(transparent)]`.
+        unsafe { &*(self as *const Self as *const Component) }
+    }
+}
+
 impl Borrow<[u8]> for Component {
     fn borrow(&self) -> &[u8] {
         self.0.borrow()
@@ -122,6 +130,7 @@ impl fmt::Display for Component {
 ///
 /// This type enforces a const-generic [maximum component length](https://willowprotocol.org/specs/data-model/index.html#max_component_length). Use the [`AsRef`], [`Deref`], or [`Borrow`] implementation to access the wrapped immutable byte slice.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(transparent)]
 pub struct OwnedComponent(pub(crate) wdm::OwnedComponent<MCL>);
 
 impl OwnedComponent {
@@ -196,6 +205,13 @@ impl OwnedComponent {
 impl AsRef<wdm::OwnedComponent<MCL>> for OwnedComponent {
     fn as_ref(&self) -> &wdm::OwnedComponent<MCL> {
         &self.0
+    }
+}
+
+impl AsRef<OwnedComponent> for wdm::OwnedComponent<MCL> {
+    fn as_ref(&self) -> &OwnedComponent {
+        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
+        unsafe { &*(self as *const Self as *const OwnedComponent) }
     }
 }
 

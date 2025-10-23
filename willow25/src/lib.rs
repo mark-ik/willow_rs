@@ -112,7 +112,7 @@ pub use willow25_macros::path_internal;
 pub mod entry;
 pub mod paths;
 
-/// A “prelude” for crates using the `willlow25` crate.
+/// A “prelude” for crates using the `willow25` crate.
 ///
 /// This prelude is similar to the standard library’s prelude in that you’ll almost always want to import its entire contents, but unlike the standard library’s prelude you’ll have to do so manually:
 ///
@@ -122,10 +122,11 @@ pub mod paths;
 pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
+    pub use super::entry::*;
     pub use super::paths::*;
     pub use super::{MCC, MCL, MPL};
     pub use willow_data_model::prelude::{
-        InvalidComponentError, PathError, PathFromComponentsError,
+        EntryBuilderError, InvalidComponentError, PathError, PathFromComponentsError,
     };
 }
 

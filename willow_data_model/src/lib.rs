@@ -18,6 +18,8 @@ pub mod entry;
 ///
 /// The prelude may grow over time.
 pub mod prelude {
-    pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
+    pub use super::entry::{
+        Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt, Keylike, Timestamp,
+    };
     pub use super::paths::*;
 }

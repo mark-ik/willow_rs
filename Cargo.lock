@@ -271,7 +271,9 @@ dependencies = [
 name = "willow25"
 version = "0.1.0"
 dependencies = [
+ "anyhash",
  "arbitrary",
+ "derive_builder",
  "order_theory",
  "willow25_macros",
  "willow_data_model",

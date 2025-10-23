@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use anyhash::{BuildHasher, Hasher, HasherWrite};
+// use anyhash::{BuildHasher, Hasher, HasherWrite};
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -11,34 +11,18 @@ use crate::prelude::*;
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     EntryBuilder<MCL, MCC, MPL, N, S, PD>
 {
-    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
-    ///
-    /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `PD`). Its [`Default`] impl provides the initial state of the hasher.
-    pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self
-    where
-        (): BuildHasher<PD>,
-    {
-        let new = self;
-
-        let mut hasher = ().build_hasher();
-        hasher.write(payload.as_ref());
-        new.payload_digest = Some(hasher.finish());
-
-        new.payload_length = Some(payload.as_ref().len() as u64);
-
-        new
-    }
-
     // /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
     // ///
     // /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `PD`). Its [`Default`] impl provides the initial state of the hasher.
-    // pub fn payload<Payload: AsRef<[u8]>, H>(&mut self, payload: Payload) -> &mut Self
+    // ///
+    // /// [TODO] example
+    // pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self
     // where
-    //     H: Default + HasherWrite + Hasher<PD>,
+    //     (): BuildHasher<PD>,
     // {
     //     let new = self;
 
-    //     let mut hasher = H::default();
+    //     let mut hasher = ().build_hasher();
     //     hasher.write(payload.as_ref());
     //     new.payload_digest = Some(hasher.finish());
 
@@ -180,12 +164,12 @@ where
         let mut builder = Self::builder();
 
         builder
-            .namespace_id(source.namespace_id().clone())
-            .subspace_id(source.subspace_id().clone())
-            .path(source.path().clone())
-            .timestamp(source.timestamp())
-            .payload_digest(source.payload_digest().clone())
-            .payload_length(source.payload_length());
+            .namespace_id(source.wdm_namespace_id().clone())
+            .subspace_id(source.wdm_subspace_id().clone())
+            .path(source.wdm_path().clone())
+            .timestamp(source.wdm_timestamp())
+            .payload_digest(source.wdm_payload_digest().clone())
+            .payload_length(source.wdm_payload_length());
 
         builder
     }
@@ -194,11 +178,11 @@ where
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Keylike<MCL, MCC, MPL, S>
     for Entry<MCL, MCC, MPL, N, S, PD>
 {
-    fn subspace_id(&self) -> &S {
+    fn wdm_subspace_id(&self) -> &S {
         &self.subspace_id
     }
 
-    fn path(&self) -> &Path<MCL, MCC, MPL> {
+    fn wdm_path(&self) -> &Path<MCL, MCC, MPL> {
         &self.path
     }
 }
@@ -206,19 +190,19 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Keylike<MCL
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
 {
-    fn namespace_id(&self) -> &N {
+    fn wdm_namespace_id(&self) -> &N {
         &self.namespace_id
     }
 
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.timestamp
     }
 
-    fn payload_length(&self) -> u64 {
+    fn wdm_payload_length(&self) -> u64 {
         self.payload_length
     }
 
-    fn payload_digest(&self) -> &PD {
+    fn wdm_payload_digest(&self) -> &PD {
         &self.payload_digest
     }
 }
@@ -239,21 +223,21 @@ pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, 
     Keylike<MCL, MCC, MPL, S>
 {
     /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
-    fn namespace_id(&self) -> &N;
+    fn wdm_namespace_id(&self) -> &N;
 
     /// Returns the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of `self`.
-    fn timestamp(&self) -> Timestamp;
+    fn wdm_timestamp(&self) -> Timestamp;
 
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
-    fn payload_length(&self) -> u64;
+    fn wdm_payload_length(&self) -> u64;
 
     /// Returns the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of `self`.
-    fn payload_digest(&self) -> &PD;
+    fn wdm_payload_digest(&self) -> &PD;
 }
 
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
-/// This trait is automatically implememnted by all types implmenting [`Entrylikes`](Entrylike).
+/// This trait is automatically implemented by all types implmenting [`Entrylikes`](Entrylike).
 pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
     Entrylike<MCL, MCC, MPL, N, S, PD>
 {
@@ -287,12 +271,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         S: PartialEq,
         PD: PartialEq,
     {
-        return self.namespace_id() == other.namespace_id()
-            && self.subspace_id() == other.subspace_id()
-            && self.path() == other.path()
-            && self.timestamp() == other.timestamp()
-            && self.payload_digest() == other.payload_digest()
-            && self.payload_length() == other.payload_length();
+        return self.wdm_namespace_id() == other.wdm_namespace_id()
+            && self.wdm_subspace_id() == other.wdm_subspace_id()
+            && self.wdm_path() == other.wdm_path()
+            && self.wdm_timestamp() == other.wdm_timestamp()
+            && self.wdm_payload_digest() == other.wdm_payload_digest()
+            && self.wdm_payload_length() == other.wdm_payload_length();
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].
@@ -341,11 +325,13 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         PD: Ord,
     {
-        self.timestamp().cmp(&other.timestamp()).then_with(|| {
-            self.payload_digest()
-                .cmp(other.payload_digest())
-                .then_with(|| self.payload_length().cmp(&other.payload_length()))
-        })
+        self.wdm_timestamp()
+            .cmp(&other.wdm_timestamp())
+            .then_with(|| {
+                self.wdm_payload_digest()
+                    .cmp(other.wdm_payload_digest())
+                    .then_with(|| self.wdm_payload_length().cmp(&other.wdm_payload_length()))
+            })
     }
 
     /// Returns whether this entry is strictly [newer](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_older_than`].
@@ -505,9 +491,9 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         PD: Ord,
     {
         self.is_newer_than(other)
-            && self.namespace_id() == other.namespace_id()
-            && self.subspace_id() == other.subspace_id()
-            && self.path().is_prefix_of(other.path())
+            && self.wdm_namespace_id() == other.wdm_namespace_id()
+            && self.wdm_subspace_id() == other.wdm_subspace_id()
+            && self.wdm_path().is_prefix_of(other.wdm_path())
     }
 
     /// Returns whether this entry would be [prefix pruned](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) by another entry.

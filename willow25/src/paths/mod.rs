@@ -60,6 +60,7 @@ pub use crate::path;
 /// # Ok::<(), PathError>(())
 /// ```
 #[derive(Clone)]
+#[repr(transparent)]
 pub struct Path(pub(crate) wdm::Path<MCL, MCC, MPL>);
 
 /// The default [`Path`] is the empty [`Path`].
@@ -854,6 +855,13 @@ impl Path {
 impl AsRef<wdm::Path<MCL, MCC, MPL>> for Path {
     fn as_ref(&self) -> &wdm::Path<MCL, MCC, MPL> {
         &self.0
+    }
+}
+
+impl AsRef<Path> for wdm::Path<MCL, MCC, MPL> {
+    fn as_ref(&self) -> &Path {
+        // Safe because `Path` is `#[rep(transparent)]`.
+        unsafe { &*(self as *const Self as *const Path) }
     }
 }
 

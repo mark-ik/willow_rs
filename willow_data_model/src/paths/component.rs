@@ -9,6 +9,7 @@ use bytes::Bytes;
 ///
 /// This is an *unsized* type, meaning that it must always be used behind a pointer like `&` or [`Box`].
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(transparent)]
 pub struct Component<const MCL: usize>([u8]);
 
 impl<const MCL: usize> Component<MCL> {
