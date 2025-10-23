@@ -925,7 +925,9 @@ impl GreatestElement for Path {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// let p = Path::maximum();
+    /// use order_theory::GreatestElement;
+    ///
+    /// let p = Path::greatest();
     /// assert_eq!(p.component_count(), 4096);
     /// assert_eq!(p.component(0).unwrap().as_ref().len(), 4096);
     /// assert!(p.component(1).unwrap().is_empty());

@@ -93,17 +93,18 @@ impl EntryBuilder {
 /// # Example
 ///
 /// ```
-/// use willow_data_model::prelude::*;
+/// use willow25::prelude::*;
 ///
 /// let entry = Entry::builder()
-///     .namespace_id("family")
-///     .subspace_id("alfie")
+///     .namespace_id([0; 32].into())
+///     .subspace_id([1; 32].into())
 ///     .path(path!("/vacation/plan"))
 ///     .timestamp(12345)
-///     .payload("Let's see all the sights!")
+///     .payload_digest([77; 32].into())
+///     .payload_length(17)
 ///     .build().unwrap();
 ///
-/// assert_eq!(*entry.subspace_id(), "alfie");
+/// assert_eq!(*entry.subspace_id(), [1; 32].into());
 ///
 /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
 /// assert!(newer.prunes(&entry));
@@ -121,30 +122,30 @@ impl Entry {
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// // Supplying incomplete data errors.
     /// assert!(
     ///     Entry::builder()
-    ///     .path(Path::<4, 4, 4>::new())
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .payload_digest("some_hash")
+    ///     .path(path!(""))
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .payload_digest([77; 32].into())
     ///     // timestamp and payload_length are missing!
     ///     .build().is_err()
     /// );
     ///
     /// // Supplying all necessary data yields an entry.
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("some_hash")
+    ///     .payload_digest([77; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*entry.subspace_id(), "alfie");
+    /// assert_eq!(*entry.subspace_id(), [1; 32].into());
     /// ```
     pub fn builder() -> EntryBuilder {
         EntryBuilder(wdm::Entry::builder())
@@ -157,27 +158,27 @@ impl Entry {
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// // Supplying all necessary data yields an entry.
     /// let first_entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("some_hash")
+    ///     .payload_digest([77; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*first_entry.payload_digest(), "some_hash");
+    /// assert_eq!(*first_entry.payload_digest(), [77; 32].into());
     ///
     /// let second_entry = Entry::prefilled_builder(&first_entry)
     ///     .timestamp(67890)
-    ///     .payload_digest("another_hash")
+    ///     .payload_digest([78; 32].into())
     ///     .payload_length(4)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(*second_entry.payload_digest(), "another_hash");
+    /// assert_eq!(*second_entry.payload_digest(), [78; 32].into());
     /// ```
     pub fn prefilled_builder<E>(source: &E) -> EntryBuilder
     where
@@ -293,15 +294,14 @@ pub trait EntrylikeExt: Entrylike {
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -331,14 +331,14 @@ pub trait EntrylikeExt: Entrylike {
     ///
     /// ```
     /// use core::cmp::Ordering;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -347,7 +347,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
     /// assert_eq!(entry.cmp_recency(&lesser_timestamp), Ordering::Greater);
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
     /// assert_eq!(entry.cmp_recency(&lesser_digest), Ordering::Greater);
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
@@ -356,7 +356,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
     /// assert_eq!(entry.cmp_recency(&greater_timestamp), Ordering::Less);
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
     /// assert_eq!(entry.cmp_recency(&greater_digest), Ordering::Less);
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
@@ -382,15 +382,14 @@ pub trait EntrylikeExt: Entrylike {
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -399,7 +398,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
     /// assert!(entry.is_newer_than(&lesser_timestamp));
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
     /// assert!(entry.is_newer_than(&lesser_digest));
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
@@ -408,7 +407,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
     /// assert!(!entry.is_newer_than(&greater_timestamp));
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
     /// assert!(!entry.is_newer_than(&greater_digest));
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
@@ -428,15 +427,14 @@ pub trait EntrylikeExt: Entrylike {
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -445,7 +443,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
     /// assert!(!entry.is_older_than(&lesser_timestamp));
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
     /// assert!(!entry.is_older_than(&lesser_digest));
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
@@ -454,7 +452,7 @@ pub trait EntrylikeExt: Entrylike {
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
     /// assert!(entry.is_older_than(&greater_timestamp));
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
     /// assert!(entry.is_older_than(&greater_digest));
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
@@ -484,15 +482,14 @@ pub trait EntrylikeExt: Entrylike {
     ///
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b"])?)
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/a/b"))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -501,22 +498,22 @@ pub trait EntrylikeExt: Entrylike {
     /// assert!(newer.prunes(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a"])?).build().unwrap();
+    ///     .path(path!("/a")).build().unwrap();
     /// assert!(!entry.prunes(&newer_and_prefix));
     /// assert!(newer_and_prefix.prunes(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b", "c"])?).build().unwrap();
+    ///     .path(path!("/a/b/c")).build().unwrap();
     /// assert!(!entry.prunes(&newer_and_extension));
     /// assert!(!newer_and_extension.prunes(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
-    ///     .namespace_id("bookclub").build().unwrap();
+    ///     .namespace_id([17; 32].into()).build().unwrap();
     /// assert!(!entry.prunes(&newer_but_unrelated_namespace));
     /// assert!(!newer_but_unrelated_namespace.prunes(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
-    ///     .subspace_id("betty").build().unwrap();
+    ///     .subspace_id([3; 32].into()).build().unwrap();
     /// assert!(!entry.prunes(&newer_but_unrelated_subspace));
     /// assert!(!newer_but_unrelated_subspace.prunes(&entry));
     /// # Ok::<(), PathError>(())
@@ -549,15 +546,14 @@ pub trait EntrylikeExt: Entrylike {
     ///
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b"])?)
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/a/b"))
     ///     .timestamp(12345)
-    ///     .payload_digest("b")
+    ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
@@ -566,22 +562,22 @@ pub trait EntrylikeExt: Entrylike {
     /// assert!(!newer.is_pruned_by(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a"])?).build().unwrap();
+    ///     .path(path!("/a")).build().unwrap();
     /// assert!(entry.is_pruned_by(&newer_and_prefix));
     /// assert!(!newer_and_prefix.is_pruned_by(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(Path::<4, 4, 4>::from_slices(&["a", "b", "c"])?).build().unwrap();
+    ///     .path(path!("/a/b/c")).build().unwrap();
     /// assert!(!entry.is_pruned_by(&newer_and_extension));
     /// assert!(!newer_and_extension.is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
-    ///     .namespace_id("bookclub").build().unwrap();
+    ///     .namespace_id([17; 32].into()).build().unwrap();
     /// assert!(!entry.is_pruned_by(&newer_but_unrelated_namespace));
     /// assert!(!newer_but_unrelated_namespace.is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
-    ///     .subspace_id("betty").build().unwrap();
+    ///     .subspace_id([3; 32].into()).build().unwrap();
     /// assert!(!entry.is_pruned_by(&newer_but_unrelated_subspace));
     /// assert!(!newer_but_unrelated_subspace.is_pruned_by(&entry));
     /// # Ok::<(), PathError>(())
