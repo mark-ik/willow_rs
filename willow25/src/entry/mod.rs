@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -9,9 +11,20 @@ pub use keylike::*;
 mod entry;
 pub use entry::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+/// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+///
+/// This is a thin wrapper around `[u8; 32]`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct NamespaceId([u8; 32]);
+
+impl fmt::Debug for NamespaceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("NamespaceId")
+            .field(&HexFormatter(self.0))
+            .finish()
+    }
+}
 
 impl From<[u8; 32]> for NamespaceId {
     fn from(value: [u8; 32]) -> Self {
@@ -28,9 +41,20 @@ impl NamespaceId {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+/// The type of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+///
+/// This is a thin wrapper around `[u8; 32]`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct SubspaceId([u8; 32]);
+
+impl fmt::Debug for SubspaceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SubspaceId")
+            .field(&HexFormatter(self.0))
+            .finish()
+    }
+}
 
 impl From<[u8; 32]> for SubspaceId {
     fn from(value: [u8; 32]) -> Self {
@@ -47,9 +71,20 @@ impl SubspaceId {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+/// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+///
+/// This is a thin wrapper around `[u8; 32]`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PayloadDigest([u8; 32]);
+
+impl fmt::Debug for PayloadDigest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("PayloadDigest")
+            .field(&HexFormatter(self.0))
+            .finish()
+    }
+}
 
 impl From<[u8; 32]> for PayloadDigest {
     fn from(value: [u8; 32]) -> Self {
@@ -73,3 +108,13 @@ impl PayloadDigest {
 //         todo!()
 //     }
 // }
+
+struct HexFormatter<const N: usize>([u8; N]);
+
+impl<const N: usize> fmt::Debug for HexFormatter<N> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut buffer = const_hex::Buffer::<N>::new();
+        let printed = buffer.format(&self.0);
+        f.write_str(printed)
+    }
+}
