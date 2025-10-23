@@ -4,9 +4,9 @@
 > permissions, a keen approach to privacy, destructive edits, and a dainty
 > bandwidth and memory footprint.
 
-## See also
-
-- [Willow website](https://willowprotocol.org)
+A Rust implementation of various parts of the
+[Willow specifications](https://willowprotocol.org). The readmes for the
+individual crates in this workspace contain more information.
 
 ## Fuzz tests
 
