@@ -18,11 +18,10 @@ pub use entry::*;
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct NamespaceId([u8; 32]);
 
-// TODO leading `+` if final bit is 0, leading `-` otherwise
 impl fmt::Debug for NamespaceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("NamespaceId")
-            .field(&HexFormatter(self.0))
+            .field(&NamespaceIdHexFormatter(self.0))
             .finish()
     }
 }
@@ -106,6 +105,24 @@ struct HexFormatter<const N: usize>([u8; N]);
 
 impl<const N: usize> fmt::Debug for HexFormatter<N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut buffer = const_hex::Buffer::<N>::new();
+        let printed = buffer.format(&self.0);
+        f.write_str(printed)
+    }
+}
+
+struct NamespaceIdHexFormatter<const N: usize>([u8; N]);
+
+impl<const N: usize> fmt::Debug for NamespaceIdHexFormatter<N> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // First render a `+` if the namespace is communal, and a `-` if it is not.
+        if self.0[31] & 0b0000_0001 == 0 {
+            f.write_str("+")?;
+        } else {
+            f.write_str("-")?;
+        }
+
+        // Then render the bytes as lowercase hex.
         let mut buffer = const_hex::Buffer::<N>::new();
         let printed = buffer.format(&self.0);
         f.write_str(printed)
