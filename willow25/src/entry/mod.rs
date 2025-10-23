@@ -18,6 +18,7 @@ pub use entry::*;
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct NamespaceId([u8; 32]);
 
+// TODO leading `+` if final bit is 0, leading `-` otherwise
 impl fmt::Debug for NamespaceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("NamespaceId")
@@ -100,14 +101,6 @@ impl PayloadDigest {
         &self.0
     }
 }
-
-// impl anyhash::BuildHasher<PayloadDigest> for () {
-//     type Hasher = !;
-
-//     fn build_hasher(&self) -> Self::Hasher {
-//         todo!()
-//     }
-// }
 
 struct HexFormatter<const N: usize>([u8; N]);
 

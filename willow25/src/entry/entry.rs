@@ -3,6 +3,7 @@ use std::cmp::Ordering;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use bab_rs::William3Hasher;
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -54,16 +55,34 @@ impl EntryBuilder {
         new
     }
 
-    // /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
-    // ///
-    // /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `PD`). Its [`Default`] impl provides the initial state of the hasher.
-    // ///
-    // /// [TODO] example
-    // pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self {
-    //     let new = self;
-    //     new.0.payload(payload);
-    //     new
-    // }
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .timestamp(12345)
+    ///     .payload(b"See all the sights!")
+    ///     .build().unwrap();
+    ///
+    /// assert_eq!(*entry.payload_digest(), [
+    ///     30, 72, 189, 217, 105, 47, 66, 151,
+    ///     107, 162, 70, 193, 110, 66, 169, 91,
+    ///     102, 134, 136, 3, 177, 198, 63, 147,
+    ///     147, 222, 117, 245, 149, 243, 155, 150,
+    /// ].into());
+    /// assert_eq!(entry.payload_length(), 19);
+    /// ```
+    pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self {
+        let new = self;
+
+        new.0.payload::<Payload, William3Hasher, [u8; 32]>(payload);
+
+        new
+    }
 
     /// Builds a new `Entry`.
     ///
