@@ -128,3 +128,26 @@ impl<const N: usize> fmt::Debug for NamespaceIdHexFormatter<N> {
         f.write_str(printed)
     }
 }
+
+/// Returns the timestamp for the current moment, expressed as microseconds in [International Atomic Time (TAI)](https://en.wikipedia.org/wiki/International_Atomic_Time) since the J1900 reference epoch (1900-01-01 at noon).
+pub fn current_timestamp() -> Timestamp {
+    todo!();
+    // hifitime::Epoch::now()
+    //     // .unwrap()
+    //     .to_tai_duration()
+    //     .total_nanoseconds()
+    //     / 1000
+}
+
+#[test]
+fn foo() {
+    assert!(
+        false,
+        "{:?}",
+        hifitime::Epoch::now()
+            .unwrap()
+            .to_tai_duration()
+            .total_nanoseconds()
+            / 1000
+    );
+}
