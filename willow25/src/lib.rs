@@ -1,6 +1,24 @@
 #![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
+//! An implementation of the [Willow specifications](https://willowprotocol.org/).
+//!
+//! See the [tutorials](https://willowprotocol.org/rust/) if you prefer hands-on learning over API docs.
+//!
+//! ## Contents
+//!
+//! This crate is grouped into several modules, each of which contains further information on how things are structured.
+//!
+//! The [`prelude`] module provides a convenient bulk import for all things Willow: `use willow25::prelude::*;`.
+//!
+//! The [`paths`] module provides functionality around [Paths](https://willowprotocol.org/specs/data-model/index.html#Path).
+//!
+//! The [`entry`] module provides functionality around [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry).
+//!
+//! ## Willow’25 vs Willow
+//!
+//! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
+
 /// Creates a statically-known [`Component`](prelude::Component).
 ///
 /// Use this macro when you need to create a statically known path component. You can specify the component as ascii:

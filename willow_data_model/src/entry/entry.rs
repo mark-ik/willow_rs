@@ -182,7 +182,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 /// - a [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) (the length of the payload string), and
 /// - a [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (a secure hash of the payload string being inserted into Willow).
 ///
-/// This trait can be implemented by all types which provide exactly this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
+/// This trait can be implemented by all types which provide at least this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
     Keylike<MCL, MCC, MPL, S>
 {
