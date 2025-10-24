@@ -52,6 +52,31 @@ impl EntryBuilder {
         new
     }
 
+    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .now().unwrap()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .payload_digest([77; 32].into())
+    ///     .payload_length(17)
+    ///     .build().unwrap();
+    ///
+    /// assert!(entry.timestamp() > 3970305775560199.into()); // 24.10.2025
+    /// ```
+    #[cfg(feature = "std")]
+    pub fn now(&mut self) -> Result<&mut Self, HifitimeError> {
+        let new = self;
+
+        new.0.now()?;
+
+        Ok(new)
+    }
+
     /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
     ///
     /// ```

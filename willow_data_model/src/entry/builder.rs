@@ -89,6 +89,16 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
         new
     }
 
+    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
+    #[cfg(feature = "std")]
+    pub fn now(&mut self) -> Result<&mut Self, HifitimeError> {
+        let new = self;
+
+        new.timestamp = Some(Timestamp::now()?);
+
+        Ok(new)
+    }
+
     /// Builds the [`Entry`].
     ///
     /// Calling this method multiple times will cause a panic.
