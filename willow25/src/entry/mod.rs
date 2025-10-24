@@ -3,6 +3,9 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use anyhash::{Hasher, HasherWrite};
+
+use bab_rs::{William3Digest, William3Hasher};
 pub use willow_data_model::Timestamp;
 
 mod keylike;
@@ -27,7 +30,7 @@ pub const SUBSPACE_ID_WIDTH: usize = 32;
 /// The width of a [`PayloadDigest`] in bytes: 32.
 ///
 /// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
-pub const PAYLOAD_DIGEST_WIDTH: usize = 32;
+pub const PAYLOAD_DIGEST_WIDTH: usize = bab_rs::WIDTH;
 
 /// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
 ///
@@ -105,38 +108,91 @@ impl SubspaceId {
 
 /// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
 ///
-/// This is a thin wrapper around `[u8; PAYLOAD_DIGEST_WIDTH]`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// This is a thin wrapper around [`William3Digest`].
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub struct PayloadDigest([u8; PAYLOAD_DIGEST_WIDTH]);
+pub struct PayloadDigest(William3Digest);
 
 impl fmt::Debug for PayloadDigest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("PayloadDigest")
-            .field(&HexFormatter(self.0))
+            .field(&HexFormatter(self.0.clone().into_bytes()))
             .finish()
     }
 }
 
 impl From<[u8; PAYLOAD_DIGEST_WIDTH]> for PayloadDigest {
     fn from(value: [u8; PAYLOAD_DIGEST_WIDTH]) -> Self {
+        Self(value.into())
+    }
+}
+
+impl From<William3Digest> for PayloadDigest {
+    fn from(value: William3Digest) -> Self {
         Self(value)
     }
 }
 
+impl AsRef<William3Digest> for PayloadDigest {
+    fn as_ref(&self) -> &William3Digest {
+        &self.0
+    }
+}
+
+impl AsMut<William3Digest> for PayloadDigest {
+    fn as_mut(&mut self) -> &mut William3Digest {
+        &mut self.0
+    }
+}
+
+impl From<PayloadDigest> for William3Digest {
+    fn from(value: PayloadDigest) -> Self {
+        value.0
+    }
+}
+
 impl PayloadDigest {
-    /// Returns the raw bytes that make up this payload digest.
-    ///
-    /// This type deliberately does not provide implementations of [`AsRef`], [`Deref`](core::ops::Deref) or [`Borrow`](core::borrow::Borrow), to make it more difficult to leak information accidentally. Apologies if this is inconvenient.
+    /// Hashes a bytestring into the corrsponding [`PayloadDigest`].
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let namespace_id = PayloadDigest::from([17; PAYLOAD_DIGEST_WIDTH]);
-    /// assert_eq!(namespace_id.as_bytes(), &[17;32]);
+    /// assert_eq!(
+    ///     PayloadDigest::from_payload(b"See all the sights!"),
+    ///     [
+    ///         30, 72, 189, 217, 105, 47, 66, 151,
+    ///         107, 162, 70, 193, 110, 66, 169, 91,
+    ///         102, 134, 136, 3, 177, 198, 63, 147,
+    ///         147, 222, 117, 245, 149, 243, 155, 150,
+    ///     ].into(),
+    /// );
     /// ```
+    pub fn from_payload<Payload: AsRef<[u8]>>(payload: Payload) -> Self {
+        let mut hasher = William3Hasher::new();
+        hasher.write(payload.as_ref());
+
+        hasher.finish().into()
+    }
+
+    /// Converts `self` into the underlying byte array.
+    ///
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    pub fn into_bytes(self) -> [u8; PAYLOAD_DIGEST_WIDTH] {
+        self.0.into_bytes()
+    }
+
+    /// Returns a reference to the underlying byte array.
+    ///
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
     pub fn as_bytes(&self) -> &[u8; PAYLOAD_DIGEST_WIDTH] {
-        &self.0
+        self.0.as_bytes()
+    }
+
+    /// Returns a mutable reference to the underlying byte array.
+    ///
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    pub fn as_mut_bytes(&mut self) -> &mut [u8; PAYLOAD_DIGEST_WIDTH] {
+        self.0.as_mut_bytes()
     }
 }
 
@@ -167,26 +223,3 @@ impl<const N: usize> fmt::Debug for NamespaceIdHexFormatter<N> {
         f.write_str(printed)
     }
 }
-
-/// Returns the timestamp for the current moment, expressed as microseconds in [International Atomic Time (TAI)](https://en.wikipedia.org/wiki/International_Atomic_Time) since the J1900 reference epoch (1900-01-01 at noon).
-pub fn current_timestamp() -> Timestamp {
-    todo!();
-    // hifitime::Epoch::now()
-    //     // .unwrap()
-    //     .to_tai_duration()
-    //     .total_nanoseconds()
-    //     / 1000
-}
-
-// #[test]
-// fn foo() {
-//     assert!(
-//         false,
-//         "{:?}",
-//         hifitime::Epoch::now()
-//             .unwrap()
-//             .to_tai_duration()
-//             .total_nanoseconds()
-//             / 1000
-//     );
-// }

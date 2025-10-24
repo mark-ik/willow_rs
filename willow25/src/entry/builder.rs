@@ -101,7 +101,8 @@ impl EntryBuilder {
     pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self {
         let new = self;
 
-        new.0.payload::<Payload, William3Hasher, [u8; 32]>(payload);
+        new.0
+            .payload::<Payload, William3Hasher, bab_rs::William3Digest>(payload);
 
         new
     }
