@@ -1,4 +1,6 @@
 #![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![cfg_attr(not(feature = "std"), no_std)]
+
 //! # Willow Data Model
 //!
 //! This crate implements the [Willow Data Model](https://willowprotocol.org/specs/data-model/).

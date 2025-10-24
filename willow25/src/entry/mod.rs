@@ -11,6 +11,9 @@ pub use keylike::*;
 mod entry;
 pub use entry::*;
 
+mod builder;
+pub use builder::*;
+
 /// The width of a [`NamespaceId`] in bytes: 32.
 ///
 /// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)

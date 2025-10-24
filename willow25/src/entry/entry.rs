@@ -3,96 +3,9 @@ use std::cmp::Ordering;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use bab_rs::William3Hasher;
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
-
-/// Builder for [`Entry`].
-#[repr(transparent)]
-pub struct EntryBuilder(wdm::EntryBuilder<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>);
-
-impl EntryBuilder {
-    /// Sets the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of the entry being built.
-    pub fn namespace_id(&mut self, value: NamespaceId) -> &mut Self {
-        let new = self;
-        new.0.namespace_id(value);
-        new
-    }
-
-    /// Sets the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of the entry being built.
-    pub fn subspace_id(&mut self, value: SubspaceId) -> &mut Self {
-        let new = self;
-        new.0.subspace_id(value);
-        new
-    }
-
-    /// Sets the [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) of the entry being built.
-    pub fn path(&mut self, value: Path) -> &mut Self {
-        let new = self;
-        new.0.path(value.into());
-        new
-    }
-
-    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built.
-    pub fn timestamp(&mut self, value: Timestamp) -> &mut Self {
-        let new = self;
-        new.0.timestamp(value);
-        new
-    }
-
-    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entry being built.
-    pub fn payload_length(&mut self, value: u64) -> &mut Self {
-        let new = self;
-        new.0.payload_length(value);
-        new
-    }
-
-    /// Sets the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built.
-    pub fn payload_digest(&mut self, value: PayloadDigest) -> &mut Self {
-        let new = self;
-        new.0.payload_digest(value);
-        new
-    }
-
-    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let entry = Entry::builder()
-    ///     .namespace_id([0; 32].into())
-    ///     .subspace_id([1; 32].into())
-    ///     .path(path!("/vacation/plan"))
-    ///     .timestamp(12345)
-    ///     .payload(b"See all the sights!")
-    ///     .build().unwrap();
-    ///
-    /// assert_eq!(*entry.payload_digest(), [
-    ///     30, 72, 189, 217, 105, 47, 66, 151,
-    ///     107, 162, 70, 193, 110, 66, 169, 91,
-    ///     102, 134, 136, 3, 177, 198, 63, 147,
-    ///     147, 222, 117, 245, 149, 243, 155, 150,
-    /// ].into());
-    /// assert_eq!(entry.payload_length(), 19);
-    /// ```
-    pub fn payload<Payload: AsRef<[u8]>>(&mut self, payload: Payload) -> &mut Self {
-        let new = self;
-
-        new.0.payload::<Payload, William3Hasher, [u8; 32]>(payload);
-
-        new
-    }
-
-    /// Builds a new `Entry`.
-    ///
-    /// ## Errors
-    ///
-    /// If a required field has not been initialized.
-    pub fn build(&self) -> Result<Entry, EntryBuilderError> {
-        self.0.build().map(Entry)
-    }
-}
 
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -133,7 +46,7 @@ impl EntryBuilder {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 #[repr(transparent)]
-pub struct Entry(wdm::Entry<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>);
+pub struct Entry(pub(crate) wdm::Entry<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>);
 
 impl Entry {
     /// Creates a builder for [`Entry`].

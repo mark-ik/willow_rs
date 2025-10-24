@@ -14,11 +14,13 @@ use hifitime::{Duration, Epoch, HifitimeError};
 /// Use the [`TryFrom`] impls to convert between [`Timestamp`] and the [`hifitime::Epoch`] and [`hifitime::Duration`] types. Use the [`From`] impls to convert from and to `u64` if you need low-level access.
 ///
 /// ```
+/// # #[cfg(feature = "std")] {
 /// use willow_data_model::prelude::*;
 ///
 /// let now = Timestamp::now().expect("The standard library should provide a valid timestamp");
 /// let three_days_later = now + 3.days();
 /// assert!(three_days_later > now);
+/// # }
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
@@ -78,6 +80,7 @@ impl From<Timestamp> for Duration {
 
 impl Timestamp {
     /// Creates the timestamp corresponding to the current instant in time. WARNING: This assumes that the system time returns the time in UTC. Uses [`std::time::SystemTime::now`] under the hood.
+    #[cfg(feature = "std")]
     pub fn now() -> Result<Self, HifitimeError> {
         Self::try_from(Epoch::now()?).map_err(|_| HifitimeError::SystemTimeError)
     }

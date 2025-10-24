@@ -1,3 +1,6 @@
+#![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![cfg_attr(not(feature = "std"), no_std)]
+
 /// Creates a statically-known [`Component`](prelude::Component).
 ///
 /// Use this macro when you need to create a statically known path component. You can specify the component as ascii:

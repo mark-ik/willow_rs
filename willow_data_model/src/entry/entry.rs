@@ -1,35 +1,9 @@
-use std::cmp::Ordering;
+use core::cmp::Ordering;
 
-use anyhash::Hasher;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use derive_builder::Builder;
-
 use crate::prelude::*;
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
-    EntryBuilder<MCL, MCC, MPL, N, S, PD>
-{
-    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
-    ///
-    /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `Digest: Into<PD>`). Its [`Default`] impl provides the initial state of the hasher.
-    pub fn payload<Payload: AsRef<[u8]>, H, Digest>(&mut self, payload: Payload) -> &mut Self
-    where
-        H: Default + Hasher<Digest>,
-        Digest: Into<PD>,
-    {
-        let new = self;
-
-        let mut hasher = H::default();
-        hasher.write(payload.as_ref());
-
-        new.payload_digest = Some(hasher.finish().into());
-        new.payload_length = Some(payload.as_ref().len() as u64);
-
-        new
-    }
-}
 
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -67,29 +41,19 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 /// ```
 ///
 /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash, Builder)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct Entry<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> {
-    /// Sets the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of the entry being built.
-    namespace_id: N,
-    /// Sets the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of the entry being built.
-    subspace_id: S,
-    /// Sets the [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) of the entry being built.
-    path: Path<MCL, MCC, MPL>,
-    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built.
-    #[builder(setter(into))]
-    timestamp: Timestamp,
-    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entry being built.
-    payload_length: u64,
-    /// Sets the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built.
-    payload_digest: PD,
+    pub(crate) namespace_id: N,
+    pub(crate) subspace_id: S,
+    pub(crate) path: Path<MCL, MCC, MPL>,
+    pub(crate) timestamp: Timestamp,
+    pub(crate) payload_length: u64,
+    pub(crate) payload_digest: PD,
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Entry<MCL, MCC, MPL, N, S, PD>
-where
-    N: Clone,
-    S: Clone,
-    PD: Clone,
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
+    Entry<MCL, MCC, MPL, N, S, PD>
 {
     /// Creates a builder for [`Entry`].
     ///
