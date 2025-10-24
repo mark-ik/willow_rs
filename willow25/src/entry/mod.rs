@@ -8,6 +8,7 @@
 //!
 //! ```
 //! use willow25::prelude::*;
+//! # #[cfg(feature = "std")] {
 //!
 //! // Create an entry for a specific payload, timestamped with the current time.
 //! let entry = Entry::builder()
@@ -26,6 +27,7 @@
 //!
 //! // Assert that the new entry would overwrite the old entry if both were inserted in a store.
 //! assert!(updated.prunes(&entry));
+//! # }
 //! ```
 use core::fmt;
 

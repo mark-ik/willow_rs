@@ -1,5 +1,5 @@
+use core::fmt::{Debug, Write};
 use core::{borrow::Borrow, fmt, ops::Deref};
-use std::fmt::{Debug, Write};
 
 use bytes::Bytes;
 
@@ -210,7 +210,7 @@ impl<const MCL: usize> fmt::Debug for OwnedComponent<MCL> {
 }
 
 impl<const MCL: usize> fmt::Display for OwnedComponent<MCL> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         FmtHelper(self).fmt(f)
     }
 }
@@ -227,7 +227,7 @@ impl<const MCL: usize> fmt::Display for OwnedComponent<MCL> {
 pub struct InvalidComponentError;
 
 impl core::fmt::Display for InvalidComponentError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
             "Length of a component exceeded the maximum component length"
@@ -235,7 +235,7 @@ impl core::fmt::Display for InvalidComponentError {
     }
 }
 
-impl std::error::Error for InvalidComponentError {}
+impl core::error::Error for InvalidComponentError {}
 
 struct FmtHelper<'a, T>(&'a T);
 
@@ -276,6 +276,7 @@ fn percent_encode_fmt(f: &mut fmt::Formatter<'_>, byte: u8) -> fmt::Result {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn test_fmt() {
     assert_eq!(
         &format!("{}", Component::<17>::new(b"").unwrap()),

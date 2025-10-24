@@ -27,8 +27,8 @@ use order_theory::{GreatestElement, LeastElement, SuccessorExceptForGreatest, Tr
 
 use core::fmt::Debug;
 use core::hash::Hash;
+use core::mem::size_of;
 use core::{convert::AsRef, fmt};
-use std::mem::size_of;
 
 use bytes::{BufMut, Bytes, BytesMut};
 
@@ -68,7 +68,7 @@ pub enum PathFromComponentsError {
 }
 
 impl core::fmt::Display for PathFromComponentsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PathFromComponentsError::PathTooLong => {
                 write!(
@@ -86,7 +86,7 @@ impl core::fmt::Display for PathFromComponentsError {
     }
 }
 
-impl std::error::Error for PathFromComponentsError {}
+impl core::error::Error for PathFromComponentsError {}
 
 /// An error arising from trying to construct an invalid [`Path`].
 ///
@@ -108,8 +108,8 @@ pub enum PathError {
     ComponentTooLong,
 }
 
-impl std::fmt::Display for PathError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for PathError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PathError::PathTooLong => {
                 write!(
@@ -133,7 +133,7 @@ impl std::fmt::Display for PathError {
     }
 }
 
-impl std::error::Error for PathError {}
+impl core::error::Error for PathError {}
 
 impl From<PathFromComponentsError> for PathError {
     fn from(value: PathFromComponentsError) -> Self {
@@ -1145,7 +1145,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PartialEq for Path<MC
 impl<const MCL: usize, const MCC: usize, const MPL: usize> Eq for Path<MCL, MCC, MPL> {}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> Hash for Path<MCL, MCC, MPL> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.component_count.hash(state);
 
         for comp in self.components() {
@@ -1341,7 +1341,7 @@ impl<'a, const MCL: usize, const MCC: usize, const MPL: usize> fmt::Debug
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> fmt::Display for Path<MCL, MCC, MPL> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{:?}", FmtHelper(self))
     }
 }

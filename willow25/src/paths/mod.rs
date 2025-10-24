@@ -886,7 +886,7 @@ impl PartialEq for Path {
 impl Eq for Path {}
 
 impl core::hash::Hash for Path {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.0.hash(state)
     }
 }
@@ -956,7 +956,7 @@ impl fmt::Debug for Path {
 }
 
 impl fmt::Display for Path {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
 }

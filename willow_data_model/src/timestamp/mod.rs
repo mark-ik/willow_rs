@@ -5,7 +5,9 @@ use core::ops::{Add, AddAssign, Sub, SubAssign};
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use hifitime::{Duration, Epoch, HifitimeError};
+#[cfg(feature = "std")]
+use hifitime::HifitimeError;
+use hifitime::{Duration, Epoch};
 
 /// A [Willow Timestamp](https://willowprotocol.org/specs/data-model/index.html#Timestamp) is a 64-bit unsigned integer, specifying the number of microsections which have elapsed since the J1900 reference epoch (1900-01-01 at noon) according to [International Atomic Time](https://en.wikipedia.org/wiki/International_Atomic_Time) (aka TAI).
 ///
@@ -27,7 +29,7 @@ use hifitime::{Duration, Epoch, HifitimeError};
 pub struct Timestamp(u64);
 
 impl fmt::Display for Timestamp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         Epoch::from(*self).fmt(f)
     }
 }

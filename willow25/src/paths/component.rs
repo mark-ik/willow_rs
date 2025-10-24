@@ -248,7 +248,7 @@ impl fmt::Debug for OwnedComponent {
 }
 
 impl fmt::Display for OwnedComponent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
 }
