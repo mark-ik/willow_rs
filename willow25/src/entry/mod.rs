@@ -3,7 +3,7 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-pub use willow_data_model::entry::Timestamp;
+pub use willow_data_model::Timestamp;
 
 mod keylike;
 pub use keylike::*;

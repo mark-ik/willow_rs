@@ -125,6 +125,7 @@ pub mod prelude {
     pub use super::entry::*;
     pub use super::paths::*;
     pub use super::{MCC, MCL, MPL};
+    pub use hifitime::prelude::*;
     pub use willow_data_model::prelude::{
         EntryBuilderError, InvalidComponentError, PathError, PathFromComponentsError,
     };

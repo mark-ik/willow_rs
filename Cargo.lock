@@ -729,6 +729,7 @@ dependencies = [
  "bytes",
  "derive_builder",
  "either",
+ "hifitime",
  "order_theory",
  "pollster",
 ]

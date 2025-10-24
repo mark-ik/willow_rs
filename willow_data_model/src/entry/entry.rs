@@ -77,6 +77,7 @@ pub struct Entry<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// Sets the [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) of the entry being built.
     path: Path<MCL, MCC, MPL>,
     /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built.
+    #[builder(setter(into))]
     timestamp: Timestamp,
     /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entry being built.
     payload_length: u64,
