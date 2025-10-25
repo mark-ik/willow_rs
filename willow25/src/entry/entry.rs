@@ -1,4 +1,5 @@
 use core::cmp::Ordering;
+use core::fmt;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -43,10 +44,16 @@ use crate::prelude::*;
 /// ```
 ///
 /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 #[repr(transparent)]
 pub struct Entry(pub(crate) wdm::Entry<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>);
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl Entry {
     /// Creates a builder for [`Entry`].
