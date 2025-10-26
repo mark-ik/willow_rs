@@ -66,7 +66,8 @@ impl EntryBuilder {
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert!(entry.timestamp() > 3970305775560199.into()); // 24.10.2025
+    /// assert!(entry.timestamp() > 814673376414009.into());
+    /// // 814673376414009 is the timestamp for 26.10.2025 afternoon-ish in Berlin.
     /// ```
     #[cfg(feature = "std")]
     pub fn now(&mut self) -> Result<&mut Self, HifitimeError> {
