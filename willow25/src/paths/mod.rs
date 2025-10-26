@@ -19,7 +19,9 @@ use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured};
 
 use order_theory::GreatestElement;
 use order_theory::LeastElement;
+use order_theory::LowerSemilattice;
 use order_theory::TrySuccessor;
+use order_theory::UpperSemilattice;
 use willow_data_model::prelude as wdm;
 
 mod builder;
@@ -937,6 +939,29 @@ impl GreatestElement for Path {
         Self(wdm::Path::<MCL, MCC, MPL>::greatest())
     }
 }
+
+impl LowerSemilattice for Path {
+    fn greatest_lower_bound(&self, other: &Self) -> Self {
+        Self(self.0.greatest_lower_bound(other.as_ref()))
+    }
+}
+
+impl UpperSemilattice for Path {
+    fn least_upper_bound(&self, other: &Self) -> Self {
+        Self(self.0.least_upper_bound(other.as_ref()))
+    }
+}
+
+// impl TryPredecessor for Path {
+//     fn try_predecessor(&self) -> Option<Self> {
+//         self.0.try_predecessor().map(Self)
+//     }
+// }
+
+// impl PredecessorExceptForLeast
+//     for Path
+// {
+// }
 
 impl TrySuccessor for Path {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.

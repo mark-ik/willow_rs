@@ -20,7 +20,10 @@
 
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured, size_hint::and_all};
-use order_theory::{GreatestElement, LeastElement, SuccessorExceptForGreatest, TrySuccessor};
+use order_theory::{
+    GreatestElement, LeastElement, LowerSemilattice, SuccessorExceptForGreatest, TrySuccessor,
+    UpperSemilattice,
+};
 
 // The `Path` struct is tested in `fuzz/path.rs`, `fuzz/path2.rs`, `fuzz/path3.rs`, `fuzz/path3.rs` by comparing against a non-optimised reference implementation.
 // Further, the `successor` and `greater_but_not_prefixed` methods of that reference implementation are tested in `fuzz/path_successor.rs` and friends, and `fuzz/path_successor_of_prefix.rs` and friends.
@@ -1223,6 +1226,41 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> GreatestElement for P
         path_builder.build()
     }
 }
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize> LowerSemilattice
+    for Path<MCL, MCC, MPL>
+{
+    fn greatest_lower_bound(&self, other: &Self) -> Self {
+        if self <= other {
+            self.clone()
+        } else {
+            other.clone()
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize> UpperSemilattice
+    for Path<MCL, MCC, MPL>
+{
+    fn least_upper_bound(&self, other: &Self) -> Self {
+        if self >= other {
+            self.clone()
+        } else {
+            other.clone()
+        }
+    }
+}
+
+// impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Path<MCL, MCC, MPL> {
+//     fn try_predecessor(&self) -> Option<Self> {
+//         self.0.try_predecessor().map(Self)
+//     }
+// }
+
+// impl<const MCL: usize, const MCC: usize, const MPL: usize> PredecessorExceptForLeast
+//     for Path<MCL, MCC, MPL>
+// {
+// }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path<MCL, MCC, MPL> {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.
