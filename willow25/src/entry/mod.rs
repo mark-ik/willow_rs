@@ -36,6 +36,7 @@ pub use willow_data_model::Timestamp;
 mod keylike;
 pub use keylike::*;
 
+#[allow(clippy::module_inception)]
 mod entry;
 pub use entry::*;
 
@@ -51,7 +52,7 @@ pub use subspace_id::*;
 mod payload_digest;
 pub use payload_digest::*;
 
-pub(self) struct HexFormatter<const N: usize>([u8; N]);
+struct HexFormatter<const N: usize>([u8; N]);
 
 impl<const N: usize> fmt::Debug for HexFormatter<N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

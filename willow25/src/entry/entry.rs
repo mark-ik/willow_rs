@@ -254,12 +254,12 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        return self.namespace_id() == other.namespace_id()
+        self.namespace_id() == other.namespace_id()
             && self.subspace_id() == other.subspace_id()
             && self.path() == other.path()
             && self.timestamp() == other.timestamp()
             && self.payload_digest() == other.payload_digest()
-            && self.payload_length() == other.payload_length();
+            && self.payload_length() == other.payload_length()
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].

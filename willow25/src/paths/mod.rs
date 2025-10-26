@@ -353,7 +353,7 @@ impl Path {
         )?;
 
         for additional_component in components {
-            builder.append_component(*additional_component);
+            builder.append_component(additional_component);
         }
 
         Ok(builder.build())
@@ -895,7 +895,7 @@ impl core::hash::Hash for Path {
 
 impl PartialOrd for Path {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(other.as_ref())
+        Some(self.cmp(other))
     }
 }
 
