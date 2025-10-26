@@ -9,6 +9,11 @@ use arbitrary::Arbitrary;
 use hifitime::HifitimeError;
 use hifitime::{Duration, Epoch};
 
+use order_theory::{
+    GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
+    SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
+};
+
 /// A [Willow Timestamp](https://willowprotocol.org/specs/data-model/index.html#Timestamp) is a 64-bit unsigned integer, specifying the number of microsections which have elapsed since the J1900 reference epoch (1900-01-01 at noon) according to [International Atomic Time](https://en.wikipedia.org/wiki/International_Atomic_Time) (aka TAI).
 ///
 /// This type is a thin wrapper around `u64` which provides convenient interoperability with the [`hifitime`] crate.
@@ -43,6 +48,18 @@ impl From<u64> for Timestamp {
 impl From<Timestamp> for u64 {
     fn from(value: Timestamp) -> Self {
         value.0
+    }
+}
+
+impl AsRef<u64> for Timestamp {
+    fn as_ref(&self) -> &u64 {
+        &self.0
+    }
+}
+
+impl AsMut<u64> for Timestamp {
+    fn as_mut(&mut self) -> &mut u64 {
+        &mut self.0
     }
 }
 
@@ -147,3 +164,43 @@ impl SubAssign for Timestamp {
         *self = Self(self.0 - rhs.0);
     }
 }
+
+impl LeastElement for Timestamp {
+    fn least() -> Self {
+        u64::least().into()
+    }
+}
+
+impl GreatestElement for Timestamp {
+    fn greatest() -> Self {
+        u64::greatest().into()
+    }
+}
+
+impl LowerSemilattice for Timestamp {
+    fn greatest_lower_bound(&self, other: &Self) -> Self {
+        self.0.greatest_lower_bound(other.as_ref()).into()
+    }
+}
+
+impl UpperSemilattice for Timestamp {
+    fn least_upper_bound(&self, other: &Self) -> Self {
+        self.0.least_upper_bound(other.as_ref()).into()
+    }
+}
+
+impl TryPredecessor for Timestamp {
+    fn try_predecessor(&self) -> Option<Self> {
+        self.0.try_predecessor().map(Self)
+    }
+}
+
+impl TrySuccessor for Timestamp {
+    fn try_successor(&self) -> Option<Self> {
+        self.0.try_successor().map(Self)
+    }
+}
+
+impl PredecessorExceptForLeast for Timestamp {}
+
+impl SuccessorExceptForGreatest for Timestamp {}

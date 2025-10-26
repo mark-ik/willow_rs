@@ -60,14 +60,15 @@ checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 
 [[package]]
 name = "bab_rs"
-version = "0.4.2"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f04a82721ccc109512056825f02a1b35a7bba4d961f74628aaeaaa52c9b3b72"
+checksum = "60117cbe6f0d0b322978c0f83f9b9c37e5ac5a0340239489247e423d191f642c"
 dependencies = [
  "anyhash",
  "arbitrary",
  "arrayref",
  "constant_time_eq",
+ "order_theory",
  "zeroize",
 ]
 
@@ -330,9 +331,9 @@ checksum = "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d"
 
 [[package]]
 name = "order_theory"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7de29064a301a8481a0e8b355e5ff98c7e953817333864cabc0734993868aec"
+checksum = "fc1f891963888e63c6ce1699365269a15e2f0b05173a48c80f899200f3eaa975"
 
 [[package]]
 name = "pollster"
