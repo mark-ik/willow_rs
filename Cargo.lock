@@ -540,30 +540,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "willow25"
-version = "0.1.0"
-dependencies = [
- "anyhash",
- "arbitrary",
- "bab_rs",
- "const-hex",
- "hifitime",
- "order_theory",
- "willow25_macros",
- "willow_data_model",
-]
-
-[[package]]
-name = "willow25_macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn",
-]
-
-[[package]]
-name = "willow_data_model"
+name = "willow-data-model"
 version = "0.3.0"
 dependencies = [
  "anyhash",
@@ -576,6 +553,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "willow25"
+version = "0.1.0"
+dependencies = [
+ "anyhash",
+ "arbitrary",
+ "bab_rs",
+ "const-hex",
+ "hifitime",
+ "order_theory",
+ "willow-data-model",
+ "willow25-macros",
+]
+
+[[package]]
+name = "willow25-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
 name = "willow_fuzz"
 version = "0.0.0"
 dependencies = [
@@ -583,7 +583,7 @@ dependencies = [
  "libfuzzer-sys",
  "order_theory",
  "pollster",
- "willow_data_model",
+ "willow-data-model",
 ]
 
 [[package]]

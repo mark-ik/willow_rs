@@ -9,8 +9,8 @@ homepage = "https://willowprotocol.org/rust/"
 
 [features]
 default = ["std"]
-dev = ["dep:arbitrary", "willow_data_model/dev", "bab_rs/dev", "std"]
-std = ["willow_data_model/std", "hifitime/std"]
+dev = ["dep:arbitrary", "willow-data-model/dev", "bab_rs/dev", "std"]
+std = ["willow-data-model/std", "hifitime/std"]
 
 [dependencies]
 willow25-macros = { path = "../willow25_macros", version = "0.1.0" }
