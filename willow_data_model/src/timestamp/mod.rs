@@ -7,16 +7,16 @@ use arbitrary::Arbitrary;
 
 #[cfg(feature = "std")]
 use hifitime::HifitimeError;
-use hifitime::{Duration, Epoch};
+use hifitime::{Duration, Epoch, J2000_REF_EPOCH};
 
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
 };
 
-/// A [Willow Timestamp](https://willowprotocol.org/specs/data-model/index.html#Timestamp) is a 64-bit unsigned integer, specifying the number of microsections which have elapsed since the J1900 reference epoch (1900-01-01 at noon) according to [International Atomic Time](https://en.wikipedia.org/wiki/International_Atomic_Time) (aka TAI).
+/// A [Willow Timestamp](https://willowprotocol.org/specs/data-model/index.html#Timestamp) is a 64-bit unsigned integer, specifying the number of microseconds which have elapsed since the J2000 reference epoch (January 1, 2000, at noon, i.e., 12:00 TT) according to [International Atomic Time](https://en.wikipedia.org/wiki/International_Atomic_Time) (aka TAI).
 ///
-/// This type is a thin wrapper around `u64` which provides convenient interoperability with the [`hifitime`] crate.
+/// This type is a thin wrapper around `u64`, and provides convenient interoperability with the [`hifitime`] crate.
 ///
 /// Use the [`TryFrom`] impls to convert between [`Timestamp`] and the [`hifitime::Epoch`] and [`hifitime::Duration`] types. Use the [`From`] impls to convert from and to `u64` if you need low-level access.
 ///
@@ -69,19 +69,20 @@ impl TryFrom<Epoch> for Timestamp {
 
     /// Conversion fails if the resulting timestamp would not fit into a `u64`.
     fn try_from(value: Epoch) -> Result<Self, Self::Error> {
-        Ok(Self(
-            (value.to_tai_duration().total_nanoseconds() / 1000).try_into()?,
-        ))
+        let diff = value - J2000_REF_EPOCH;
+        let microseconds = diff.total_nanoseconds() / 1000;
+        Ok(Self(microseconds.try_into()?))
     }
 }
 
 impl From<Timestamp> for Epoch {
     fn from(value: Timestamp) -> Self {
-        Epoch::from_duration(Duration::from(value), hifitime::TimeScale::TAI)
+        let duration_from_j2000 = Duration::from(value);
+        J2000_REF_EPOCH + duration_from_j2000
     }
 }
 
-/// Conversion fails if the resulting timestamp would not fit into a `u64`.
+/// Creates a timestamp whose value is the number of microseconds in the duration. Conversion fails if the resulting timestamp would not fit into a `u64`.
 impl TryFrom<Duration> for Timestamp {
     type Error = <i128 as TryInto<u64>>::Error;
 
@@ -91,6 +92,7 @@ impl TryFrom<Duration> for Timestamp {
     }
 }
 
+/// Creates a duration which corresponds to the number of microsecond represented in the timestamp.
 impl From<Timestamp> for Duration {
     fn from(value: Timestamp) -> Self {
         Duration::from_total_nanoseconds((value.0 as i128) * 1000)
