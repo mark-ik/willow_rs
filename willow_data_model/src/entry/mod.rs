@@ -7,6 +7,7 @@
 mod keylike;
 pub use keylike::*;
 
+#[allow(clippy::module_inception)]
 mod entry;
 pub use entry::*;
 

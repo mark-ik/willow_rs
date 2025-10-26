@@ -31,21 +31,21 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// Sets the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of the entry being built.
     pub fn namespace_id(&mut self, value: N) -> &mut Self {
         let new = self;
-        new.namespace_id = Some(value.into());
+        new.namespace_id = Some(value);
         new
     }
 
     /// Sets the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of the entry being built.
     pub fn subspace_id(&mut self, value: S) -> &mut Self {
         let new = self;
-        new.subspace_id = Some(value.into());
+        new.subspace_id = Some(value);
         new
     }
 
     /// Sets the [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) of the entry being built.
     pub fn path(&mut self, value: Path<MCL, MCC, MPL>) -> &mut Self {
         let new = self;
-        new.path = Some(value.into());
+        new.path = Some(value);
         new
     }
 
@@ -66,7 +66,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// Sets the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built.
     pub fn payload_digest(&mut self, value: PD) -> &mut Self {
         let new = self;
-        new.payload_digest = Some(value.into());
+        new.payload_digest = Some(value);
         new
     }
 

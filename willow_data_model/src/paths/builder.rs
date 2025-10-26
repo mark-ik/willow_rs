@@ -200,7 +200,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_slice(&mut self, component: &[u8]) -> Result<(), InvalidComponentError> {
-        Ok(self.append_component(Component::new(component.as_ref())?))
+        self.append_component(Component::new(component)?);
+        Ok(())
     }
 
     /// Turns this builder into an immutable [`Path`].

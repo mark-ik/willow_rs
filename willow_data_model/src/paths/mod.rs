@@ -277,7 +277,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn from_slice(comp: &[u8]) -> Result<Self, PathError> {
-        Ok(Self::from_component(Component::new(comp.as_ref())?)?)
+        Ok(Self::from_component(Component::new(comp)?)?)
     }
 
     /// Creates a [`Path`] from a slice of [`Component`]s.
@@ -473,7 +473,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_slice(&self, comp: &[u8]) -> Result<Self, PathError> {
-        Ok(self.append_component(Component::new(comp.as_ref())?)?)
+        Ok(self.append_component(Component::new(comp)?)?)
     }
 
     /// Creates a new [`Path`] by appending a slice of [`Component`]s to `&self`.
@@ -1370,7 +1370,7 @@ impl<'a, const MCL: usize, const MCC: usize, const MPL: usize> fmt::Debug
         } else {
             for comp in self.0.components() {
                 write!(f, "/")?;
-                write!(f, "{}", comp)?;
+                write!(f, "{comp}")?;
             }
 
             Ok(())
@@ -1506,7 +1506,7 @@ fn fixed_width_increment_reporting_overflows(buf: &mut [u8]) -> usize {
         }
     }
 
-    return overflows;
+    overflows
 }
 
 #[test]

@@ -24,7 +24,7 @@ impl<const MCL: usize> Component<MCL> {
     /// assert!(Component::<3>::new(b"yay").is_ok());
     /// assert!(Component::<3>::new(b"too_long").is_err());
     /// ```
-    pub fn new<'s>(s: &'s [u8]) -> Result<&'s Self, InvalidComponentError> {
+    pub fn new(s: &[u8]) -> Result<&Self, InvalidComponentError> {
         if s.len() <= MCL {
             Ok(unsafe { Self::new_unchecked(s) })
         } else {
@@ -48,7 +48,7 @@ impl<const MCL: usize> Component<MCL> {
     /// let unchecked_component = unsafe { Component::<3>::new_unchecked(b"yay") };
     /// assert_eq!(unchecked_component.as_ref(), b"yay");
     /// ```
-    pub unsafe fn new_unchecked<'s>(s: &'s [u8]) -> &'s Self {
+    pub unsafe fn new_unchecked(s: &[u8]) -> &Self {
         debug_assert!(s.len() <= MCL);
         unsafe { &*(s as *const [u8] as *const Self) }
     }
@@ -177,7 +177,7 @@ impl<const MCL: usize> OwnedComponent<MCL> {
     /// assert_eq!(OwnedComponent::<3>::new(b"yay").unwrap().as_bytes(), b"yay");
     /// ```
     pub fn as_bytes(&self) -> &[u8] {
-        &self.0.as_ref()
+        self.0.as_ref()
     }
 }
 
@@ -257,10 +257,10 @@ where
 
 fn byte_is_unreserved(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
-        || byte == ('-' as u8)
-        || byte == ('.' as u8)
-        || byte == ('_' as u8)
-        || byte == ('~' as u8)
+        || byte == b'-'
+        || byte == b'.'
+        || byte == b'_'
+        || byte == b'~'
 }
 
 fn percent_encode_fmt(f: &mut fmt::Formatter<'_>, byte: u8) -> fmt::Result {

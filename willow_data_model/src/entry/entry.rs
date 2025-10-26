@@ -235,12 +235,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         S: PartialEq,
         PD: PartialEq,
     {
-        return self.wdm_namespace_id() == other.wdm_namespace_id()
+        self.wdm_namespace_id() == other.wdm_namespace_id()
             && self.wdm_subspace_id() == other.wdm_subspace_id()
             && self.wdm_path() == other.wdm_path()
             && self.wdm_timestamp() == other.wdm_timestamp()
             && self.wdm_payload_digest() == other.wdm_payload_digest()
-            && self.wdm_payload_length() == other.wdm_payload_length();
+            && self.wdm_payload_length() == other.wdm_payload_length()
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].
