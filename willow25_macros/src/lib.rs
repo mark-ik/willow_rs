@@ -4,10 +4,10 @@ use syn::{LitStr, parse_macro_input};
 
 fn byte_is_unreserved(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
-        || byte == ('-' as u8)
-        || byte == ('.' as u8)
-        || byte == ('_' as u8)
-        || byte == ('~' as u8)
+        || byte == b'-'
+        || byte == b'.'
+        || byte == b'_'
+        || byte == b'~'
 }
 
 enum ParsePathError {
@@ -72,12 +72,12 @@ fn parse_component(
 
     if percent_state == 0 {
         if comp_data.len() > max_component_len {
-            return Err(ParsePathError::ComponentTooLong(comp_data.len()));
+            Err(ParsePathError::ComponentTooLong(comp_data.len()))
         } else {
-            return Ok((s.len(), comp_data));
+            Ok((s.len(), comp_data))
         }
     } else {
-        return Err(ParsePathError::InvalidPercentEncoding);
+        Err(ParsePathError::InvalidPercentEncoding)
     }
 }
 
@@ -109,7 +109,7 @@ fn parse_path(
     }
 
     if decoded_len > max_path_len {
-        return Err(ParsePathError::PathTooLong(decoded_len));
+        Err(ParsePathError::PathTooLong(decoded_len))
     } else if comps.len() > max_component_count {
         return Err(ParsePathError::TooManyComponents(comps.len()));
     } else {
@@ -154,7 +154,7 @@ pub fn component_internal(input: TokenStream) -> TokenStream {
         }
     };
 
-    return TokenStream::from(expanded);
+    TokenStream::from(expanded)
 }
 
 #[proc_macro]
@@ -162,7 +162,7 @@ pub fn path_internal(input: TokenStream) -> TokenStream {
     let string_lit = parse_macro_input!(input as LitStr);
     let content = string_lit.value();
 
-    if content == "" {
+    if content.is_empty() {
         return quote! {
             &[]
         }
@@ -219,5 +219,5 @@ pub fn path_internal(input: TokenStream) -> TokenStream {
         }
     };
 
-    return TokenStream::from(expanded);
+    TokenStream::from(expanded)
 }
