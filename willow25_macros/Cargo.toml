@@ -1,5 +1,5 @@
 [package]
-name = "willow25_macros"
+name = "willow25-macros"
 version = "0.1.0"
 edition = "2024"
 description = "Procedural macros for the willow25 crate."
