@@ -122,6 +122,8 @@ where
 
     /// Returns the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of `self` and `other`, i.e., the [`WillowRange`] which [includes](WillowRange::includes) exactly those values [included](WillowRange::includes) in both `self` and `other`.
     ///
+    /// If you want to check whether some value is [included](WillowRange::includes) in the intersecion of two ranges, prefer [`WillowRange::does_intersection_include_value`] over explicitly constructing the intersection.
+    ///
     /// ```
     /// use willow_data_model::prelude::*;
     ///
@@ -134,6 +136,22 @@ where
     #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
     pub fn intersection<R: RangeBounds<T>>(&self, other: &R) -> Self {
         Self::from_bounds(&finite_range::greatest_lower_bound(self, other))
+    }
+
+    /// Returns whether the [`intersection`](WillowRange::intersection) of `self` and `other` [includes](WillowRange::includes) the given value.
+    ///
+    /// More efficient than actually creating the intersection and then calling [`includes`](WillowRange::includes).
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &6));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &4));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &8));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &99));
+    /// ```
+    pub fn does_intersection_include_value<R: RangeBounds<T>>(&self, other: &R, value: &T) -> bool {
+        finite_range::is_in_greatest_lower_bound(value, self, other)
     }
 }
 
