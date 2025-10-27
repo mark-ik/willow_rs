@@ -1,8 +1,7 @@
 use core::cmp::Ordering;
 use core::fmt::{self, Debug, Formatter};
 use core::ops::{
-    self, Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo,
-    RangeToInclusive,
+    Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
 };
 
 #[cfg(feature = "dev")]
