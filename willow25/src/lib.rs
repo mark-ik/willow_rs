@@ -58,27 +58,13 @@ macro_rules! wrapper {
 
         impl<'a> core::convert::From<&'a $new> for &'a $wrapped {
             fn from(value: &'a $new) -> Self {
-                // Safe because `$new` is `#[rep(transparent)]`.
-                unsafe { &*(value as *const $new as *const Self) }
+                &value.0
             }
         }
 
         impl<'a> core::convert::From<&'a mut $new> for &'a mut $wrapped {
             fn from(value: &'a mut $new) -> Self {
-                // Safe because `$new` is `#[rep(transparent)]`.
-                unsafe { &mut *(value as *mut $new as *mut Self) }
-            }
-        }
-
-        impl core::convert::AsRef<$wrapped> for $new {
-            fn as_ref(&self) -> &$wrapped {
-                self.into()
-            }
-        }
-
-        impl core::convert::AsMut<$wrapped> for $new {
-            fn as_mut(&mut self) -> &mut $wrapped {
-                self.into()
+                &mut value.0
             }
         }
     };

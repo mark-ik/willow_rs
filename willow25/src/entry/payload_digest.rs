@@ -100,13 +100,13 @@ impl GreatestElement for PayloadDigest {
 
 impl LowerSemilattice for PayloadDigest {
     fn greatest_lower_bound(&self, other: &Self) -> Self {
-        self.0.greatest_lower_bound(other.as_ref()).into()
+        self.0.greatest_lower_bound(other.into()).into()
     }
 }
 
 impl UpperSemilattice for PayloadDigest {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        self.0.least_upper_bound(other.as_ref()).into()
+        self.0.least_upper_bound(other.into()).into()
     }
 }
 

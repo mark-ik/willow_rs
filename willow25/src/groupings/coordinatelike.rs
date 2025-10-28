@@ -27,7 +27,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path, Timestamp) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.1.as_ref()
+        (&self.1).into()
     }
 }
 
@@ -45,7 +45,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Timestamp, Path) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.2.as_ref()
+        (&self.2).into()
     }
 }
 
@@ -63,7 +63,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId, Timestamp) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.0.as_ref()
+        (&self.0).into()
     }
 }
 
@@ -81,7 +81,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, Timestamp, SubspaceId) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.0.as_ref()
+        (&self.0).into()
     }
 }
 
@@ -99,7 +99,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Timestamp, SubspaceId, Path) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.2.as_ref()
+        (&self.2).into()
     }
 }
 
@@ -117,7 +117,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Timestamp, Path, SubspaceId) {
     }
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        self.1.as_ref()
+        (&self.1).into()
     }
 }
 

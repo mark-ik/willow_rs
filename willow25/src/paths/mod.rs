@@ -109,7 +109,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn from_component(comp: &Component) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(wdm::Path::from_component(comp.as_ref())?))
+        Ok(Self(wdm::Path::from_component(comp.into())?))
     }
 
     /// Creates a singleton [`Path`], consisting of exactly one [`Component`], from a raw slice of bytes.
@@ -279,7 +279,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_component(&self, comp: &Component) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(self.0.append_component(comp.as_ref())?))
+        Ok(Self(self.0.append_component(comp.into())?))
     }
 
     /// Creates a new [`Path`] by appending a [`Component`] to `&self`.
@@ -395,7 +395,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_path(&self, other: &Path) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(self.0.append_path(other.as_ref())?))
+        Ok(Self(self.0.append_path(other.into())?))
     }
 
     /// Returns the least [`Path`] which is strictly greater (lexicographically) than `self` and which is not [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) `self`; or [`None`] if no such [`Path`] exists.
@@ -508,7 +508,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefix_of(&self, other: &Self) -> bool {
-        self.0.is_prefix_of(other.as_ref())
+        self.0.is_prefix_of(other.into())
     }
 
     /// Tests whether `&self` is [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) the given [`Path`].
@@ -530,7 +530,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefixed_by(&self, other: &Self) -> bool {
-        self.0.is_prefixed_by(other.as_ref())
+        self.0.is_prefixed_by(other.into())
     }
 
     /// Tests whether `&self` is [related](https://willowprotocol.org/specs/data-model/index.html#path_related) to the given [`Path`], that is, whether either one is a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of the other.
@@ -551,7 +551,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_related_to(&self, other: &Self) -> bool {
-        self.0.is_related_to(other.as_ref())
+        self.0.is_related_to(other.into())
     }
 
     /// Returns the `i`-th [`Component`] of `&self`.
@@ -841,14 +841,14 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn longest_common_prefix(&self, other: &Self) -> Self {
-        Self(self.0.longest_common_prefix(other.as_ref()))
+        Self(self.0.longest_common_prefix(other.into()))
     }
 }
 
 /// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
 impl Ord for Path {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.0.cmp(other.as_ref())
+        self.0.cmp(other.into())
     }
 }
 
@@ -877,7 +877,7 @@ impl GreatestElement for Path {
     ///
     /// let p = Path::greatest();
     /// assert_eq!(p.component_count(), 4096);
-    /// assert_eq!(p.component(0).unwrap().as_ref().len(), 4096);
+    /// assert_eq!(p.component(0).unwrap().len(), 4096);
     /// assert!(p.component(1).unwrap().is_empty());
     /// assert!(p.component(4095).unwrap().is_empty());
     /// ```
@@ -888,13 +888,13 @@ impl GreatestElement for Path {
 
 impl LowerSemilattice for Path {
     fn greatest_lower_bound(&self, other: &Self) -> Self {
-        Self(self.0.greatest_lower_bound(other.as_ref()))
+        Self(self.0.greatest_lower_bound(other.into()))
     }
 }
 
 impl UpperSemilattice for Path {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        Self(self.0.least_upper_bound(other.as_ref()))
+        Self(self.0.least_upper_bound(other.into()))
     }
 }
 
