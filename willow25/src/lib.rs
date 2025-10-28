@@ -131,6 +131,7 @@ pub use willow25_macros::component_internal;
 pub use willow25_macros::path_internal;
 
 pub mod entry;
+pub mod groupings;
 pub mod paths;
 
 /// A “prelude” for crates using the `willow25` crate.
@@ -144,6 +145,7 @@ pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
     pub use super::entry::*;
+    pub use super::groupings::*;
     pub use super::paths::*;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;

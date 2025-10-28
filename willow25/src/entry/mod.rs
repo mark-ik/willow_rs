@@ -33,12 +33,12 @@ use core::fmt;
 
 pub use willow_data_model::Timestamp;
 
-mod keylike;
-pub use keylike::*;
-
 #[allow(clippy::module_inception)]
 mod entry;
 pub use entry::*;
+
+mod entrylike;
+pub use entrylike::*;
 
 mod builder;
 pub use builder::*;

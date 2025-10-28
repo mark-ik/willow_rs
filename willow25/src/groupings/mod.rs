@@ -1,0 +1,23 @@
+use willow_data_model as wdm;
+
+use crate::prelude::*;
+
+pub use wdm::groupings::WillowRange;
+
+mod keylike;
+pub use keylike::*;
+
+/// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
+///
+/// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)
+pub type SubspaceRange = WillowRange<SubspaceId>;
+
+/// A [`WillowRange`] of [Paths](https://willowprotocol.org/specs/data-model/index.html#Path).
+///
+/// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#PathRange)
+pub type PathRange = WillowRange<Path>;
+
+/// A [`WillowRange`] of [Timestamps](https://willowprotocol.org/specs/data-model/index.html#Timestamp).
+///
+/// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#TimeRange)
+pub type TimeRange = wdm::groupings::TimeRange;

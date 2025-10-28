@@ -4,12 +4,12 @@
 //!
 //! Applications can construct concrete entries via [`EntryBuilders`](EntryBuilder). Code which merely needs to inspect entries should make use of the [`Entrylike`] trait, however. This trait describes exactly which information an entry provides, and lets code abstract over any *specific* representation (such as the [`Entry`] struct) of entries.
 
-mod keylike;
-pub use keylike::*;
-
 #[allow(clippy::module_inception)]
 mod entry;
 pub use entry::*;
+
+mod entrylike;
+pub use entrylike::*;
 
 mod builder;
 pub use builder::*;
