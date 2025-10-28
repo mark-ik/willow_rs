@@ -1,7 +1,7 @@
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use crate::prelude::*;
+use crate::{groupings::Coordinatelike, prelude::*};
 
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -129,7 +129,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
             .namespace_id(source.wdm_namespace_id().clone())
             .subspace_id(source.wdm_subspace_id().clone())
             .path(source.wdm_path().clone())
-            .timestamp(source.wdm_timestamp())
+            .timestamp(source.timestamp())
             .payload_digest(source.wdm_payload_digest().clone())
             .payload_length(source.wdm_payload_length());
 
@@ -150,14 +150,18 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Keylike<MCL
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
+    Coordinatelike<MCL, MCC, MPL, S> for Entry<MCL, MCC, MPL, N, S, PD>
+{
+    fn timestamp(&self) -> Timestamp {
+        self.timestamp
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
 {
     fn wdm_namespace_id(&self) -> &N {
         &self.namespace_id
-    }
-
-    fn wdm_timestamp(&self) -> Timestamp {
-        self.timestamp
     }
 
     fn wdm_payload_length(&self) -> u64 {

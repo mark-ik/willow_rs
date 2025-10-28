@@ -6,7 +6,7 @@ use crate::prelude::{MCC, MCL, MPL, Path, SubspaceId};
 ///
 /// Such a key uniquely identifies an entry, because between any two non-equal entries with of equal [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id), [path](https://willowprotocol.org/specs/data-model/index.html#entry_path), and [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id), one would overwrite the other.
 ///
-/// This trait does not include the namespace id, because our implementation separates entry storage by namespace form the get-go.
+/// This trait does not include the namespace id, because our implementation separates entry storage by namespace from the get-go.
 pub trait Keylike: wdm::Keylike<MCL, MCC, MPL, SubspaceId> {
     /// Returns the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of `self`.
     fn subspace_id(&self) -> &SubspaceId;

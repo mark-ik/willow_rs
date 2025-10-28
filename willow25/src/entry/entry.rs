@@ -1,4 +1,3 @@
-use core::cmp::Ordering;
 use core::fmt;
 
 #[cfg(feature = "dev")]
@@ -160,13 +159,15 @@ impl Keylike for Entry {
     }
 }
 
+impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for Entry {
+    fn timestamp(&self) -> Timestamp {
+        wdm::Coordinatelike::timestamp(&self.0)
+    }
+}
+
 impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
     fn wdm_namespace_id(&self) -> &NamespaceId {
         self.0.wdm_namespace_id()
-    }
-
-    fn wdm_timestamp(&self) -> Timestamp {
-        self.0.wdm_timestamp()
     }
 
     fn wdm_payload_length(&self) -> u64 {
@@ -181,10 +182,6 @@ impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for E
 impl Entrylike for Entry {
     fn namespace_id(&self) -> &NamespaceId {
         wdm::Entrylike::wdm_namespace_id(&self.0)
-    }
-
-    fn timestamp(&self) -> Timestamp {
-        wdm::Entrylike::wdm_timestamp(&self.0)
     }
 
     fn payload_length(&self) -> u64 {

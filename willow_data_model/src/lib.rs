@@ -25,7 +25,7 @@ pub mod groupings;
 /// The prelude may grow over time.
 pub mod prelude {
     pub use super::entry::{Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt};
-    pub use super::groupings::Keylike;
+    pub use super::groupings::*;
     pub use super::paths::*;
     pub use super::timestamp::Timestamp;
     pub use hifitime::prelude::*;

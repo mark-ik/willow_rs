@@ -7,6 +7,9 @@ pub use wdm::groupings::WillowRange;
 mod keylike;
 pub use keylike::*;
 
+mod coordinatelike;
+pub use coordinatelike::*;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)

@@ -1,6 +1,6 @@
 use core::cmp::Ordering;
 
-use crate::prelude::*;
+use crate::{groupings::Coordinatelike, prelude::*};
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -15,13 +15,10 @@ use crate::prelude::*;
 ///
 /// This trait can be implemented by all types which provide at least this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
-    Keylike<MCL, MCC, MPL, S>
+    Coordinatelike<MCL, MCC, MPL, S>
 {
     /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
     fn wdm_namespace_id(&self) -> &N;
-
-    /// Returns the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of `self`.
-    fn wdm_timestamp(&self) -> Timestamp;
 
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn wdm_payload_length(&self) -> u64;
@@ -69,7 +66,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         self.wdm_namespace_id() == other.wdm_namespace_id()
             && self.wdm_subspace_id() == other.wdm_subspace_id()
             && self.wdm_path() == other.wdm_path()
-            && self.wdm_timestamp() == other.wdm_timestamp()
+            && self.timestamp() == other.timestamp()
             && self.wdm_payload_digest() == other.wdm_payload_digest()
             && self.wdm_payload_length() == other.wdm_payload_length()
     }
@@ -120,13 +117,11 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         PD: Ord,
     {
-        self.wdm_timestamp()
-            .cmp(&other.wdm_timestamp())
-            .then_with(|| {
-                self.wdm_payload_digest()
-                    .cmp(other.wdm_payload_digest())
-                    .then_with(|| self.wdm_payload_length().cmp(&other.wdm_payload_length()))
-            })
+        self.timestamp().cmp(&other.timestamp()).then_with(|| {
+            self.wdm_payload_digest()
+                .cmp(other.wdm_payload_digest())
+                .then_with(|| self.wdm_payload_length().cmp(&other.wdm_payload_length()))
+        })
     }
 
     /// Returns whether this entry is strictly [newer](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_older_than`].
