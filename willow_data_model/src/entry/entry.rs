@@ -35,7 +35,7 @@ use crate::{groupings::Coordinatelike, prelude::*};
 /// assert_eq!(*entry.wdm_subspace_id(), "alfie");
 ///
 /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
-/// assert!(newer.prunes(&entry));
+/// assert!(newer.wdm_prunes(&entry));
 /// ```
 ///
 /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).

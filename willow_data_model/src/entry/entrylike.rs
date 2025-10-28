@@ -50,10 +50,10 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert!(entry.entry_eq(&entry));
+    /// assert!(entry.wdm_entry_eq(&entry));
     ///
     /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
-    /// assert!(!entry.entry_eq(&changed));
+    /// assert!(!entry.wdm_entry_eq(&changed));
     ///
     /// ```
     fn wdm_entry_eq<OtherEntry>(&self, other: &OtherEntry) -> bool
@@ -88,10 +88,10 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert!(!entry.entry_ne(&entry));
+    /// assert!(!entry.wdm_entry_ne(&entry));
     ///
     /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
-    /// assert!(entry.entry_ne(&changed));
+    /// assert!(entry.wdm_entry_ne(&changed));
     ///
     /// ```
     fn wdm_entry_ne<OtherEntry>(&self, other: &OtherEntry) -> bool
@@ -128,25 +128,25 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert_eq!(entry.cmp_recency(&entry), Ordering::Equal);
+    /// assert_eq!(entry.wdm_cmp_recency(&entry), Ordering::Equal);
     ///
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&lesser_timestamp), Ordering::Greater);
+    /// assert_eq!(entry.wdm_cmp_recency(&lesser_timestamp), Ordering::Greater);
     ///
     /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&lesser_digest), Ordering::Greater);
+    /// assert_eq!(entry.wdm_cmp_recency(&lesser_digest), Ordering::Greater);
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&lesser_length), Ordering::Greater);
+    /// assert_eq!(entry.wdm_cmp_recency(&lesser_length), Ordering::Greater);
     ///
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&greater_timestamp), Ordering::Less);
+    /// assert_eq!(entry.wdm_cmp_recency(&greater_timestamp), Ordering::Less);
     ///
     /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&greater_digest), Ordering::Less);
+    /// assert_eq!(entry.wdm_cmp_recency(&greater_digest), Ordering::Less);
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
-    /// assert_eq!(entry.cmp_recency(&greater_length), Ordering::Less);
+    /// assert_eq!(entry.wdm_cmp_recency(&greater_length), Ordering::Less);
     /// ```
     ///
     /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#entry_newer).
@@ -183,25 +183,25 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert!(!entry.is_newer_than(&entry));
+    /// assert!(!entry.wdm_is_newer_than(&entry));
     ///
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
-    /// assert!(entry.is_newer_than(&lesser_timestamp));
+    /// assert!(entry.wdm_is_newer_than(&lesser_timestamp));
     ///
     /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
-    /// assert!(entry.is_newer_than(&lesser_digest));
+    /// assert!(entry.wdm_is_newer_than(&lesser_digest));
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
-    /// assert!(entry.is_newer_than(&lesser_length));
+    /// assert!(entry.wdm_is_newer_than(&lesser_length));
     ///
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
-    /// assert!(!entry.is_newer_than(&greater_timestamp));
+    /// assert!(!entry.wdm_is_newer_than(&greater_timestamp));
     ///
     /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
-    /// assert!(!entry.is_newer_than(&greater_digest));
+    /// assert!(!entry.wdm_is_newer_than(&greater_digest));
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
-    /// assert!(!entry.is_newer_than(&greater_length));
+    /// assert!(!entry.wdm_is_newer_than(&greater_length));
     /// ```
     fn wdm_is_newer_than<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
@@ -230,25 +230,25 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(17)
     ///     .build().unwrap();
     ///
-    /// assert!(!entry.is_older_than(&entry));
+    /// assert!(!entry.wdm_is_older_than(&entry));
     ///
     /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
-    /// assert!(!entry.is_older_than(&lesser_timestamp));
+    /// assert!(!entry.wdm_is_older_than(&lesser_timestamp));
     ///
     /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest("a").build().unwrap();
-    /// assert!(!entry.is_older_than(&lesser_digest));
+    /// assert!(!entry.wdm_is_older_than(&lesser_digest));
     ///
     /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
-    /// assert!(!entry.is_older_than(&lesser_length));
+    /// assert!(!entry.wdm_is_older_than(&lesser_length));
     ///
     /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
-    /// assert!(entry.is_older_than(&greater_timestamp));
+    /// assert!(entry.wdm_is_older_than(&greater_timestamp));
     ///
     /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest("c").build().unwrap();
-    /// assert!(entry.is_older_than(&greater_digest));
+    /// assert!(entry.wdm_is_older_than(&greater_digest));
     ///
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
-    /// assert!(entry.is_older_than(&greater_length));
+    /// assert!(entry.wdm_is_older_than(&greater_length));
     /// ```
     fn wdm_is_older_than<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
@@ -267,7 +267,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// - `e1.namespace_id() == e2.namespace_id()`,
     /// - `e1.subspace_id() == e2.subspace_id()`,
     /// - `e1.path().is_prefix_of(e2.path())`, and
-    /// - `e1.is_newer_than(&e2)`.
+    /// - `e1.wdm_is_newer_than(&e2)`.
     ///
     /// This method is the reciprocal of [`EntrylikeExt::is_pruned_by`].
     ///
@@ -288,28 +288,28 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .build().unwrap();
     ///
     /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
-    /// assert!(!entry.prunes(&newer));
-    /// assert!(newer.prunes(&entry));
+    /// assert!(!entry.wdm_prunes(&newer));
+    /// assert!(newer.wdm_prunes(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
     ///     .path(Path::<4, 4, 4>::from_slices(&[b"a"])?).build().unwrap();
-    /// assert!(!entry.prunes(&newer_and_prefix));
-    /// assert!(newer_and_prefix.prunes(&entry));
+    /// assert!(!entry.wdm_prunes(&newer_and_prefix));
+    /// assert!(newer_and_prefix.wdm_prunes(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
     ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b", b"c"])?).build().unwrap();
-    /// assert!(!entry.prunes(&newer_and_extension));
-    /// assert!(!newer_and_extension.prunes(&entry));
+    /// assert!(!entry.wdm_prunes(&newer_and_extension));
+    /// assert!(!newer_and_extension.wdm_prunes(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
     ///     .namespace_id("bookclub").build().unwrap();
-    /// assert!(!entry.prunes(&newer_but_unrelated_namespace));
-    /// assert!(!newer_but_unrelated_namespace.prunes(&entry));
+    /// assert!(!entry.wdm_prunes(&newer_but_unrelated_namespace));
+    /// assert!(!newer_but_unrelated_namespace.wdm_prunes(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
     ///     .subspace_id("betty").build().unwrap();
-    /// assert!(!entry.prunes(&newer_but_unrelated_subspace));
-    /// assert!(!newer_but_unrelated_subspace.prunes(&entry));
+    /// assert!(!entry.wdm_prunes(&newer_but_unrelated_subspace));
+    /// assert!(!newer_but_unrelated_subspace.wdm_prunes(&entry));
     /// # Ok::<(), PathError>(())
     /// ```
     ///
@@ -335,7 +335,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// - `e1.namespace_id() == e2.namespace_id()`,
     /// - `e1.subspace_id() == e2.subspace_id()`,
     /// - `e1.path().is_prefix_of(e2.path())`, and
-    /// - `e1.is_newer_than(&e2)`.
+    /// - `e1.wdm_is_newer_than(&e2)`.
     ///
     /// This method is the reciprocal of [`EntrylikeExt::prunes`].
     ///
@@ -356,28 +356,28 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .build().unwrap();
     ///
     /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
-    /// assert!(entry.is_pruned_by(&newer));
-    /// assert!(!newer.is_pruned_by(&entry));
+    /// assert!(entry.wdm_is_pruned_by(&newer));
+    /// assert!(!newer.wdm_is_pruned_by(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
     ///     .path(Path::<4, 4, 4>::from_slices(&[b"a"])?).build().unwrap();
-    /// assert!(entry.is_pruned_by(&newer_and_prefix));
-    /// assert!(!newer_and_prefix.is_pruned_by(&entry));
+    /// assert!(entry.wdm_is_pruned_by(&newer_and_prefix));
+    /// assert!(!newer_and_prefix.wdm_is_pruned_by(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
     ///     .path(Path::<4, 4, 4>::from_slices(&[b"a", b"b", b"c"])?).build().unwrap();
-    /// assert!(!entry.is_pruned_by(&newer_and_extension));
-    /// assert!(!newer_and_extension.is_pruned_by(&entry));
+    /// assert!(!entry.wdm_is_pruned_by(&newer_and_extension));
+    /// assert!(!newer_and_extension.wdm_is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
     ///     .namespace_id("bookclub").build().unwrap();
-    /// assert!(!entry.is_pruned_by(&newer_but_unrelated_namespace));
-    /// assert!(!newer_but_unrelated_namespace.is_pruned_by(&entry));
+    /// assert!(!entry.wdm_is_pruned_by(&newer_but_unrelated_namespace));
+    /// assert!(!newer_but_unrelated_namespace.wdm_is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
     ///     .subspace_id("betty").build().unwrap();
-    /// assert!(!entry.is_pruned_by(&newer_but_unrelated_subspace));
-    /// assert!(!newer_but_unrelated_subspace.is_pruned_by(&entry));
+    /// assert!(!entry.wdm_is_pruned_by(&newer_but_unrelated_subspace));
+    /// assert!(!newer_but_unrelated_subspace.wdm_is_pruned_by(&entry));
     /// # Ok::<(), PathError>(())
     /// ```
     ///

@@ -76,7 +76,7 @@ impl PathBuilder {
         Ok(Self(wdm::PathBuilder::new_from_prefix(
             target_total_length,
             target_component_count,
-            reference.as_ref(),
+            reference.into(),
             prefix_component_count,
         )?))
     }
@@ -98,7 +98,7 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_component(&mut self, component: &Component) {
-        self.0.append_component(component.as_ref());
+        self.0.append_component(component.into());
     }
 
     /// Appends the data for the next [`Component`], from a slice of bytes.
