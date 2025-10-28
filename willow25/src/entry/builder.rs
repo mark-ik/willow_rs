@@ -3,53 +3,40 @@ use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
 
-/// Builder for [`Entry`].
-#[repr(transparent)]
-pub struct EntryBuilder(
-    pub(crate) wdm::EntryBuilder<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
-);
+wrapper! {
+    /// Builder for [`Entry`].
+    EntryBuilder; wdm::EntryBuilder<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+}
 
 impl EntryBuilder {
     /// Sets the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of the entry being built.
     pub fn namespace_id(&mut self, value: NamespaceId) -> &mut Self {
-        let new = self;
-        new.0.namespace_id(value);
-        new
+        self.0.namespace_id(value).into()
     }
 
     /// Sets the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of the entry being built.
     pub fn subspace_id(&mut self, value: SubspaceId) -> &mut Self {
-        let new = self;
-        new.0.subspace_id(value);
-        new
+        self.0.subspace_id(value).into()
     }
 
     /// Sets the [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) of the entry being built.
     pub fn path(&mut self, value: Path) -> &mut Self {
-        let new = self;
-        new.0.path(value.into());
-        new
+        self.0.path(value.into()).into()
     }
 
     /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built.
     pub fn timestamp<T: Into<Timestamp>>(&mut self, value: T) -> &mut Self {
-        let new = self;
-        new.0.timestamp(value);
-        new
+        self.0.timestamp(value).into()
     }
 
     /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entry being built.
     pub fn payload_length(&mut self, value: u64) -> &mut Self {
-        let new = self;
-        new.0.payload_length(value);
-        new
+        self.0.payload_length(value).into()
     }
 
     /// Sets the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built.
     pub fn payload_digest(&mut self, value: PayloadDigest) -> &mut Self {
-        let new = self;
-        new.0.payload_digest(value);
-        new
+        self.0.payload_digest(value).into()
     }
 
     /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
@@ -71,11 +58,7 @@ impl EntryBuilder {
     /// ```
     #[cfg(feature = "std")]
     pub fn now(&mut self) -> Result<&mut Self, HifitimeError> {
-        let new = self;
-
-        new.0.now()?;
-
-        Ok(new)
+        self.0.now().map(From::from)
     }
 
     /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
@@ -112,6 +95,6 @@ impl EntryBuilder {
     ///
     /// Calling this method multiple times will cause a panic.
     pub fn build(&mut self) -> Result<Entry, EntryBuilderError> {
-        self.0.build().map(Entry)
+        self.0.build().map(From::from)
     }
 }

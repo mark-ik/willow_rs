@@ -15,7 +15,7 @@ use crate::prelude::*;
 /// - a [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) (the length of the payload string), and
 /// - a [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (a secure hash of the payload string being inserted into Willow).
 ///
-/// This trait can be implemented by all types which provide at least this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
+/// We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike:
     Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
 {
@@ -29,10 +29,29 @@ pub trait Entrylike:
     fn payload_digest(&self) -> &PayloadDigest;
 }
 
+impl<T> Entrylike for T
+where
+    T: Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
+{
+    fn namespace_id(&self) -> &NamespaceId {
+        self.wdm_namespace_id().into()
+    }
+
+    fn payload_length(&self) -> u64 {
+        self.wdm_payload_length()
+    }
+
+    fn payload_digest(&self) -> &PayloadDigest {
+        self.wdm_payload_digest().into()
+    }
+}
+
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
 /// This trait is automatically implemented by all types implmenting [`Entrylikes`](Entrylike).
-pub trait EntrylikeExt: Entrylike {
+pub trait EntrylikeExt:
+    wdm::EntrylikeExt<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+{
     /// Returns whether `self` and `other` describe equal entries.
     ///
     /// # Examples
@@ -59,12 +78,36 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        self.namespace_id() == other.namespace_id()
-            && self.subspace_id() == other.subspace_id()
-            && self.path() == other.path()
-            && self.timestamp() == other.timestamp()
-            && self.payload_digest() == other.payload_digest()
-            && self.payload_length() == other.payload_length()
+        self.wdm_entry_eq(other)
+    }
+
+    /// Returns whether `self` and `other` describe non-equal entries.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!(""))
+    ///     .timestamp(12345)
+    ///     .payload_digest([1; 32].into())
+    ///     .payload_length(17)
+    ///     .build().unwrap();
+    ///
+    /// assert!(!entry.entry_ne(&entry));
+    ///
+    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// assert!(entry.entry_ne(&changed));
+    ///
+    /// ```
+    fn entry_ne<OtherEntry>(&self, other: &OtherEntry) -> bool
+    where
+        OtherEntry: Entrylike,
+    {
+        self.wdm_entry_ne(other)
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].
@@ -112,11 +155,7 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        self.timestamp().cmp(&other.timestamp()).then_with(|| {
-            self.payload_digest()
-                .cmp(other.payload_digest())
-                .then_with(|| self.payload_length().cmp(&other.payload_length()))
-        })
+        self.wdm_cmp_recency(other)
     }
 
     /// Returns whether this entry is strictly [newer](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_older_than`].
@@ -161,7 +200,7 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        self.cmp_recency(other) == Ordering::Greater
+        self.wdm_is_newer_than(other)
     }
 
     /// Returns whether this entry is strictly [older](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_newer_than`].
@@ -206,7 +245,7 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        self.cmp_recency(other) == Ordering::Less
+        self.wdm_is_older_than(other)
     }
 
     /// Returns whether this entry would [prefix prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) another entry.
@@ -267,10 +306,7 @@ pub trait EntrylikeExt: Entrylike {
     where
         OtherEntry: Entrylike,
     {
-        self.is_newer_than(other)
-            && self.namespace_id() == other.namespace_id()
-            && self.subspace_id() == other.subspace_id()
-            && self.path().is_prefix_of(other.path())
+        self.wdm_prunes(other)
     }
 
     /// Returns whether this entry would be [prefix pruned](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) by another entry.
@@ -332,7 +368,7 @@ pub trait EntrylikeExt: Entrylike {
         OtherEntry: Entrylike,
         Self: Sized,
     {
-        other.prunes(self)
+        self.wdm_is_pruned_by(other)
     }
 }
 

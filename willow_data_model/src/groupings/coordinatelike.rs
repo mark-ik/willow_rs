@@ -7,7 +7,7 @@ pub trait Coordinatelike<const MCL: usize, const MCC: usize, const MPL: usize, S
     Keylike<MCL, MCC, MPL, S>
 {
     /// Returns the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of `self`.
-    fn timestamp(&self) -> Timestamp;
+    fn wdm_timestamp(&self) -> Timestamp;
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Keylike<MCL, MCC, MPL, S>
@@ -25,7 +25,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Keylike<MCL, MCC, 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Coordinatelike<MCL, MCC, MPL, S>
     for (S, Path<MCL, MCC, MPL>, Timestamp)
 {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.2
     }
 }

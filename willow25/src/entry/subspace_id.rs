@@ -15,31 +15,27 @@ use super::HexFormatter;
 /// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
 pub const SUBSPACE_ID_WIDTH: usize = 32;
 
-/// The type of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
-///
-/// This is a thin wrapper around `[u8; SUBSPACE_ID_WIDTH]`.
-///
-/// ```
-/// use willow25::prelude::*;
-///
-/// let subspace_id = SubspaceId::from([17; SUBSPACE_ID_WIDTH]);
-/// assert_eq!(subspace_id.as_bytes(), &[17;32]);
-/// ```
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub struct SubspaceId([u8; SUBSPACE_ID_WIDTH]);
+wrapper! {
+    /// The type of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+    ///
+    /// This is a thin wrapper around `[u8; SUBSPACE_ID_WIDTH]`.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let subspace_id = SubspaceId::from([17; SUBSPACE_ID_WIDTH]);
+    /// assert_eq!(subspace_id.as_bytes(), &[17;32]);
+    /// ```
+    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    SubspaceId; [u8; SUBSPACE_ID_WIDTH]
+}
 
 impl fmt::Debug for SubspaceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("SubspaceId")
             .field(&HexFormatter(self.0))
             .finish()
-    }
-}
-
-impl From<[u8; SUBSPACE_ID_WIDTH]> for SubspaceId {
-    fn from(value: [u8; SUBSPACE_ID_WIDTH]) -> Self {
-        Self(value)
     }
 }
 

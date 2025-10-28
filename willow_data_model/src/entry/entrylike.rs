@@ -1,6 +1,6 @@
 use core::cmp::Ordering;
 
-use crate::{groupings::Coordinatelike, prelude::*};
+use crate::prelude::*;
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -56,7 +56,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// assert!(!entry.entry_eq(&changed));
     ///
     /// ```
-    fn entry_eq<OtherEntry>(&self, other: &OtherEntry) -> bool
+    fn wdm_entry_eq<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         N: PartialEq,
@@ -66,9 +66,47 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         self.wdm_namespace_id() == other.wdm_namespace_id()
             && self.wdm_subspace_id() == other.wdm_subspace_id()
             && self.wdm_path() == other.wdm_path()
-            && self.timestamp() == other.timestamp()
+            && self.wdm_timestamp() == other.wdm_timestamp()
             && self.wdm_payload_digest() == other.wdm_payload_digest()
             && self.wdm_payload_length() == other.wdm_payload_length()
+    }
+
+    /// Returns whether `self` and `other` describe non-equal entries.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id("family")
+    ///     .subspace_id("alfie")
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest("b")
+    ///     .payload_length(17)
+    ///     .build().unwrap();
+    ///
+    /// assert!(!entry.entry_ne(&entry));
+    ///
+    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// assert!(entry.entry_ne(&changed));
+    ///
+    /// ```
+    fn wdm_entry_ne<OtherEntry>(&self, other: &OtherEntry) -> bool
+    where
+        OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
+        N: PartialEq,
+        S: PartialEq,
+        PD: PartialEq,
+    {
+        self.wdm_namespace_id() != other.wdm_namespace_id()
+            || self.wdm_subspace_id() != other.wdm_subspace_id()
+            || self.wdm_path() != other.wdm_path()
+            || self.wdm_timestamp() != other.wdm_timestamp()
+            || self.wdm_payload_digest() != other.wdm_payload_digest()
+            || self.wdm_payload_length() != other.wdm_payload_length()
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].
@@ -112,16 +150,18 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// ```
     ///
     /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#entry_newer).
-    fn cmp_recency<OtherEntry>(&self, other: &OtherEntry) -> Ordering
+    fn wdm_cmp_recency<OtherEntry>(&self, other: &OtherEntry) -> Ordering
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         PD: Ord,
     {
-        self.timestamp().cmp(&other.timestamp()).then_with(|| {
-            self.wdm_payload_digest()
-                .cmp(other.wdm_payload_digest())
-                .then_with(|| self.wdm_payload_length().cmp(&other.wdm_payload_length()))
-        })
+        self.wdm_timestamp()
+            .cmp(&other.wdm_timestamp())
+            .then_with(|| {
+                self.wdm_payload_digest()
+                    .cmp(other.wdm_payload_digest())
+                    .then_with(|| self.wdm_payload_length().cmp(&other.wdm_payload_length()))
+            })
     }
 
     /// Returns whether this entry is strictly [newer](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_older_than`].
@@ -163,12 +203,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
     /// assert!(!entry.is_newer_than(&greater_length));
     /// ```
-    fn is_newer_than<OtherEntry>(&self, other: &OtherEntry) -> bool
+    fn wdm_is_newer_than<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         PD: Ord,
     {
-        self.cmp_recency(other) == Ordering::Greater
+        self.wdm_cmp_recency(other) == Ordering::Greater
     }
 
     /// Returns whether this entry is strictly [older](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_newer_than`].
@@ -210,12 +250,12 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
     /// assert!(entry.is_older_than(&greater_length));
     /// ```
-    fn is_older_than<OtherEntry>(&self, other: &OtherEntry) -> bool
+    fn wdm_is_older_than<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         PD: Ord,
     {
-        self.cmp_recency(other) == Ordering::Less
+        self.wdm_cmp_recency(other) == Ordering::Less
     }
 
     /// Returns whether this entry would [prefix prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) another entry.
@@ -273,14 +313,14 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// # Ok::<(), PathError>(())
     /// ```
     ///
-    fn prunes<OtherEntry>(&self, other: &OtherEntry) -> bool
+    fn wdm_prunes<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         N: PartialEq,
         S: PartialEq,
         PD: Ord,
     {
-        self.is_newer_than(other)
+        self.wdm_is_newer_than(other)
             && self.wdm_namespace_id() == other.wdm_namespace_id()
             && self.wdm_subspace_id() == other.wdm_subspace_id()
             && self.wdm_path().is_prefix_of(other.wdm_path())
@@ -341,7 +381,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// # Ok::<(), PathError>(())
     /// ```
     ///
-    fn is_pruned_by<OtherEntry>(&self, other: &OtherEntry) -> bool
+    fn wdm_is_pruned_by<OtherEntry>(&self, other: &OtherEntry) -> bool
     where
         OtherEntry: Entrylike<MCL, MCC, MPL, N, S, PD>,
         N: PartialEq,
@@ -349,7 +389,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         PD: Ord,
         Self: Sized,
     {
-        other.prunes(self)
+        other.wdm_prunes(self)
     }
 }
 

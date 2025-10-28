@@ -19,6 +19,71 @@
 //!
 //! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
 
+// Macro for internal use, quickly and consistently create willw25-specific wrapper types around the generic will implementations which actually power this crate.
+macro_rules! wrapper {
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty ) => {
+        wrapper! {$(#[$attr])* $new; $wrapped; dst}
+
+        impl core::convert::From<$wrapped> for $new {
+            fn from(value: $wrapped) -> Self {
+                Self(value)
+            }
+        }
+
+        impl core::convert::From<$new> for $wrapped {
+            fn from(value: $new) -> Self {
+                value.0
+            }
+        }
+    };
+
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty; dst ) => {
+        $(#[$attr])*
+        #[repr(transparent)]
+        pub struct $new($wrapped);
+
+        impl<'a> core::convert::From<&'a $wrapped> for &'a $new {
+            fn from(value: &'a $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &*(value as *const $wrapped as *const Self) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $wrapped> for &'a mut $new {
+            fn from(value: &'a mut $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &mut *(value as *mut $wrapped as *mut Self) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a $new> for &'a $wrapped {
+            fn from(value: &'a $new) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &*(value as *const $new as *const Self) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $new> for &'a mut $wrapped {
+            fn from(value: &'a mut $new) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &mut *(value as *mut $new as *mut Self) }
+            }
+        }
+
+        impl core::convert::AsRef<$wrapped> for $new {
+            fn as_ref(&self) -> &$wrapped {
+                self.into()
+            }
+        }
+
+        impl core::convert::AsMut<$wrapped> for $new {
+            fn as_mut(&mut self) -> &mut $wrapped {
+                self.into()
+            }
+        }
+    };
+}
+
 /// Creates a statically-known [`Component`](prelude::Component).
 ///
 /// Use this macro when you need to create a statically known path component. You can specify the component as ascii:

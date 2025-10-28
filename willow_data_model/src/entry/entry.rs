@@ -129,7 +129,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
             .namespace_id(source.wdm_namespace_id().clone())
             .subspace_id(source.wdm_subspace_id().clone())
             .path(source.wdm_path().clone())
-            .timestamp(source.timestamp())
+            .timestamp(source.wdm_timestamp())
             .payload_digest(source.wdm_payload_digest().clone())
             .payload_length(source.wdm_payload_length());
 
@@ -152,7 +152,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Keylike<MCL
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     Coordinatelike<MCL, MCC, MPL, S> for Entry<MCL, MCC, MPL, N, S, PD>
 {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.timestamp
     }
 }

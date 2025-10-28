@@ -1,6 +1,18 @@
 # 0.2.0
 
+#### Breaking
+
 Move `Keylike` to `crate::groupings`.
+
+Remove some `AsRef<willow_data_model::SomeType>` impls.
+
+#### Non-Breaking
+
+Add `groupings` module.
+
+Make wrapper types more consistent in always implementing `From` by value,
+reference, and mutable reference (we do not use `AsRef` and `AsMut` in order to
+not interfere with more useful `AsRef` and `AsMut` impls).
 
 ## 0.1.1
 

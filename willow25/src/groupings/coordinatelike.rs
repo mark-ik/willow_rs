@@ -5,9 +5,19 @@ use crate::prelude::*;
 /// A coordinatelike value represents a point in the [three-dimensional willow space](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range) (within a given [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)).
 ///
 /// This trait does not include the namespace id, because our implementation separates entry storage by namespace from the get-go.
-pub trait Coordinatelike: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> {}
+pub trait Coordinatelike: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> {
+    /// Returns the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of `self`.
+    fn timestamp(&self) -> Timestamp;
+}
 
-impl<T> Coordinatelike for T where T: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> {}
+impl<T> Coordinatelike for T
+where
+    T: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId>,
+{
+    fn timestamp(&self) -> Timestamp {
+        self.wdm_timestamp()
+    }
+}
 
 // SPT
 
@@ -21,18 +31,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path, Timestamp) {
     }
 }
 
-impl Keylike for (SubspaceId, Path, Timestamp) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.0
-    }
-
-    fn path(&self) -> &Path {
-        &self.1
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path, Timestamp) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.2
     }
 }
@@ -49,18 +49,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Timestamp, Path) {
     }
 }
 
-impl Keylike for (SubspaceId, Timestamp, Path) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.0
-    }
-
-    fn path(&self) -> &Path {
-        &self.2
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Timestamp, Path) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.1
     }
 }
@@ -77,18 +67,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId, Timestamp) {
     }
 }
 
-impl Keylike for (Path, SubspaceId, Timestamp) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.1
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId, Timestamp) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.2
     }
 }
@@ -105,18 +85,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, Timestamp, SubspaceId) {
     }
 }
 
-impl Keylike for (Path, Timestamp, SubspaceId) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.2
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (Path, Timestamp, SubspaceId) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.1
     }
 }
@@ -133,18 +103,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Timestamp, SubspaceId, Path) {
     }
 }
 
-impl Keylike for (Timestamp, SubspaceId, Path) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.1
-    }
-
-    fn path(&self) -> &Path {
-        &self.2
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (Timestamp, SubspaceId, Path) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.0
     }
 }
@@ -161,18 +121,8 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Timestamp, Path, SubspaceId) {
     }
 }
 
-impl Keylike for (Timestamp, Path, SubspaceId) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.2
-    }
-
-    fn path(&self) -> &Path {
-        &self.1
-    }
-}
-
 impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (Timestamp, Path, SubspaceId) {
-    fn timestamp(&self) -> Timestamp {
+    fn wdm_timestamp(&self) -> Timestamp {
         self.0
     }
 }

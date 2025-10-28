@@ -15,6 +15,19 @@ pub trait Keylike: wdm::Keylike<MCL, MCC, MPL, SubspaceId> {
     fn path(&self) -> &Path;
 }
 
+impl<T> Keylike for T
+where
+    T: wdm::Keylike<MCL, MCC, MPL, SubspaceId>,
+{
+    fn subspace_id(&self) -> &SubspaceId {
+        self.wdm_subspace_id()
+    }
+
+    fn path(&self) -> &Path {
+        self.wdm_path().into()
+    }
+}
+
 impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path) {
     fn wdm_subspace_id(&self) -> &SubspaceId {
         &self.0
@@ -25,16 +38,6 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path) {
     }
 }
 
-impl Keylike for (SubspaceId, Path) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.0
-    }
-
-    fn path(&self) -> &Path {
-        &self.1
-    }
-}
-
 impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId) {
     fn wdm_subspace_id(&self) -> &SubspaceId {
         &self.1
@@ -42,15 +45,5 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId) {
 
     fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
         self.0.as_ref()
-    }
-}
-
-impl Keylike for (Path, SubspaceId) {
-    fn subspace_id(&self) -> &SubspaceId {
-        &self.1
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
     }
 }

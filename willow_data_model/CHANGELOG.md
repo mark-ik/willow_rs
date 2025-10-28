@@ -4,9 +4,6 @@
 
 Move `Keylike` from `crate::entry` to `crate::groupings`.
 
-Remove `EntrylikeExt::entry_eq` (in favour of a more generic `Eq` impl for
-`Entry`).
-
 #### Non-Breaking
 
 Add `groupings` module.

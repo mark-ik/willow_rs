@@ -15,7 +15,7 @@
 use core::fmt;
 
 #[cfg(feature = "dev")]
-use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured};
+use arbitrary::Arbitrary;
 
 use order_theory::GreatestElement;
 use order_theory::LeastElement;
@@ -35,50 +35,41 @@ use crate::prelude::*;
 pub use crate::component;
 pub use crate::path;
 
-/// An immutable Willow [Path](https://willowprotocol.org/specs/data-model/index.html#Path). Thread-safe, cheap to clone, cheap to take prefixes of, expensive to append to (linear time complexity).
-///
-/// A Willow25 Path is any sequence of bytestrings — called [Components](https://willowprotocol.org/specs/data-model/index.html#Component) — fulfilling certain constraints:
-///
-/// - each [`Component`] has a length of at most 4096 ([`MCL`]),
-/// - each [`Path`] has at most 4096 ([`MCC`]) components, and
-/// - the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
-///
-/// This type statically enforces these invariants for all (safely) created instances.
-///
-/// Because appending [`Component`]s takes time linear in the length of the full [`Path`], you should not build up [`Path`]s this way. Instead, use [`Path::from_components`], [`Path::from_slices`], [`Path::from_components_iter`], [`Path::from_slices_iter`], or a [`PathBuilder`]. If you statically know the path in advance, use the [`path!`](path) macro.
-///
-/// ```
-/// use willow25::prelude::*;
-/// let p: Path = path!("/hi/ho");
-///
-/// assert_eq!(p.component_count(), 2);
-/// assert_eq!(p.component(1), Some(Component::new(b"ho")?));
-/// assert_eq!(p.total_length(), 4);
-/// assert!(p.is_prefixed_by(&Path::from_slice(b"hi")?));
-/// assert_eq!(
-///     p.longest_common_prefix(&path!("/hi/he")),
-///     Path::from_slice(b"hi")?
-/// );
-/// # Ok::<(), PathError>(())
-/// ```
-#[derive(Clone)]
-#[repr(transparent)]
-pub struct Path(pub(crate) wdm::Path<MCL, MCC, MPL>);
-
-/// The default [`Path`] is the empty [`Path`].
-impl Default for Path {
-    /// Returns an empty [`Path`].
+wrapper! {
+    /// An immutable Willow [Path](https://willowprotocol.org/specs/data-model/index.html#Path). Thread-safe, cheap to clone, cheap to take prefixes of, expensive to append to (linear time complexity).
     ///
-    /// #### Examples
+    /// A Willow25 Path is any sequence of bytestrings — called [Components](https://willowprotocol.org/specs/data-model/index.html#Component) — fulfilling certain constraints:
+    ///
+    /// - each [`Component`] has a length of at most 4096 ([`MCL`]),
+    /// - each [`Path`] has at most 4096 ([`MCC`]) components, and
+    /// - the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
+    ///
+    /// This type statically enforces these invariants for all (safely) created instances.
+    ///
+    /// Because appending [`Component`]s takes time linear in the length of the full [`Path`], you should not build up [`Path`]s this way. Instead, use [`Path::from_components`], [`Path::from_slices`], [`Path::from_components_iter`], [`Path::from_slices_iter`], or a [`PathBuilder`]. If you statically know the path in advance, use the [`path!`](path) macro.
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// assert_eq!(Path::default().component_count(), 0);
-    /// assert_eq!(Path::default(), Path::new());
-    /// assert_eq!(Path::default(), path!(""));
+    /// let p: Path = path!("/hi/ho");
+    ///
+    /// assert_eq!(p.component_count(), 2);
+    /// assert_eq!(p.component(1), Some(Component::new(b"ho")?));
+    /// assert_eq!(p.total_length(), 4);
+    /// assert!(p.is_prefixed_by(&Path::from_slice(b"hi")?));
+    /// assert_eq!(
+    ///     p.longest_common_prefix(&path!("/hi/he")),
+    ///     Path::from_slice(b"hi")?
+    /// );
+    /// # Ok::<(), PathError>(())
     /// ```
-    fn default() -> Self {
-        Self::new()
+    #[derive(Clone, PartialEq, Eq, core::hash::Hash, Default, PartialOrd)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    Path; wdm::Path<MCL, MCC, MPL>
+}
+
+impl fmt::Debug for Path {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 
@@ -854,51 +845,6 @@ impl Path {
     }
 }
 
-impl AsRef<wdm::Path<MCL, MCC, MPL>> for Path {
-    fn as_ref(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        &self.0
-    }
-}
-
-impl AsRef<Path> for wdm::Path<MCL, MCC, MPL> {
-    fn as_ref(&self) -> &Path {
-        // Safe because `Path` is `#[rep(transparent)]`.
-        unsafe { &*(self as *const Self as *const Path) }
-    }
-}
-
-impl From<wdm::Path<MCL, MCC, MPL>> for Path {
-    fn from(value: wdm::Path<MCL, MCC, MPL>) -> Self {
-        Path(value)
-    }
-}
-
-impl From<Path> for wdm::Path<MCL, MCC, MPL> {
-    fn from(value: Path) -> Self {
-        value.0
-    }
-}
-
-impl PartialEq for Path {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq(other.as_ref())
-    }
-}
-
-impl Eq for Path {}
-
-impl core::hash::Hash for Path {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.0.hash(state)
-    }
-}
-
-impl PartialOrd for Path {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
 /// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
 impl Ord for Path {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
@@ -974,26 +920,8 @@ impl TrySuccessor for Path {
     }
 }
 
-impl fmt::Debug for Path {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
 impl fmt::Display for Path {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         fmt::Display::fmt(&self.0, f)
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for Path {
-    fn arbitrary(u: &mut Unstructured<'a>) -> Result<Self, ArbitraryError> {
-        Ok(Self(wdm::Path::<MCL, MCC, MPL>::arbitrary(u)?))
-    }
-
-    #[inline]
-    fn size_hint(depth: usize) -> (usize, Option<usize>) {
-        wdm::Path::<MCL, MCC, MPL>::size_hint(depth)
     }
 }

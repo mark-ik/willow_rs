@@ -1,20 +1,30 @@
+use core::fmt;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
 
-/// A helper struct for creating a [`Path`] with exactly one memory allocation. Requires total length and component count to be known in advance.
-///
-/// Enforces that each [`Component`] has a length of at most 4096 ([`MCL`]), that each [`Path`] has at most 4096 ([`MCC`]) [`Component`]s, and that the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
-///
-/// ```
-/// use willow25::prelude::*;
-/// let mut builder = PathBuilder::new(4, 2)?;
-/// builder.append_component(component!("hi"));
-/// builder.append_slice(b"ho")?;
-/// assert_eq!(builder.build(), path!("/hi/ho"));
-/// # Ok::<(), PathError>(())
-/// ```
-pub struct PathBuilder(wdm::PathBuilder<MCL, MCC, MPL>);
+wrapper! {
+    /// A helper struct for creating a [`Path`] with exactly one memory allocation. Requires total length and component count to be known in advance.
+    ///
+    /// Enforces that each [`Component`] has a length of at most 4096 ([`MCL`]), that each [`Path`] has at most 4096 ([`MCC`]) [`Component`]s, and that the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let mut builder = PathBuilder::new(4, 2)?;
+    /// builder.append_component(component!("hi"));
+    /// builder.append_slice(b"ho")?;
+    /// assert_eq!(builder.build(), path!("/hi/ho"));
+    /// # Ok::<(), PathError>(())
+    /// ```
+    PathBuilder; wdm::PathBuilder<MCL, MCC, MPL>
+}
+
+impl fmt::Debug for PathBuilder {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl PathBuilder {
     /// Creates a builder for a [`Path`] of known total length and component count.
@@ -130,6 +140,6 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn build(self) -> Path {
-        Path(self.0.build())
+        self.0.build().into()
     }
 }

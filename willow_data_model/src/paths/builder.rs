@@ -18,6 +18,7 @@ use super::Representation;
 /// assert_eq!(builder.build(), Path::from_slices(&[b"hi", b"ho"])?);
 /// # Ok::<(), PathError>(())
 /// ```
+#[derive(Debug)]
 pub struct PathBuilder<const MCL: usize, const MCC: usize, const MPL: usize> {
     bytes: BytesMut,               // Turns into the [`HeapEncoding`] when building.
     initialised_components: usize, // How many of the components have been appended to the `bytes` already?
