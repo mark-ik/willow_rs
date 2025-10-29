@@ -29,16 +29,15 @@ pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, 
 
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
-/// This trait is automatically implemented by all types implmenting [`Entrylikes`](Entrylike).
+/// This trait is automatically implemented by all types implmenting [`Entrylike`].
 pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
-    Entrylike<MCL, MCC, MPL, N, S, PD>
+    Entrylike<MCL, MCC, MPL, N, S, PD> + CoordinatelikeExt<MCL, MCC, MPL, S>
 {
     /// Returns whether `self` and `other` describe equal entries.
     ///
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
     /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()
@@ -64,9 +63,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         PD: PartialEq,
     {
         self.wdm_namespace_id() == other.wdm_namespace_id()
-            && self.wdm_subspace_id() == other.wdm_subspace_id()
-            && self.wdm_path() == other.wdm_path()
-            && self.wdm_timestamp() == other.wdm_timestamp()
+            && self.wdm_coordinate_eq(other)
             && self.wdm_payload_digest() == other.wdm_payload_digest()
             && self.wdm_payload_length() == other.wdm_payload_length()
     }
@@ -76,7 +73,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
     /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()
@@ -102,9 +98,7 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         PD: PartialEq,
     {
         self.wdm_namespace_id() != other.wdm_namespace_id()
-            || self.wdm_subspace_id() != other.wdm_subspace_id()
-            || self.wdm_path() != other.wdm_path()
-            || self.wdm_timestamp() != other.wdm_timestamp()
+            || self.wdm_coordinate_ne(other)
             || self.wdm_payload_digest() != other.wdm_payload_digest()
             || self.wdm_payload_length() != other.wdm_payload_length()
     }
@@ -172,7 +166,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///
     /// ```
     /// use willow_data_model::prelude::*;
-    /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()
     ///     .namespace_id("family")
@@ -218,7 +211,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     /// # Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
     /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()
@@ -275,7 +267,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
     /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()
@@ -343,7 +334,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
     /// use willow_data_model::prelude::*;
     ///
     /// let entry = Entry::builder()

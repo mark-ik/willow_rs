@@ -48,7 +48,7 @@ where
 
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
-/// This trait is automatically implemented by all types implmenting [`Entrylikes`](Entrylike).
+/// This trait is automatically implemented by all types implementing [`Entrylike`].
 pub trait EntrylikeExt:
     wdm::EntrylikeExt<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
 {

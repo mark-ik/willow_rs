@@ -22,7 +22,7 @@ wrapper! {
     /// use willow25::prelude::*;
     ///
     /// let namespace_id = NamespaceId::from([17; NAMESPACE_ID_WIDTH]);
-    /// assert_eq!(namespace_id.as_bytes(), &[17;32]);
+    /// assert_eq!(namespace_id.as_bytes(), &[17; 32]);
     /// ```
     #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]

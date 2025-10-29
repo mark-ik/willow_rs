@@ -1,3 +1,5 @@
+use core::ops::RangeBounds;
+
 use crate::paths::*;
 
 /// A keylike value is one that can be used to uniquely identify an [Entry](https://willowprotocol.org/specs/data-model/index.html#Entry) within a [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)-specific [store](https://willowprotocol.org/specs/data-model/index.html#store).
@@ -23,4 +25,87 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Keylike<MCL, MCC, 
     fn wdm_path(&self) -> &Path<MCL, MCC, MPL> {
         &self.1
     }
+}
+
+/// Methods for working with [`Keylikes`](Keylike).
+///
+/// This trait is automatically implemented by all types implementing [`Keylike`].
+pub trait KeylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, S>:
+    Keylike<MCL, MCC, MPL, S>
+{
+    /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are both equal.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(("alfie", Path::<4, 4, 4>::new()).wdm_key_eq(&("alfie", Path::<4, 4, 4>::new())));
+    /// assert!(!("alfie", Path::<4, 4, 4>::new()).wdm_key_eq(&("betty", Path::<4, 4, 4>::new())));
+    /// ```
+    fn wdm_key_eq<OtherKey>(&self, other: &OtherKey) -> bool
+    where
+        OtherKey: Keylike<MCL, MCC, MPL, S>,
+        S: PartialEq,
+    {
+        self.wdm_subspace_id() == other.wdm_subspace_id() && self.wdm_path() == other.wdm_path()
+    }
+
+    /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are not both equal.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(!("alfie", Path::<4, 4, 4>::new()).wdm_key_ne(&("alfie", Path::<4, 4, 4>::new())));
+    /// assert!(("alfie", Path::<4, 4, 4>::new()).wdm_key_ne(&("betty", Path::<4, 4, 4>::new())));
+    /// ```
+    fn wdm_key_ne<OtherKey>(&self, other: &OtherKey) -> bool
+    where
+        OtherKey: Keylike<MCL, MCC, MPL, S>,
+        S: PartialEq,
+    {
+        self.wdm_subspace_id() != other.wdm_subspace_id() || self.wdm_path() != other.wdm_path()
+    }
+
+    /// Returns whether the [subspace id](Keylike::wdm_subspace_id) of `self` is included in the given range.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(("alfie", Path::<4, 4, 4>::new()).wdm_is_included_in_subspace_range(&("a".."b")));
+    /// assert!(!("alfie", Path::<4, 4, 4>::new()).wdm_is_included_in_subspace_range(&("b".."c")));
+    /// ```
+    fn wdm_is_included_in_subspace_range<R: RangeBounds<S>>(&self, range: &R) -> bool
+    where
+        S: PartialOrd,
+    {
+        range.contains(self.wdm_subspace_id())
+    }
+
+    /// Returns whether the [path](Keylike::wdm_path_id) of `self` is included in the given range.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(("alfie", Path::<4, 4, 4>::new()).wdm_is_included_in_path_range(&(..)));
+    /// assert!(
+    ///     !("alfie", Path::<4, 4, 4>::new()).wdm_is_included_in_path_range(
+    ///         &(Path::<4, 4, 4>::from_slices(&[b"hi", b"ho"])?..),
+    ///     ),
+    /// );
+    /// # Ok::<(), PathError>(())
+    /// ```
+    fn wdm_is_included_in_path_range<R: RangeBounds<Path<MCL, MCC, MPL>>>(
+        &self,
+        range: &R,
+    ) -> bool {
+        range.contains(self.wdm_path())
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S, T> KeylikeExt<MCL, MCC, MPL, S> for T where
+    T: Keylike<MCL, MCC, MPL, S>
+{
 }

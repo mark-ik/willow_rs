@@ -1,3 +1,5 @@
+use core::ops::RangeBounds;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::{MCC, MCL, MPL, Path, SubspaceId};
@@ -47,3 +49,101 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId) {
         (&self.0).into()
     }
 }
+
+/// Methods for working with [`Keylikes`](Keylike).
+///
+/// This trait is automatically implemented by all types implementing [`Keylike`].
+pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
+    /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are both equal.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_eq(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("")))
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_eq(&(SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!("")))
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_eq(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/nope")))
+    /// );
+    /// ```
+    fn key_eq<OtherKey>(&self, other: &OtherKey) -> bool
+    where
+        OtherKey: Keylike,
+    {
+        self.wdm_key_eq(other)
+    }
+
+    /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are not both equal.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_ne(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("")))
+    /// );
+    /// assert!(
+    ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_ne(&(SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!("")))
+    /// );
+    /// assert!(
+    ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .key_ne(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/nope")))
+    /// );
+    /// ```
+    fn key_ne<OtherKey>(&self, other: &OtherKey) -> bool
+    where
+        OtherKey: Keylike,
+    {
+        self.wdm_key_ne(other)
+    }
+
+    /// Returns whether the [subspace id](Keylike::wdm_subspace_id) of `self` is included in the given range.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     (SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .is_included_in_subspace_range(&(..))
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!(""))
+    ///     .is_included_in_subspace_range(&(SubspaceId::from([2; SUBSPACE_ID_WIDTH])..))
+    /// );
+    /// ```
+    fn is_included_in_subspace_range<R: RangeBounds<SubspaceId>>(&self, range: &R) -> bool {
+        self.wdm_is_included_in_subspace_range(range.into())
+    }
+
+    /// Returns whether the [path](Keylike::wdm_path_id) of `self` is included in the given range.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/a/b"))
+    ///     .is_included_in_path_range(&(..))
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/a/b"))
+    ///     .is_included_in_path_range(&(path!("/b")..))
+    /// );
+    /// # Ok::<(), PathError>(())
+    /// ```
+    fn is_included_in_path_range<R: RangeBounds<Path>>(&self, range: &R) -> bool {
+        range.contains(self.wdm_path().into())
+    }
+}
+
+impl<T> KeylikeExt for T where T: Keylike {}
