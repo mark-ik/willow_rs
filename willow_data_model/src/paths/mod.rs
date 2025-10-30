@@ -1269,9 +1269,19 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Pa
                 // The final component was non-empty. We now decrement the final component, and then fill up the path with maximally many maximal components.
 
                 // Create a builder for the new component, which will be of maximal length, maximal component count, and starting with `self` sans the final_component.
-                let mut builder =
-                    PathBuilder::new_from_prefix(MPL, MCC, self, self.component_count() - 1)
-                        .unwrap();
+                let predecessor_total_len = core::cmp::min(
+                    MPL,
+                    self.total_length_of_prefix(self.component_count() - 1) // unchanged components
+                        + if final_byte == 0 { final_component.len() - 1 } else { MCL } // replacement of self.final_comp
+                        + ((MCC - self.component_count()) * MCL), // padding 255 bytes
+                );
+                let mut builder = PathBuilder::new_from_prefix(
+                    predecessor_total_len,
+                    MCC,
+                    self,
+                    self.component_count() - 1,
+                )
+                .unwrap();
 
                 // The meaning of "decrement the final component" depends on the final byte.
                 // In either case we do not actually construct a coponent, but merely apend the decremented component to the builder.
