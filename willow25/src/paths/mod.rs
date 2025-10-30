@@ -898,16 +898,13 @@ impl UpperSemilattice for Path {
     }
 }
 
-// impl TryPredecessor for Path {
-//     fn try_predecessor(&self) -> Option<Self> {
-//         self.0.try_predecessor().map(Self)
-//     }
-// }
+impl TryPredecessor for Path {
+    fn try_predecessor(&self) -> Option<Self> {
+        self.0.try_predecessor().map(Self)
+    }
+}
 
-// impl PredecessorExceptForLeast
-//     for Path
-// {
-// }
+impl PredecessorExceptForLeast for Path {}
 
 impl TrySuccessor for Path {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.

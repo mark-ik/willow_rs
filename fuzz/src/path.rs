@@ -1,7 +1,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use order_theory::TrySuccessor;
+use order_theory::{TryPredecessor, TrySuccessor};
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary, Error as ArbitraryError, Unstructured};
 
@@ -483,7 +483,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
     /// Return the greatest path which is less than `self`, or return `None` if `self` is the least possible path.
     pub fn predecessor(&self) -> Option<Self> {
-        // This implementation is bad. But I don't care - the fuzz test passes, and it is for testing only.
+        // This implementation is less elegant than it could be. But I don't care - the fuzz test passes, and it is for testing only.
         for (i, component) in self.components().enumerate().rev() {
             // When encountering an empty component, simply remove it.
             if component.len() == 0 {
@@ -581,6 +581,7 @@ pub enum CreatePath {
     AppendPath(Box<CreatePath>, Box<CreatePath>),
     GreaterButNotPrefixed(Box<CreatePath>),
     Successor(Box<CreatePath>),
+    Predecessor(Box<CreatePath>),
     CreatePrefix(Box<CreatePath>, usize),
 }
 
@@ -680,6 +681,10 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
         CreatePath::Successor(rec) => {
             let base = create_path_rc(rec)?;
             base.successor().ok_or(PathError::PathTooLong)
+        }
+        CreatePath::Predecessor(rec) => {
+            let base = create_path_rc(rec)?;
+            base.predecessor().ok_or(PathError::PathTooLong)
         }
         CreatePath::CreatePrefix(rec, len) => {
             let base = create_path_rc(rec)?;
@@ -786,6 +791,10 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
         CreatePath::Successor(rec) => {
             let base = create_path(rec)?;
             base.try_successor().ok_or(PathError::PathTooLong)
+        }
+        CreatePath::Predecessor(rec) => {
+            let base = create_path(rec)?;
+            base.try_predecessor().ok_or(PathError::PathTooLong)
         }
         CreatePath::CreatePrefix(rec, len) => {
             let base = create_path(rec)?;

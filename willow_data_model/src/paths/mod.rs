@@ -21,8 +21,8 @@
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured, size_hint::and_all};
 use order_theory::{
-    GreatestElement, LeastElement, LowerSemilattice, SuccessorExceptForGreatest, TrySuccessor,
-    UpperSemilattice,
+    GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
+    SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
 };
 
 // The `Path` struct is tested in `fuzz/path.rs`, `fuzz/path2.rs`, `fuzz/path3.rs`, `fuzz/path3.rs` by comparing against a non-optimised reference implementation.
@@ -1251,16 +1251,76 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> UpperSemilattice
     }
 }
 
-// impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Path<MCL, MCC, MPL> {
-//     fn try_predecessor(&self) -> Option<Self> {
-//         self.0.try_predecessor().map(Self)
-//     }
-// }
+impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Path<MCL, MCC, MPL> {
+    fn try_predecessor(&self) -> Option<Self> {
+        if self.component_count() == 0 {
+            // We are the empty path, so we do not have a predecessor.
+            return None;
+        } else {
+            let final_component = self.component(self.component_count() - 1).unwrap();
 
-// impl<const MCL: usize, const MCC: usize, const MPL: usize> PredecessorExceptForLeast
-//     for Path<MCL, MCC, MPL>
-// {
-// }
+            // We have a component. Our predecessor depends only on the final component, with several options depending on the final byte:
+            if final_component.as_bytes().len() == 0 {
+                // If the final component is empty, we simply remove it to obtain the predecessor.
+                return Some(unsafe { self.create_prefix_unchecked(self.component_count() - 1) });
+            } else {
+                let final_byte = final_component.as_bytes()[final_component.len() - 1];
+
+                // The final component was non-empty. We now decrement the final component, and then fill up the path with maximally many maximal components.
+
+                // Create a builder for the new component, which will be of maximal length, maximal component count, and starting with `self` sans the final_component.
+                let mut builder =
+                    PathBuilder::new_from_prefix(MPL, MCC, self, self.component_count() - 1)
+                        .unwrap();
+
+                // The meaning of "decrement the final component" depends on the final byte.
+                // In either case we do not actually construct a coponent, but merely apend the decremented component to the builder.
+                if final_byte == 0 {
+                    // If the final byte is zero, we simply remove it from the component.
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(
+                            &final_component[..final_component.len() - 1],
+                        )
+                    });
+                } else {
+                    // If the final byte is not zero, we decrement the final byte by one and then append 255 bytes until hitting the MCL or the MPL, whichever happens first..
+
+                    // The way we actually implement this is by creating a mutable array of MCL many 255 bytes, overwriting the start of it, and then feeding the correct prefix into the builder.
+                    let mut arr = [255; MCL];
+
+                    (&mut arr[0..final_component.len()]).copy_from_slice(&final_component[..]);
+                    arr[final_component.len() - 1] = final_byte - 1;
+
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(
+                            &arr[..core::cmp::min(
+                                MCL,
+                                MPL - self.total_length_of_prefix(self.component_count() - 1),
+                            )],
+                        )
+                    });
+                }
+
+                while builder.component_count() < MCC {
+                    // We have decremented the final component. Now we append maximal components while we can.
+                    let comp_len = core::cmp::min(MCL, MPL - builder.total_length());
+
+                    let arr = [255; MCL];
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(&arr[..comp_len])
+                    });
+                }
+
+                return Some(builder.build());
+            }
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize> PredecessorExceptForLeast
+    for Path<MCL, MCC, MPL>
+{
+}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path<MCL, MCC, MPL> {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.
