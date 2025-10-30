@@ -20,6 +20,8 @@ use arbitrary::Arbitrary;
 use order_theory::GreatestElement;
 use order_theory::LeastElement;
 use order_theory::LowerSemilattice;
+use order_theory::PredecessorExceptForLeast;
+use order_theory::TryPredecessor;
 use order_theory::TrySuccessor;
 use order_theory::UpperSemilattice;
 use willow_data_model::prelude as wdm;
