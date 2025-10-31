@@ -15,7 +15,20 @@ use crate::prelude::*;
 ///
 /// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
 ///
-/// [TODO example]
+/// ```
+/// use willow_data_model::prelude::*;
+///
+/// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+///
+/// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+/// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
+///
+/// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..);
+/// assert_eq!(
+///     r.intersection(&r2),
+///     Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..Timestamp::from(17)),
+/// );
+/// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
 #[derive(Clone, Hash, Debug)]
@@ -29,7 +42,14 @@ pub struct Range3d<const MCL: usize, const MCC: usize, const MPL: usize, S> {
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S> {
     /// Creates a new `Range3d` from its constituent [`SubspaceRange`](super::SubspaceRange), [`PathRange`](super::PathRange), and [`TimeRange`](super::TimeRange).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    ///
+    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
+    /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
         SR: Into<SubspaceRange<S>>,
@@ -45,7 +65,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
 
     /// Returns a reference to the inner [`SubspaceRange`](super::SubspaceRange).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::from(5u8..9));
+    /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
     pub fn subspaces(&self) -> &SubspaceRange<S> {
@@ -54,7 +79,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
 
     /// Returns a reference to the inner [`PathRange`](super::PathRange).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// assert_eq!(r.paths(), &WillowRange::full());
+    /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangePath).
     pub fn paths(&self) -> &PathRange<MCL, MCC, MPL> {
@@ -63,7 +93,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
 
     /// Returns a reference to the inner [`TimeRange`](super::TimeRange).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// assert_eq!(r.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
     pub fn times(&self) -> &TimeRange {
@@ -71,8 +106,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     }
 
     /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
-    ///
-    /// [TODO example]
     pub fn set_subspaces<SR>(&mut self, new_range: SR)
     where
         SR: Into<SubspaceRange<S>>,
@@ -81,8 +114,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     }
 
     /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
-    ///
-    /// [TODO example]
     pub fn set_paths<PR>(&mut self, new_range: PR)
     where
         PR: Into<PathRange<MCL, MCC, MPL>>,
@@ -91,8 +122,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     }
 
     /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
-    ///
-    /// [TODO example]
     pub fn set_times<TR>(&mut self, new_range: TR)
     where
         TR: Into<TimeRange>,
@@ -109,7 +138,16 @@ where
     ///
     /// More efficient than actually creating the intersection and then calling [`includes`](Range3d::includes).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
+    ///
+    /// assert!(r1.does_intersection_include_value(&r2, &(8, Path::new(), Timestamp::from(9))));
+    /// assert!(!r1.does_intersection_include_value(&r2, &(10, Path::new(), Timestamp::from(9))));
+    /// assert!(!r1.does_intersection_include_value(&r2, &(6, Path::new(), Timestamp::from(9))));
+    /// ```
     pub fn does_intersection_include_value<Coord>(&self, other: &Self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S>,
@@ -122,7 +160,12 @@ where
 
     /// Returns whether `self` is empty, i.e., whether it [includes](Range3d::includes) no values.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(!Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17)).is_empty());
+    /// assert!(Range3d::<2, 2, 2, u8>::new(5..5, .., ..Timestamp::from(17)).is_empty());
+    /// ```
     pub fn is_empty(&self) -> bool {
         self.subspaces().is_empty() || self.paths().is_empty() || self.times().is_empty()
     }
@@ -134,7 +177,14 @@ where
 {
     /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/index.html#d3_range_include) the given [`Coordinatelike`].
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    ///
+    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(!r.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// ```
     #[doc(alias = "contains")]
     pub fn includes<Coord>(&self, coord: &Coord) -> bool
     where
@@ -149,7 +199,17 @@ where
     ///
     /// This method is equivalent to checking whether `self >= other`.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., ..Timestamp::from(15));
+    /// let r3 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
+    ///
+    /// assert!(r1.includes_range_3d(&r1));
+    /// assert!(r1.includes_range_3d(&r2));
+    /// assert!(!r1.includes_range_3d(&r3));
+    /// ```
     #[doc(alias = "contains_range_3d")]
     pub fn includes_range_3d(&self, other: &Self) -> bool {
         self >= other
@@ -159,7 +219,17 @@ where
     ///
     /// This method is equivalent to checking whether `self > other`.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., ..Timestamp::from(15));
+    /// let r3 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
+    ///
+    /// assert!(!r1.strictly_includes_range_3d(&r1));
+    /// assert!(r1.strictly_includes_range_3d(&r2));
+    /// assert!(!r1.strictly_includes_range_3d(&r3));
+    /// ```
     #[doc(alias = "strictly_contains_range_3d")]
     pub fn strictly_includes_range_3d(&self, other: &Self) -> bool {
         self > other
@@ -171,7 +241,17 @@ where
     ///
     /// If you want to check whether some value is [included](Range3d::includes) in the intersecion of two ranges, prefer [`Range3d::does_intersection_include_value`] over explicitly constructing the intersection.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..);
+    ///
+    /// assert_eq!(
+    ///     r1.intersection(&r2),
+    ///     Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..Timestamp::from(17)),
+    /// );
+    /// ```
     #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
     pub fn intersection(&self, other: &Self) -> Self {
         self.greatest_lower_bound(other)
@@ -179,8 +259,6 @@ where
 }
 
 /// A 3d-range is equal to another iff both include exactly the same values.
-///
-/// [TODO example]
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialEq<Self>
     for Range3d<MCL, MCC, MPL, S>
 where
@@ -205,16 +283,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Eq for Range3d<MCL
 }
 
 /// A 3d-range is less than another iff all values included in the first are also included in the other.
-///
-/// [TODO example]
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialOrd<Self>
     for Range3d<MCL, MCC, MPL, S>
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     /// A 3d-range is less than another iff all values included in the first are also included in the other.
-    ///
-    /// [TODO example]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         match (self.is_empty(), other.is_empty()) {
             (true, true) => Some(Ordering::Equal),
@@ -248,7 +322,14 @@ where
 {
     /// Returns the [`Range3d`] which [includes](Range3d::includes) `coord` but no other value.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::singleton(&(6, Path::new(), Timestamp::from(9)));
+    ///
+    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(!r.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// ```
     pub fn singleton<Coord>(coord: &Coord) -> Self
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S>,
@@ -267,14 +348,26 @@ where
 {
     /// Returns the `Range3d` which [includes](Range3d::includes) every [coordinate](Coordinatelike).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let r = Range3d::<2, 2, 2, u8>::full();
+    ///
+    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(r.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// ```
     pub fn full() -> Self {
         Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
     }
 
     /// Returns whether `self` is the full 3d range, i.e., the 3d range which [includes](Range3d::includes) every [coordinate](Coordinatelike).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(Range3d::<2, 2, 2, u8>::full().is_full());
+    /// assert!(!Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17)).is_full());
+    /// ```
     pub fn is_full(&self) -> bool {
         self.times().is_full() && self.subspaces().is_full() && self.paths().is_full()
     }
