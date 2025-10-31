@@ -15,6 +15,8 @@ use order_theory::{
 /// A continuous subset of a type implementing [`Ord`].
 ///
 /// It is either a [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range) consisting of an inclusive start value and an exclusive end value, or an [open range](https://willowprotocol.org/specs/grouping-entries/index.html#open_range) consisting only of an inclusive start value.
+///
+/// [TODO example]
 #[derive(Clone, Hash)]
 pub enum WillowRange<T> {
     /// A [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range) with an inclusive start value and an exclusive end value.
@@ -36,6 +38,69 @@ impl<T> RangeBounds<T> for WillowRange<T> {
             Self::Closed(inner) => inner.end_bound(),
             Self::Open(inner) => inner.end_bound(),
         }
+    }
+}
+
+impl<T> WillowRange<T>
+where
+    T: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self`.
+    ///
+    /// If `other` is a [`WillowRange`], you can equivalently check `self >= other`.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(5..7)), true);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(5..11)), false);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(2..7)), false);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(4..9)), true);
+    /// ```
+    #[doc(alias = "contains_range")]
+    pub fn includes_range<R: RangeBounds<T>>(&self, other: &R) -> bool {
+        match finite_range::partial_cmp(self, other) {
+            None => false,
+            Some(ord) => ord.is_ge(),
+        }
+    }
+
+    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self` and there exists at least one item [included](WillowRange::includes) in `self` but not [included](WillowRange::includes) in `other`.
+    ///
+    /// If `other` is a [`WillowRange`], you can equivalently check `self > other`.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..7)), true);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..11)), false);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(2..7)), false);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(4..9)), false);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..9)), true);
+    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(4..8)), true);
+    /// ```
+    #[doc(alias = "strictly_contains_range")]
+    pub fn strictly_includes_range<R: RangeBounds<T>>(&self, other: &R) -> bool {
+        match finite_range::partial_cmp(self, other) {
+            None => false,
+            Some(ord) => ord.is_gt(),
+        }
+    }
+
+    /// Returns whether the [`intersection`](WillowRange::intersection) of `self` and `other` [includes](WillowRange::includes) the given value.
+    ///
+    /// More efficient than actually creating the intersection and then calling [`includes`](WillowRange::includes).
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &6));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &4));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &8));
+    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &99));
+    /// ```
+    pub fn does_intersection_include_value<R: RangeBounds<T>>(&self, other: &R, value: &T) -> bool {
+        finite_range::is_in_greatest_lower_bound(value, self, other)
     }
 }
 
@@ -77,48 +142,6 @@ where
         }
     }
 
-    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self`.
-    ///
-    /// If `other` is a [`WillowRange`], you can equivalently check `self >= other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(5..7)), true);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(5..11)), false);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(2..7)), false);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).includes_range(&(4..9)), true);
-    /// ```
-    #[doc(alias = "contains_range")]
-    pub fn includes_range<R: RangeBounds<T>>(&self, other: &R) -> bool {
-        match finite_range::partial_cmp(self, other) {
-            None => false,
-            Some(ord) => ord.is_ge(),
-        }
-    }
-
-    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self` and there exists at least one item [included](WillowRange::includes) in `self` but not [included](WillowRange::includes) in `other`.
-    ///
-    /// If `other` is a [`WillowRange`], you can equivalently check `self > other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..7)), true);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..11)), false);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(2..7)), false);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(4..9)), false);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(5..9)), true);
-    /// assert_eq!(WillowRange::<u8>::from(4..9).strictly_includes_range(&(4..8)), true);
-    /// ```
-    #[doc(alias = "contains_range")]
-    pub fn strictly_includes_range<R: RangeBounds<T>>(&self, other: &R) -> bool {
-        match finite_range::partial_cmp(self, other) {
-            None => false,
-            Some(ord) => ord.is_gt(),
-        }
-    }
-
     /// Returns the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of `self` and `other`, i.e., the [`WillowRange`] which [includes](WillowRange::includes) exactly those values [included](WillowRange::includes) in both `self` and `other`.
     ///
     /// If you want to check whether some value is [included](WillowRange::includes) in the intersecion of two ranges, prefer [`WillowRange::does_intersection_include_value`] over explicitly constructing the intersection.
@@ -135,22 +158,6 @@ where
     #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
     pub fn intersection<R: RangeBounds<T>>(&self, other: &R) -> Self {
         Self::from_bounds(&finite_range::greatest_lower_bound(self, other))
-    }
-
-    /// Returns whether the [`intersection`](WillowRange::intersection) of `self` and `other` [includes](WillowRange::includes) the given value.
-    ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](WillowRange::includes).
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &6));
-    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &4));
-    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &8));
-    /// assert!(!WillowRange::<u8>::from(4..9).does_intersection_include_value(&(5..7), &99));
-    /// ```
-    pub fn does_intersection_include_value<R: RangeBounds<T>>(&self, other: &R, value: &T) -> bool {
-        finite_range::is_in_greatest_lower_bound(value, self, other)
     }
 }
 
@@ -209,14 +216,6 @@ where
     }
 }
 
-/// The default range is the closed range with both endpoints set to the default value of `T`. It is always empty.
-impl<T: Default> Default for WillowRange<T> {
-    /// The default range is the closed range with both endpoints set to the default value of `T`. It is always empty.
-    fn default() -> Self {
-        Self::Closed(T::default()..T::default())
-    }
-}
-
 impl<T: Debug> Debug for WillowRange<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
@@ -255,6 +254,7 @@ where
     }
 }
 
+// Have to implement this manually beause Range and RangeFrom are not Clone.
 #[cfg(feature = "dev")]
 impl<'a, T: Arbitrary<'a>> Arbitrary<'a> for WillowRange<T> {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {

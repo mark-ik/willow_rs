@@ -1,5 +1,7 @@
 use core::ops::RangeBounds;
 
+use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest, finite_range};
+
 use crate::paths::*;
 
 /// A keylike value is one that can be used to uniquely identify an [Entry](https://willowprotocol.org/specs/data-model/index.html#Entry) within a [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)-specific [store](https://willowprotocol.org/specs/data-model/index.html#store).
@@ -84,6 +86,18 @@ pub trait KeylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, S>:
         range.contains(self.wdm_subspace_id())
     }
 
+    /// Returns whether the [subspace id](Keylike::wdm_subspace_id) of `self` is included in the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of the two given subspace ranges.
+    ///
+    /// [TODO example]
+    fn wdm_is_included_in_subspace_range_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    where
+        R1: RangeBounds<S>,
+        R2: RangeBounds<S>,
+        S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    {
+        finite_range::is_in_greatest_lower_bound(self.wdm_subspace_id(), r1, r2)
+    }
+
     /// Returns whether the [path](Keylike::wdm_path_id) of `self` is included in the given range.
     ///
     /// ```
@@ -102,6 +116,17 @@ pub trait KeylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, S>:
         range: &R,
     ) -> bool {
         range.contains(self.wdm_path())
+    }
+
+    /// Returns whether the [path](Keylike::wdm_path) of `self` is included in the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of the two given path ranges.
+    ///
+    /// [TODO example]
+    fn wdm_is_included_in_path_range_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    where
+        R1: RangeBounds<Path<MCL, MCC, MPL>>,
+        R2: RangeBounds<Path<MCL, MCC, MPL>>,
+    {
+        finite_range::is_in_greatest_lower_bound(self.wdm_path(), r1, r2)
     }
 }
 

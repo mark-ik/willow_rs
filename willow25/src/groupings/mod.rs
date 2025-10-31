@@ -12,15 +12,21 @@ pub use coordinatelike::*;
 
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
+/// [TODO example]
+///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)
 pub type SubspaceRange = WillowRange<SubspaceId>;
 
 /// A [`WillowRange`] of [Paths](https://willowprotocol.org/specs/data-model/index.html#Path).
 ///
+/// [TODO example]
+///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#PathRange)
 pub type PathRange = WillowRange<Path>;
 
 /// A [`WillowRange`] of [Timestamps](https://willowprotocol.org/specs/data-model/index.html#Timestamp).
+///
+/// [TODO example]
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#TimeRange)
 pub type TimeRange = wdm::groupings::TimeRange;

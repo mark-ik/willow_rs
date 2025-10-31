@@ -1,5 +1,7 @@
 use core::ops::RangeBounds;
 
+use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest, finite_range};
+
 use crate::prelude::*;
 
 /// A coordinatelike value represents a point in the [three-dimensional willow space](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range) (within a given [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)).
@@ -102,6 +104,43 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// ```
     fn wdm_is_included_in_time_range<R: RangeBounds<Timestamp>>(&self, range: &R) -> bool {
         range.contains(&self.wdm_timestamp())
+    }
+
+    /// Returns whether the [timestamp](Coordinatelike::wdm_timestamp) of `self` is included in the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of the two given time ranges.
+    ///
+    /// [TODO example]
+    fn wdm_is_included_in_time_range_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    where
+        R1: RangeBounds<Timestamp>,
+        R2: RangeBounds<Timestamp>,
+    {
+        finite_range::is_in_greatest_lower_bound(&self.wdm_timestamp(), r1, r2)
+    }
+
+    /// Returns whether `self` included in the given [`Range3d`].
+    ///
+    /// [TODO example]
+    fn wdm_is_included_in_range_3d(&self, range: &Range3d<MCL, MCC, MPL, S>) -> bool
+    where
+        S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+        Self: Sized,
+    {
+        range.includes(self)
+    }
+
+    /// Returns whether `self` included in the intersection of the two given [`Range3ds`](Range3d).
+    ///
+    /// [TODO example]
+    fn wdm_is_included_in_range_3d_intersection(
+        &self,
+        r1: &Range3d<MCL, MCC, MPL, S>,
+        r2: &Range3d<MCL, MCC, MPL, S>,
+    ) -> bool
+    where
+        S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+        Self: Sized,
+    {
+        r1.does_intersection_include_value(r2, self)
     }
 }
 
