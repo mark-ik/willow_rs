@@ -1440,7 +1440,7 @@ impl<'a, const MCL: usize, const MCC: usize, const MPL: usize> fmt::Debug
         } else {
             for comp in self.0.components() {
                 write!(f, "/")?;
-                write!(f, "{comp}")?;
+                write!(f, "{:?}", ComponentFmtHelper::new(&comp, false))?;
             }
 
             Ok(())

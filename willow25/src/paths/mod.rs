@@ -21,6 +21,7 @@ use order_theory::GreatestElement;
 use order_theory::LeastElement;
 use order_theory::LowerSemilattice;
 use order_theory::PredecessorExceptForLeast;
+use order_theory::SuccessorExceptForGreatest;
 use order_theory::TryPredecessor;
 use order_theory::TrySuccessor;
 use order_theory::UpperSemilattice;
@@ -918,6 +919,8 @@ impl TrySuccessor for Path {
         self.0.try_successor().map(Self)
     }
 }
+
+impl SuccessorExceptForGreatest for Path {}
 
 impl fmt::Display for Path {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

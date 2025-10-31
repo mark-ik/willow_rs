@@ -1,15 +1,12 @@
 use core::cmp::Ordering;
-use core::fmt::{self, Debug, Formatter};
-use core::ops::{
-    Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
-};
+use core::fmt::Debug;
 
 #[cfg(feature = "dev")]
-use arbitrary::{Arbitrary, size_hint};
+use arbitrary::Arbitrary;
 
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
-    SuccessorExceptForGreatest, UpperSemilattice, finite_range,
+    SuccessorExceptForGreatest, UpperSemilattice,
 };
 
 use crate::prelude::*;
@@ -190,7 +187,15 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn eq(&self, other: &Self) -> bool {
-        self.subspaces == other.subspaces && self.paths == other.paths && self.times == other.times
+        match (self.is_empty(), other.is_empty()) {
+            (true, true) => true,
+            (true, false) | (false, true) => false,
+            (false, false) => {
+                self.subspaces == other.subspaces
+                    && self.paths == other.paths
+                    && self.times == other.times
+            }
+        }
     }
 }
 
@@ -221,12 +226,16 @@ where
                     self.paths().partial_cmp(other.paths())?,
                     self.times().partial_cmp(other.times())?,
                 ) {
-                    (Ordering::Less, Ordering::Less, Ordering::Less) => Some(Ordering::Less),
                     (Ordering::Equal, Ordering::Equal, Ordering::Equal) => Some(Ordering::Equal),
-                    (Ordering::Greater, Ordering::Greater, Ordering::Greater) => {
-                        Some(Ordering::Greater)
+                    (subspaces_cmp, paths_cmp, times_cmp) => {
+                        if subspaces_cmp.is_le() && paths_cmp.is_le() && times_cmp.is_le() {
+                            Some(Ordering::Less)
+                        } else if subspaces_cmp.is_ge() && paths_cmp.is_ge() && times_cmp.is_ge() {
+                            Some(Ordering::Greater)
+                        } else {
+                            None
+                        }
                     }
-                    _ => None,
                 }
             }
         }
@@ -315,10 +324,16 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        Self::new(
-            self.subspaces().least_upper_bound(other.subspaces()),
-            self.paths().least_upper_bound(other.paths()),
-            self.times().least_upper_bound(other.times()),
-        )
+        if self.is_empty() {
+            other.clone()
+        } else if other.is_empty() {
+            self.clone()
+        } else {
+            Self::new(
+                self.subspaces().least_upper_bound(other.subspaces()),
+                self.paths().least_upper_bound(other.paths()),
+                self.times().least_upper_bound(other.times()),
+            )
+        }
     }
 }
