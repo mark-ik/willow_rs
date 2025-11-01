@@ -373,6 +373,22 @@ where
     }
 }
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    /// Returns an empty 3d range.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(Range3d::<2, 2, 2, u8>::empty().is_empty());
+    /// ```
+    pub fn empty() -> Self {
+        Self::least()
+    }
+}
+
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LeastElement
     for Range3d<MCL, MCC, MPL, S>
 where

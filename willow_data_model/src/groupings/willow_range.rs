@@ -369,6 +369,31 @@ impl<T> WillowRange<T> {
             Self::Open(_) => None,
         }
     }
+
+    /// Converts this range into a different range by applying a function to all endpoints.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert_eq!(
+    ///     WillowRange::<u8>::from(3..8).map(|x| (x + 1) as u16),
+    ///     WillowRange::<u16>::from(4..9),
+    /// );
+    /// ```
+    pub fn map<U, F>(self, mut f: F) -> WillowRange<U>
+    where
+        F: FnMut(T) -> U,
+    {
+        match self {
+            Self::Closed(Range { start, end }) => (f(start)..f(end)).into(),
+            Self::Open(RangeFrom { start }) => (f(start)..).into(),
+        }
+    }
+
+    /// Unsafely reinterprets a reference to a range as a reference to a range of a different type of boundaries. This is safe only if `&T` and `&U` have an identical representation.
+    pub unsafe fn cast<'a, U>(&'a self) -> &'a WillowRange<U> {
+        unsafe { &*(self as *const Self as *const WillowRange<U>) }
+    }
 }
 
 impl<T> WillowRange<T>

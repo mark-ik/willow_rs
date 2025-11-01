@@ -141,7 +141,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
         finite_range::is_in_greatest_lower_bound(&self.wdm_timestamp(), r1, r2)
     }
 
-    /// Returns whether `self` included in the given [`Range3d`].
+    /// Returns whether `self` is included in the given [`Range3d`].
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -167,7 +167,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
         range.includes(self)
     }
 
-    /// Returns whether `self` included in the intersection of the two given [`Range3ds`](Range3d).
+    /// Returns whether `self` is included in the intersection of the two given [`Range3ds`](Range3d).
     ///
     /// ```
     /// use willow_data_model::prelude::*;

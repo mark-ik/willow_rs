@@ -169,15 +169,21 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///     .key_ne(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25)))
+    ///         .coordinate_ne(
+    ///             &(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25)),
+    ///         )
     /// );
     /// assert!(
     ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///     .key_ne(&(SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25)))
+    ///         .coordinate_ne(
+    ///             &(SubspaceId::from([1; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
+    ///         )
     /// );
     /// assert!(
     ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///     .key_ne(&(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/nope"), Timestamp::from(25)))
+    ///         .coordinate_ne(
+    ///             &(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!("/nope"), Timestamp::from(25))
+    ///         )
     /// );
     /// ```
     fn coordinate_ne<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
@@ -194,15 +200,63 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///     .is_included_in_time_range(&(..))
+    ///         .is_included_in_time_range(&(..))
     /// );
     /// assert!(
     ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///     .is_included_in_time_range(&(Timestamp::from(26)..))
+    ///         .is_included_in_time_range(&(Timestamp::from(26)..))
     /// );
     /// ```
     fn is_included_in_time_range<R: RangeBounds<Timestamp>>(&self, range: &R) -> bool {
         range.contains(&self.timestamp())
+    }
+
+    /// Returns whether `self` is included in the given [`Range3d`].
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
+    ///         .is_included_in_3d(&Range3d::full())
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
+    ///         .is_included_in_3d(&Range3d::empty())
+    /// );
+    /// ```
+    fn is_included_in_3d<R>(&self, range: &R) -> bool
+    where
+        R: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
+    {
+        RangeBounds::<SubspaceId>::contains(range, self.subspace_id())
+            && RangeBounds::<Path>::contains(range, self.path())
+            && RangeBounds::<Timestamp>::contains(range, &self.timestamp())
+    }
+
+    /// Returns whether `self` is included in the intersection of the two given [`Range3ds`](Range3d).
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
+    /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
+    ///
+    /// assert!(
+    ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(16))
+    ///         .is_included_in_3d_intersection(&r1, &r2)
+    /// );
+    /// assert!(
+    ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(29))
+    ///         .is_included_in_3d_intersection(&r1, &r2)
+    /// );
+    /// ```
+    fn is_included_in_3d_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    where
+        R1: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
+        R2: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
+    {
+        self.is_included_in_3d(r1) && self.is_included_in_3d(r2)
     }
 }
 

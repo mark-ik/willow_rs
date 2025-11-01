@@ -10,6 +10,9 @@ pub use keylike::*;
 mod coordinatelike;
 pub use coordinatelike::*;
 
+mod range_3d;
+pub use range_3d::*;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
 /// [TODO example]
