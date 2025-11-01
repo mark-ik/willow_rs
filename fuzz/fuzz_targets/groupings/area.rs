@@ -7,13 +7,14 @@ use order_theory::*;
 use willow_data_model::prelude::*;
 
 fuzz_target!(|data: (
-    Range3d<3, 16, 16, [u8; 2]>,
-    Range3d<3, 16, 16, [u8; 2]>,
-    Range3d<3, 16, 16, [u8; 2]>,
-    ([u8; 2], Path<3, 16, 16>, Timestamp),
-    ([u8; 2], Path<3, 16, 16>, Timestamp),
+    Area<3, 16, 16, [u8; 2]>,
+    Area<3, 16, 16, [u8; 2]>,
+    Area<3, 16, 16, [u8; 2]>,
+    Entry<3, 16, 16, [u8; 2], [u8; 2], [u8; 2]>,
+    Entry<3, 16, 16, [u8; 2], [u8; 2], [u8; 2]>,
+    [u8; 2],
 )| {
-    let (t1, t2, t3, val1, val2) = data;
+    let (t1, t2, t3, val1, val2, subspace_id) = data;
 
     assert_bounded_lattice(&t1, &t2, &t3);
 
@@ -22,22 +23,17 @@ fuzz_target!(|data: (
         assert!(!t1.includes(&val1));
     }
 
-    assert_eq!(t1.includes_range_3d(&t2), t1 >= t2);
+    assert_eq!(t1.includes_area(&t2), t1 >= t2);
 
-    assert_eq!(t1.strictly_includes_range_3d(&t2), t1 > t2);
+    assert_eq!(t1.strictly_includes_area(&t2), t1 > t2);
 
     assert_eq!(t1.intersection(&t2), t1.greatest_lower_bound(&t2));
 
     assert_eq!(
-        Range3d::<3, 16, 16, [u8; 2]>::singleton(&val1).includes(&val2),
-        val1 == val2
+        Area::<3, 16, 16, [u8; 2]>::full(),
+        Area::<3, 16, 16, [u8; 2]>::greatest()
     );
-
-    assert_eq!(
-        Range3d::<3, 16, 16, [u8; 2]>::full(),
-        Range3d::<3, 16, 16, [u8; 2]>::greatest()
-    );
-    assert!(Range3d::<3, 16, 16, [u8; 2]>::full().includes(&val1));
+    assert!(Area::<3, 16, 16, [u8; 2]>::full().includes(&val1));
 
     assert_eq!(t1.is_full(), t1.is_greatest());
 
@@ -45,4 +41,15 @@ fuzz_target!(|data: (
         t1.does_intersection_include_value(&t2, &val1),
         t1.intersection(&t2).includes(&val1)
     );
+
+    assert_eq!(
+        Area::new_subspace(subspace_id).includes(&val1),
+        val1.wdm_subspace_id() == &subspace_id
+    );
+
+    if !t1.admits_pruning_by(&val1) {
+        if t1.includes(&val2) {
+            assert!(!val1.wdm_prunes(&val2));
+        }
+    }
 });

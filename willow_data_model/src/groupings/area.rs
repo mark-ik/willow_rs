@@ -127,6 +127,21 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     {
         self.times = new_range.into();
     }
+
+    /// Returns the [subspace area](https://willowprotocol.org/specs/grouping-entries/#subspace_area) for the given subspace id, i.e., the area which includes exactly the entries of the given subspace id.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let a = Area::<2, 2, 2, u8>::new_subspace(17);
+    ///
+    /// assert!(a.includes(&(17, Path::new(), Timestamp::from(9))));
+    /// assert!(!a.includes(&(18, Path::new(), Timestamp::from(9))));
+    /// assert_eq!(a.subspace(), Some(&17));
+    /// ```
+    pub fn new_subspace(subspace_id: S) -> Self {
+        Self::new(Some(subspace_id), Path::new(), ..)
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
@@ -146,6 +161,33 @@ where
     /// ```
     pub fn is_empty(&self) -> bool {
         self.times().is_empty()
+    }
+
+    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
+    ///
+    /// assert!(a.admits_pruning_by(&(17, Path::new(), Timestamp::from(9))));
+    /// assert!(!a.admits_pruning_by(&(18, Path::new(), Timestamp::from(9))));
+    /// ```
+    pub fn admits_pruning_by<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike<MCL, MCC, MPL, S>,
+    {
+        if let Some(s) = self.subspace() {
+            if s != coord.wdm_subspace_id() {
+                return false;
+            }
+        }
+
+        if coord.wdm_timestamp() < *self.times().start() {
+            return false;
+        }
+
+        coord.wdm_path().is_related_to(self.path())
     }
 }
 
