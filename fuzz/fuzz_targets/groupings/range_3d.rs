@@ -12,8 +12,9 @@ fuzz_target!(|data: (
     Range3d<3, 16, 16, [u8; 2]>,
     ([u8; 2], Path<3, 16, 16>, Timestamp),
     ([u8; 2], Path<3, 16, 16>, Timestamp),
+    Area<3, 16, 16, [u8; 2]>,
 )| {
-    let (t1, t2, t3, val1, val2) = data;
+    let (t1, t2, t3, val1, val2, area) = data;
 
     assert_bounded_lattice(&t1, &t2, &t3);
 
@@ -45,4 +46,6 @@ fuzz_target!(|data: (
         t1.does_intersection_include_value(&t2, &val1),
         t1.intersection(&t2).includes(&val1)
     );
+
+    assert_eq!(area.includes(&val1), Range3d::from(area).includes(&val1));
 });

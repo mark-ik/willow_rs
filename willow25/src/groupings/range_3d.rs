@@ -4,7 +4,9 @@ use core::ops::RangeBounds;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{GreatestElement, LeastElement, LowerSemilattice, UpperSemilattice};
+use order_theory::{
+    GreatestElement, LeastElement, LowerSemilattice, SuccessorExceptForGreatest, UpperSemilattice,
+};
 
 use willow_data_model::prelude as wdm;
 

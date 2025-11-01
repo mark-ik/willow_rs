@@ -6,7 +6,7 @@ use arbitrary::Arbitrary;
 
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
-    SuccessorExceptForGreatest, UpperSemilattice,
+    SuccessorExceptForGreatest, TrySuccessor, UpperSemilattice,
 };
 
 use crate::prelude::*;
@@ -444,5 +444,25 @@ where
                 self.times().least_upper_bound(other.times()),
             )
         }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> From<Area<MCL, MCC, MPL, S>>
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + SuccessorExceptForGreatest + LeastElement,
+{
+    fn from(value: Area<MCL, MCC, MPL, S>) -> Self {
+        let subspaces = match value.subspace() {
+            None => WillowRange::full(),
+            Some(s) => WillowRange::singleton(s.clone()),
+        };
+
+        let paths = match value.path().greater_but_not_prefixed() {
+            Some(succ) => WillowRange::from(value.path().clone()..succ),
+            None => WillowRange::from(value.path().clone()..),
+        };
+
+        Self::new(subspaces, paths, value.times().clone())
     }
 }
