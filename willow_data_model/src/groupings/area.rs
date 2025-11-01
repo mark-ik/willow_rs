@@ -345,7 +345,7 @@ where
             (false, false) => {
                 match (
                     cmp_subspace(self.subspace(), other.subspace())?,
-                    self.path().prefix_cmp(other.path())?,
+                    other.path().prefix_cmp(self.path())?,
                     self.times().partial_cmp(other.times())?,
                 ) {
                     (Ordering::Equal, Ordering::Equal, Ordering::Equal) => Some(Ordering::Equal),
