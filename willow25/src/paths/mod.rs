@@ -573,7 +573,7 @@ impl Path {
     /// assert_eq!(p.prefix_cmp(&Path::new()), Some(Ordering::Greater));
     /// assert_eq!(p.prefix_cmp(&path!("/hi")), Some(Ordering::Equal));
     /// assert_eq!(p.prefix_cmp(&path!("/hi/ho")), Some(Ordering::Less));
-    /// assert_eq!(!p.prefix_cmp(&path!("/no")), None);
+    /// assert_eq!(p.prefix_cmp(&path!("/no")), None);
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn prefix_cmp(&self, other: &Self) -> Option<Ordering> {

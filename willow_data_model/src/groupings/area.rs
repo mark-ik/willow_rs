@@ -111,8 +111,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     }
 
     /// Sets the inner subspace id.
-    pub fn set_subspace(&mut self, new_subspace_id: Option<S>) {
-        self.subspace = new_subspace_id;
+    pub fn set_subspace(&mut self, new_subspace: Option<S>) {
+        self.subspace = new_subspace;
     }
 
     /// Sets the inner [`Path`].
@@ -120,7 +120,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
         self.path = new_path;
     }
 
-    /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
+    /// Sets the inner [`TimeRange`].
     pub fn set_times<TR>(&mut self, new_range: TR)
     where
         TR: Into<TimeRange>,

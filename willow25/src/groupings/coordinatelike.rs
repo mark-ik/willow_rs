@@ -218,14 +218,14 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
-    ///         .is_included_in_3d(&Range3d::full())
+    ///         .is_included_in_range_3d(&Range3d::full())
     /// );
     /// assert!(
     ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
-    ///         .is_included_in_3d(&Range3d::empty())
+    ///         .is_included_in_range_3d(&Range3d::empty())
     /// );
     /// ```
-    fn is_included_in_3d<R>(&self, range: &R) -> bool
+    fn is_included_in_range_3d<R>(&self, range: &R) -> bool
     where
         R: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
     {
@@ -244,19 +244,19 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(16))
-    ///         .is_included_in_3d_intersection(&r1, &r2)
+    ///         .is_included_in_range_3d_intersection(&r1, &r2)
     /// );
     /// assert!(
     ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(29))
-    ///         .is_included_in_3d_intersection(&r1, &r2)
+    ///         .is_included_in_range_3d_intersection(&r1, &r2)
     /// );
     /// ```
-    fn is_included_in_3d_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    fn is_included_in_range_3d_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
     where
         R1: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
         R2: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
     {
-        self.is_included_in_3d(r1) && self.is_included_in_3d(r2)
+        self.is_included_in_range_3d(r1) && self.is_included_in_range_3d(r2)
     }
 }
 

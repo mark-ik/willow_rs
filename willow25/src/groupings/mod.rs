@@ -13,6 +13,9 @@ pub use coordinatelike::*;
 mod range_3d;
 pub use range_3d::*;
 
+mod area;
+pub use area::*;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
 /// [TODO example]
