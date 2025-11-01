@@ -11,7 +11,7 @@ use willow_data_model::prelude as wdm;
 use crate::prelude::*;
 
 wrapper! {
-    /// An arbitrary box in the three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
+    /// An arbitrary box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
     ///
     /// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
     ///
@@ -20,7 +20,7 @@ wrapper! {
     ///
     /// let r = Range3d::new(.., .., ..Timestamp::from(17));
     ///
-    /// assert!(r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
+    /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(r.subspaces(), &WillowRange::from(..));
     ///
     /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
@@ -87,10 +87,10 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(SubspaceId::from([5; 32]).., .., ..Timestamp::from(17));
+    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
     ///
-    /// assert!(r.includes(&(SubspaceId::from([6; 32]), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from(SubspaceId::from([5; 32])..));
+    /// assert!(r.includes(&([6; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert_eq!(r.subspaces(), &WillowRange::from([5; 32].into()..));
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
@@ -111,8 +111,8 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(SubspaceId::from([5; 32]).., .., ..Timestamp::from(17));
-    /// assert_eq!(r.subspaces(), &SubspaceRange::from(SubspaceId::from([5; 32])..));
+    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::from([5; 32].into()..));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
@@ -125,7 +125,7 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(SubspaceId::from([5; 32]).., .., ..Timestamp::from(17));
+    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
     /// assert_eq!(r.paths(), &WillowRange::full());
     /// ```
     ///
@@ -139,7 +139,7 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(SubspaceId::from([5; 32]).., .., ..Timestamp::from(17));
+    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
     /// assert_eq!(r.times(), &WillowRange::from(..Timestamp::from(17)));
     /// ```
     ///
@@ -177,10 +177,10 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::singleton(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9)));
+    /// let r = Range3d::singleton(&([5; 32].into(), Path::new(), Timestamp::from(9)));
     ///
-    /// assert!(r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(10))));
+    /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert!(!r.includes(&([5; 32].into(), Path::new(), Timestamp::from(10))));
     /// ```
     pub fn singleton<Coord>(coord: &Coord) -> Self
     where
@@ -196,8 +196,8 @@ impl Range3d {
     ///
     /// let r = Range3d::full();
     ///
-    /// assert!(r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(10))));
+    /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(10))));
     /// ```
     pub fn full() -> Self {
         wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::full().into()

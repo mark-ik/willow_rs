@@ -1,11 +1,13 @@
-#![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 //! # Willow Data Model
 //!
 //! This crate implements the [Willow Data Model](https://willowprotocol.org/specs/data-model/), with plenty of generics to account for all the [data model parameters](https://willowprotocol.org/specs/data-model/index.html#willow_parameters).
 //!
-//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the types and interfaces provided by this crate, so that your code can be used both by other generic code and by code specialised to a particular instantiaation of the Willow protocols.
+//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the types and interfaces provided by this crate, so that your code can be used both by other generic code and by code specialised to any particular instantiation of the Willow protocols.
+//!
+//! Many trait methods in this crate have a name starting with `wdm` (**w**illow **d**ata **m**odel). This naming convention ensures that there are no naming conflicts with methods provided by types which specialise Willow to a particular set of parameters (such as the types of the [`willow25`](https://crates.io/crates/willow25) crate). This is slightly inconvenient when writing generic code, but ensures that application developers who only interact with specialised types  get the smoothest possible development experience.
 
 pub mod paths;
 

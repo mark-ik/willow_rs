@@ -11,7 +11,7 @@ use order_theory::{
 
 use crate::prelude::*;
 
-/// An [`Area`](https://willowprotocol.org/specs/grouping-entries/#Area) is a box in the three-dimensional willow space, consisting of all entries matching either a single subspace id or of arbitrary subspace ids, prefixed by some [`Path`], and a [`TimeRange`](super::TimeRange).
+/// An [`Area`](https://willowprotocol.org/specs/grouping-entries/#Area) is a box in three-dimensional willow space, consisting of all entries matching either a single subspace id or entries of arbitrary subspace ids, prefixed by some [`Path`], and a [`TimeRange`](super::TimeRange).
 ///
 /// Areas are the default way by which application developers should aggregate entries. See [the specification](https://willowprotocol.org/specs/grouping-entries/#areas) for more details.
 ///
@@ -339,7 +339,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
 where
     S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
+    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) could possibly cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -371,7 +371,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns the `Area` which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
+    /// Returns the [`Area`] which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;

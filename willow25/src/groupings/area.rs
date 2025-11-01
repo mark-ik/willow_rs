@@ -11,7 +11,7 @@ use willow_data_model::prelude as wdm;
 use crate::prelude::*;
 
 wrapper! {
-    /// An [`Area`](https://willowprotocol.org/specs/grouping-entries/#Area) is a box in the three-dimensional willow space, consisting of all entries matching either a single subspace id or of arbitrary subspace ids, prefixed by some [`Path`], and a [`TimeRange`](super::TimeRange).
+    /// An [`Area`](https://willowprotocol.org/specs/grouping-entries/#Area) is a box in three-dimensional willow space, consisting of all entries matching either a single [`SubspaceId`] or entries of arbitrary [`SubspaceIds`](SubspaceId), prefixed by some [`Path`], and a [`TimeRange`](super::TimeRange).
     ///
     /// Areas are the default way by which application developers should aggregate entries. See [the specification](https://willowprotocol.org/specs/grouping-entries/#areas) for more details.
     ///
@@ -20,14 +20,14 @@ wrapper! {
     ///
     /// let a1 = Area::new(None, Path::new(), ..Timestamp::from(17));
     ///
-    /// assert!(a1.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
+    /// assert!(a1.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a1.subspace(), None);
     ///
-    /// let a2 = Area::new(Some(SubspaceId::from([42; 32])), Path::new(), Timestamp::from(15)..);
+    /// let a2 = Area::new(Some([42; 32].into()), Path::new(), Timestamp::from(15)..);
     /// assert_eq!(
     ///     a1.intersection(&a2),
     ///     Area::new(
-    ///         Some(SubspaceId::from([42; 32])),
+    ///         Some([42; 32].into()),
     ///         Path::new(),
     ///         Timestamp::from(15)..Timestamp::from(17),
     ///     ),
@@ -82,14 +82,14 @@ impl RangeBounds<Timestamp> for Area {
 }
 
 impl Area {
-    /// Creates a new `Area` from its constituent optional subspace id, [`Path`], and [`TimeRange`](super::TimeRange).
+    /// Creates a new `Area` from its constituent optional [`SubspaceId`], [`Path`], and [`TimeRange`](super::TimeRange).
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
     /// let a = Area::new(None, Path::new(), ..Timestamp::from(17));
     ///
-    /// assert!(a.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
+    /// assert!(a.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), None);
     /// ```
     pub fn new<TR>(subspace: Option<SubspaceId>, path: Path, times: TR) -> Self
@@ -99,13 +99,13 @@ impl Area {
         wdm::Area::new(subspace, path.into(), times).into()
     }
 
-    /// Returns a reference to the inner subspace id, if any.
+    /// Returns a reference to the inner [`SubspaceId`], if any.
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a1 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    /// assert_eq!(a1.subspace(), Some(&SubspaceId::from([17; 32])));
+    /// let a1 = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
+    /// assert_eq!(a1.subspace(), Some(&[17; 32].into()));
     ///
     /// let a2 = Area::new(None, Path::new(), ..Timestamp::from(17));
     /// assert_eq!(a2.subspace(), None);
@@ -121,7 +121,7 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
     /// assert_eq!(a.path(), &Path::new());
     /// ```
     ///
@@ -135,7 +135,7 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
     /// assert_eq!(a.times(), &WillowRange::from(..Timestamp::from(17)));
     /// ```
     ///
@@ -144,7 +144,7 @@ impl Area {
         self.0.times()
     }
 
-    /// Sets the inner subspace id.
+    /// Sets the inner [`SubspaceId`].
     pub fn set_subspace(&mut self, new_subspace: Option<SubspaceId>) {
         self.0.set_subspace(new_subspace);
     }
@@ -167,25 +167,25 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new_subspace(SubspaceId::from([17; 32]));
+    /// let a = Area::new_subspace([17; 32].into());
     ///
-    /// assert!(a.includes(&(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!a.includes(&(SubspaceId::from([18; 32]), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(a.subspace(), Some(&SubspaceId::from([17; 32])));
+    /// assert!(a.includes(&([17; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert!(!a.includes(&([18; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert_eq!(a.subspace(), Some(&[17; 32].into()));
     /// ```
     pub fn new_subspace(subspace_id: SubspaceId) -> Self {
         wdm::Area::new_subspace(subspace_id).into()
     }
 
-    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
+    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) could possibly cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
     ///
-    /// assert!(a.admits_pruning_by(&(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!a.admits_pruning_by(&(SubspaceId::from([18; 32]), Path::new(), Timestamp::from(9))));
+    /// assert!(a.admits_pruning_by(&([17; 32].into(), Path::new(), Timestamp::from(9))));
+    /// assert!(!a.admits_pruning_by(&([18; 32].into(), Path::new(), Timestamp::from(9))));
     /// ```
     pub fn admits_pruning_by<Coord>(&self, coord: &Coord) -> bool
     where
@@ -194,14 +194,14 @@ impl Area {
         self.0.admits_pruning_by(coord)
     }
 
-    /// Returns the `Area` which [includes](Area::includes) every [coordinate](Coordinatelike).
+    /// Returns the [`Area`] which [includes](Area::includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
     /// let a = Area::full();
     ///
-    /// assert!(a.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
+    /// assert!(a.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert!(a.includes(&(SubspaceId::from([16; 32]), Path::new(), Timestamp::from(9))));
     /// ```
     pub fn full() -> Self {
@@ -214,7 +214,7 @@ impl Area {
     /// use willow25::prelude::*;
     ///
     /// assert!(Area::full().is_full());
-    /// assert!(!Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17)).is_full());
+    /// assert!(!Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17)).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.0.is_full()

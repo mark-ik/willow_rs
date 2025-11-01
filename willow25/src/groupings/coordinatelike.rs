@@ -1,5 +1,3 @@
-use core::ops::RangeBounds;
-
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -191,24 +189,6 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
         OtherCoordinate: Coordinatelike,
     {
         self.key_ne(other) || self.timestamp() != other.timestamp()
-    }
-
-    /// Returns whether the [timestamps](Coordinatelike::timestamp) of `self` is included in the given range.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// assert!(
-    ///     (SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///         .is_included_in_time_range(&(..))
-    /// );
-    /// assert!(
-    ///     !(SubspaceId::from([0; SUBSPACE_ID_WIDTH]), path!(""), Timestamp::from(25))
-    ///         .is_included_in_time_range(&(Timestamp::from(26)..))
-    /// );
-    /// ```
-    fn is_included_in_time_range<R: RangeBounds<Timestamp>>(&self, range: &R) -> bool {
-        range.contains(&self.timestamp())
     }
 
     /// Returns whether `self` is included in the given [`Range3d`].

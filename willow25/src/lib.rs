@@ -1,4 +1,4 @@
-#![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 //! An implementation of the [Willow specifications](https://willowprotocol.org/).

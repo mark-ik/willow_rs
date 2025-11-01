@@ -16,7 +16,16 @@ use order_theory::{
 ///
 /// It is either a [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range) consisting of an inclusive start value and an exclusive end value, or an [open range](https://willowprotocol.org/specs/grouping-entries/index.html#open_range) consisting only of an inclusive start value.
 ///
-/// [TODO example]
+/// ```
+/// use std::ops::RangeBounds;
+/// use willow_data_model::prelude::*;
+///
+/// assert!(WillowRange::<u8>::from(4..9).contains(&6));
+/// assert!(!WillowRange::<u8>::from(4..9).contains(&12));
+///
+/// // You can create `WillowRanges` from arbitrary Rust ranges.
+/// assert!(WillowRange::<u8>::from(4..=8) == WillowRange::<u8>::from(4..9));
+/// ```
 #[derive(Clone, Hash)]
 pub enum WillowRange<T> {
     /// A [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range) with an inclusive start value and an exclusive end value.

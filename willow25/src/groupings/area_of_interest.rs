@@ -12,7 +12,7 @@ use crate::prelude::*;
 wrapper! {
     /// An [`AreaOfInterest`](https://willowprotocol.org/specs/grouping-entries/#Area) is an [`Area`] together with a maximum number of entries it may include, and a maximum sum of total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) for the included entries.
     ///
-    /// A `max_count` of `u64::MAX` indicates that there is no limit on the number of entries. A `max_size` of `u64::MAX` indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries.
+    /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries. A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries.
     ///
     /// ```
     /// use willow25::prelude::*;
@@ -39,7 +39,7 @@ impl fmt::Debug for AreaOfInterest {
 impl AreaOfInterest {
     /// Creates a new `AreaOfInterest` from its constituent [`Area`], [max_count](https://willowprotocol.org/specs/grouping-entries/#aoi_count), and [max_size](https://willowprotocol.org/specs/grouping-entries/#aoi_size).
     ///
-    /// A `max_count` of `u64::MAX` indicates that there is no limit on the number of entries. A `max_size` of `u64::MAX` indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries.
+    /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries. A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries.
     ///
     /// ```
     /// use willow25::prelude::*;
@@ -71,7 +71,7 @@ impl AreaOfInterest {
 
     /// Returns the [max_count](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of entries.
     ///
-    /// A `max_count` of `u64::MAX` indicates that there is no limit on the number of entries in this area of interest.
+    /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries in this area of interest.
     ///
     /// ```
     /// use willow25::prelude::*;
@@ -87,7 +87,7 @@ impl AreaOfInterest {
 
     /// Returns the [max_count](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of entries.
     ///
-    /// A `max_size` of `u64::MAX` indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
+    /// A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
     ///
     /// ```
     /// use willow25::prelude::*;
@@ -106,28 +106,90 @@ impl AreaOfInterest {
         self.0.set_area(new_area.into())
     }
 
-    /// Sets the `max_count`.
+    /// Sets the [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count).
     ///
-    /// A `max_count` of `u64::MAX` indicates that there is no limit on the number of entries in this area of interest.
+    /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries in this area of interest.
     pub fn set_max_count(&mut self, new_max_count: u64) {
         self.0.set_max_count(new_max_count);
     }
 
-    /// Sets the `max_size`.
+    /// Sets the [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size).
     ///
-    /// A `max_size` of `u64::MAX` indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
+    /// A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
     pub fn set_max_size(&mut self, new_max_size: u64) {
         self.0.set_max_size(new_max_size);
     }
 }
 
 impl AreaOfInterest {
-    /// Returns `true` iff this area of interest can contain no entries.
+    /// Returns `true` iff this area of interest cannot possibly contain any entries.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert!(
+    ///     !AreaOfInterest::new(
+    ///         Area::new(None, Path::new(), ..Timestamp::from(17)),
+    ///         5,
+    ///         400,
+    ///     ).is_empty(),
+    /// );
+    /// assert!(
+    ///     !AreaOfInterest::new(
+    ///         Area::new(None, Path::new(), ..Timestamp::from(17)),
+    ///         5,
+    ///         0, // Could still possibly contain entries with a payload_length of zero.
+    ///     ).is_empty(),
+    /// );
+    ///
+    /// assert!(
+    ///     AreaOfInterest::new(
+    ///         Area::new(None, Path::new(), ..Timestamp::from(17)),
+    ///         0,
+    ///         400,
+    ///     ).is_empty(),
+    /// );
+    /// assert!(
+    ///     AreaOfInterest::new(
+    ///         Area::empty(),
+    ///         5,
+    ///         400,
+    ///     ).is_empty(),
+    /// );
+    /// ```
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Returns the [intersection](https://willowprotocol.org/specs/grouping-entries/#aoi_intersection) of `self` and `other`.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let aoi1 = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), ..Timestamp::from(17)),
+    ///     5,
+    ///     400,
+    /// );
+    /// let aoi2 = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), Timestamp::from(14)..),
+    ///     12,
+    ///     32,
+    /// );
+    ///
+    /// assert_eq!(
+    ///     aoi1.intersection(&aoi2),
+    ///     AreaOfInterest::new(
+    ///         Area::new(
+    ///             None,
+    ///             Path::new(),
+    ///             Timestamp::from(14)..Timestamp::from(17),
+    ///         ),
+    ///         5,
+    ///         32,
+    ///     ),
+    /// );
+    /// ```
     pub fn intersection(&self, other: &Self) -> Self {
         self.0.intersection(other.into()).into()
     }
