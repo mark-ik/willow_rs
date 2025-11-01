@@ -1,3 +1,30 @@
+//! [Groupings](https://willowprotocol.org/specs/grouping-entries/) of entries in 3d space.
+//!
+//! This module implements the [groupings](https://willowprotocol.org/specs/grouping-entries/) used by the Willow specifications:
+//!
+//! - [ranges](https://willowprotocol.org/specs/grouping-entries/#ranges) ([`WillowRange`]),
+//! - [3d ranges](https://willowprotocol.org/specs/grouping-entries/#D3Range) ([`Range3d`]),
+//! - [areas](https://willowprotocol.org/specs/grouping-entries/#areas) ([`Area`]), and
+//! - [areas of interest](https://willowprotocol.org/specs/grouping-entries/#aois) ([`AreaOfInterest`]).
+//!
+//! Our implementations center around two traits: [`Coordinatelike`] describes values which fall into some position in three-dimensional Willow space, and [`Grouping`] describes groupings of values based on their position in three-dimensional Willow space. The [`CoordinatelikeExt`] trait then provides convenient methods for checking which values are included in which groupings.
+//!
+//! ```
+//! use willow25::prelude::*;
+//!
+//! let entry = Entry::builder()
+//!     .namespace_id([0; 32].into())
+//!     .subspace_id([1; 32].into())
+//!     .path(path!("/vacation/plan"))
+//!     .timestamp(12345)
+//!     .payload_digest([77; 32].into())
+//!     .payload_length(17)
+//!     .build().unwrap();
+//!
+//! assert!(entry.is_in(&Range3d::full()));
+//! assert!(!entry.is_in(&Area::empty()));
+//! ```
+
 use core::ops::RangeBounds;
 
 use order_theory::BoundedLowerSemilattice;

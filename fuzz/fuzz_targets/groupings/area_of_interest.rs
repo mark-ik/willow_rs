@@ -2,7 +2,6 @@
 use libfuzzer_sys::fuzz_target;
 
 use order_theory::property_checks::*;
-use order_theory::*;
 
 use willow_data_model::prelude::*;
 

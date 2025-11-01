@@ -15,9 +15,7 @@
 //!
 //! The [`entry`] module provides functionality around [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry).
 //!
-//! [TODO groupings module]
-//!
-//! [TODO] impl RangeBounds<T> for Range3d, and also areas
+//! The [`groupings`] module provides functionality around [groupings](https://willowprotocol.org/specs/grouping-entries/).
 //!
 //! ## Willow’25 vs Willow
 //!

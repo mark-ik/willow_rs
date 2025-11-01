@@ -1,3 +1,30 @@
+//! [Groupings](https://willowprotocol.org/specs/grouping-entries/) of entries in 3d space.
+//!
+//! This module implements the [groupings](https://willowprotocol.org/specs/grouping-entries/) used by the Willow specifications:
+//!
+//! - [ranges](https://willowprotocol.org/specs/grouping-entries/#ranges) ([`WillowRange`]),
+//! - [3d ranges](https://willowprotocol.org/specs/grouping-entries/#D3Range) ([`Range3d`]),
+//! - [areas](https://willowprotocol.org/specs/grouping-entries/#areas) ([`Area`]), and
+//! - [areas of interest](https://willowprotocol.org/specs/grouping-entries/#aois) ([`AreaOfInterest`]).
+//!
+//! Our implementations center around two traits: [`Coordinatelike`] describes values which fall into some position in three-dimensional Willow space, and [`Grouping`] describes groupings of values based on their position in three-dimensional Willow space. The [`CoordinatelikeExt`] trait then provides convenient methods for checking which values are included in which groupings.
+//!
+//! ```
+//! use willow_data_model::prelude::*;
+//!
+//! let entry = Entry::builder()
+//!     .namespace_id("family")
+//!     .subspace_id([5; 32])
+//!     .path(Path::<4, 4, 4>::new())
+//!     .timestamp(12345)
+//!     .payload_digest("some_hash")
+//!     .payload_length(17)
+//!     .build().unwrap();
+//!
+//! assert!(entry.wdm_is_in(&Range3d::full()));
+//! assert!(!entry.wdm_is_in(&Area::wdm_empty()));
+//! ```
+
 use crate::prelude::*;
 
 mod willow_range;

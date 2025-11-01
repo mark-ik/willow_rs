@@ -5,7 +5,7 @@
 //!
 //! This crate implements the [Willow Data Model](https://willowprotocol.org/specs/data-model/), with plenty of generics to account for all the [data model parameters](https://willowprotocol.org/specs/data-model/index.html#willow_parameters).
 //!
-//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the [`Entrylike`](entry::Entrylike) trait, and use `P: AsRef<willow_data_model::paths::Path>` for paths. This will allow your library to work with crates such as [`willow25`](https://crates.io/crates/willow25), but to also work for all users who go with different parameterisations of Willow.
+//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the types and interfaces provided by this crate, so that your code can be used both by other generic code and by code specialised to a particular instantiaation of the Willow protocols.
 
 pub mod paths;
 
