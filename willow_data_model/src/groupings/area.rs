@@ -20,12 +20,12 @@ use crate::prelude::*;
 ///
 /// let a1 = Area::<2, 2, 2, u8>::new(None, Path::new(), ..Timestamp::from(17));
 ///
-/// assert!(a1.includes(&(6, Path::new(), Timestamp::from(9))));
+/// assert!(a1.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
 /// assert_eq!(a1.subspace(), None);
 ///
 /// let a2 = Area::<2, 2, 2, u8>::new(Some(42), Path::new(), Timestamp::from(15)..);
 /// assert_eq!(
-///     a1.intersection(&a2),
+///     a1.wdm_intersection(&a2),
 ///     Area::<2, 2, 2, u8>::new(
 ///         Some(42),
 ///         Path::new(),
@@ -51,7 +51,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     ///
     /// let a = Area::<2, 2, 2, u8>::new(None, Path::new(), ..Timestamp::from(17));
     ///
-    /// assert!(a.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(a.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), None);
     /// ```
     pub fn new<TR>(subspace: Option<S>, path: Path<MCL, MCC, MPL>, times: TR) -> Self
@@ -135,8 +135,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     ///
     /// let a = Area::<2, 2, 2, u8>::new_subspace(17);
     ///
-    /// assert!(a.includes(&(17, Path::new(), Timestamp::from(9))));
-    /// assert!(!a.includes(&(18, Path::new(), Timestamp::from(9))));
+    /// assert!(a.wdm_includes(&(17, Path::new(), Timestamp::from(9))));
+    /// assert!(!a.wdm_includes(&(18, Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), Some(&17));
     /// ```
     pub fn new_subspace(subspace_id: S) -> Self {
@@ -196,7 +196,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialOrd<Self>
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// A 3d-range is less than another iff all values included in the first are also included in the other.
+    /// An area is less than another iff all values included in the first are also included in the other.
+    ///
+    /// This implementation assumes that `S` is inhabited by more than one value.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         match (self.wdm_is_empty(), other.wdm_is_empty()) {
             (true, true) => Some(Ordering::Equal),
@@ -376,8 +378,8 @@ where
     ///
     /// let a = Area::<2, 2, 2, u8>::full();
     ///
-    /// assert!(a.includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert!(a.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// assert!(a.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(a.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
     /// ```
     pub fn full() -> Self {
         Self::greatest()

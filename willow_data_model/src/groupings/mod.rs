@@ -10,6 +10,9 @@ pub use range_3d::*;
 mod area;
 pub use area::*;
 
+mod area_of_interest;
+pub use area_of_interest::*;
+
 mod keylike;
 pub use keylike::*;
 

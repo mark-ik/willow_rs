@@ -20,12 +20,12 @@ use crate::prelude::*;
 ///
 /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
 ///
-/// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+/// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
 /// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
 ///
 /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..);
 /// assert_eq!(
-///     r.intersection(&r2),
+///     r.wdm_intersection(&r2),
 ///     Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..Timestamp::from(17)),
 /// );
 /// ```
@@ -47,7 +47,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     ///
     /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
     ///
-    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
     /// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
@@ -300,8 +300,8 @@ where
     ///
     /// let r = Range3d::<2, 2, 2, u8>::singleton(&(6, Path::new(), Timestamp::from(9)));
     ///
-    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert!(!r.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(!r.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
     /// ```
     pub fn singleton<Coord>(coord: &Coord) -> Self
     where
@@ -326,8 +326,8 @@ where
     ///
     /// let r = Range3d::<2, 2, 2, u8>::full();
     ///
-    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert!(r.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(r.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
     /// ```
     pub fn full() -> Self {
         Self::greatest()

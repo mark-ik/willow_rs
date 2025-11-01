@@ -128,3 +128,10 @@ path = "fuzz_targets/groupings/area.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "groupings_area_of_interest"
+path = "fuzz_targets/groupings/area_of_interest.rs"
+test = false
+doc = false
+bench = false
