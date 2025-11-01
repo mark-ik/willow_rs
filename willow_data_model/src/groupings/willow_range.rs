@@ -400,25 +400,6 @@ impl<T> WillowRange<T>
 where
     T: Ord,
 {
-    /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/index.html#range_include) the given `item`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert_eq!(WillowRange::<u8>::from(3..8).includes(&7), true);
-    /// assert_eq!(WillowRange::<u8>::from(3..8).includes(&8), false);
-    /// assert_eq!(WillowRange::<u8>::from(3..).includes(&255), true);
-    /// assert_eq!(WillowRange::<u8>::from(3..).includes(&1), false);
-    /// ```
-    #[doc(alias = "contains")]
-    pub fn includes<U>(&self, item: &U) -> bool
-    where
-        T: PartialOrd<U>,
-        U: ?Sized + PartialOrd<T>,
-    {
-        self.contains(item)
-    }
-
     /// Returns whether `self` is [empty](https://willowprotocol.org/specs/grouping-entries/index.html#range_empty), i.e., whether it [includes](WillowRange::includes) no values.
     ///
     /// ```

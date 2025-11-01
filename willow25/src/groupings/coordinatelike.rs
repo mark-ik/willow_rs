@@ -218,20 +218,18 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
-    ///         .is_included_in_range_3d(&Range3d::full())
+    ///         .is_in(&Range3d::full())
     /// );
     /// assert!(
     ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
-    ///         .is_included_in_range_3d(&Range3d::empty())
+    ///         .is_in(&Range3d::empty())
     /// );
     /// ```
-    fn is_included_in_range_3d<R>(&self, range: &R) -> bool
+    fn is_in<G>(&self, grouping: &G) -> bool
     where
-        R: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
+        G: Grouping,
     {
-        RangeBounds::<SubspaceId>::contains(range, self.subspace_id())
-            && RangeBounds::<Path>::contains(range, self.path())
-            && RangeBounds::<Timestamp>::contains(range, &self.timestamp())
+        grouping.includes(self)
     }
 
     /// Returns whether `self` is included in the intersection of the two given [`Range3ds`](Range3d).
@@ -244,19 +242,18 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///
     /// assert!(
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(16))
-    ///         .is_included_in_range_3d_intersection(&r1, &r2)
+    ///         .is_in_intersection(&r1, &r2)
     /// );
     /// assert!(
     ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(29))
-    ///         .is_included_in_range_3d_intersection(&r1, &r2)
+    ///         .is_in_intersection(&r1, &r2)
     /// );
     /// ```
-    fn is_included_in_range_3d_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
+    fn is_in_intersection<G>(&self, grouping1: &G, grouping2: &G) -> bool
     where
-        R1: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
-        R2: RangeBounds<SubspaceId> + RangeBounds<Path> + RangeBounds<Timestamp>,
+        G: Grouping,
     {
-        self.is_included_in_range_3d(r1) && self.is_included_in_range_3d(r2)
+        grouping1.includes_in_intersection(grouping2, self)
     }
 }
 

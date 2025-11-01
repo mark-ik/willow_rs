@@ -18,37 +18,37 @@ fuzz_target!(|data: (
 
     assert_bounded_lattice(&t1, &t2, &t3);
 
-    assert_eq!(t1.is_empty(), t1.is_least());
-    if t1.is_empty() {
-        assert!(!t1.includes(&val1));
+    assert_eq!(t1.wdm_is_empty(), t1.is_least());
+    if t1.wdm_is_empty() {
+        assert!(!t1.wdm_includes(&val1));
     }
 
-    assert_eq!(t1.includes_area(&t2), t1 >= t2);
+    assert_eq!(t1.wdm_includes_grouping(&t2), t1 >= t2);
 
-    assert_eq!(t1.strictly_includes_area(&t2), t1 > t2);
+    assert_eq!(t1.wdm_strictly_includes_grouping(&t2), t1 > t2);
 
-    assert_eq!(t1.intersection(&t2), t1.greatest_lower_bound(&t2));
+    assert_eq!(t1.wdm_intersection(&t2), t1.greatest_lower_bound(&t2));
 
     assert_eq!(
         Area::<3, 16, 16, [u8; 2]>::full(),
         Area::<3, 16, 16, [u8; 2]>::greatest()
     );
-    assert!(Area::<3, 16, 16, [u8; 2]>::full().includes(&val1));
+    assert!(Area::<3, 16, 16, [u8; 2]>::full().wdm_includes(&val1));
 
     assert_eq!(t1.is_full(), t1.is_greatest());
 
     assert_eq!(
-        t1.does_intersection_include_value(&t2, &val1),
-        t1.intersection(&t2).includes(&val1)
+        t1.wdm_includes_in_intersection(&t2, &val1),
+        t1.wdm_intersection(&t2).wdm_includes(&val1)
     );
 
     assert_eq!(
-        Area::new_subspace(subspace_id).includes(&val1),
+        Area::new_subspace(subspace_id).wdm_includes(&val1),
         val1.wdm_subspace_id() == &subspace_id
     );
 
     if !t1.admits_pruning_by(&val1) {
-        if t1.includes(&val2) {
+        if t1.wdm_includes(&val2) {
             assert!(!val1.wdm_prunes(&val2));
         }
     }

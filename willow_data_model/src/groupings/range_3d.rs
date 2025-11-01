@@ -1,12 +1,12 @@
-use core::cmp::Ordering;
 use core::fmt::Debug;
+use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
-    SuccessorExceptForGreatest, TrySuccessor, UpperSemilattice,
+    SuccessorExceptForGreatest, UpperSemilattice,
 };
 
 use crate::prelude::*;
@@ -130,131 +130,18 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    /// Returns whether the [`intersection`](Range3d::intersection) of `self` and `other` [includes](Range3d::includes) the given value.
-    ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](Range3d::includes).
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
-    ///
-    /// assert!(r1.does_intersection_include_value(&r2, &(8, Path::new(), Timestamp::from(9))));
-    /// assert!(!r1.does_intersection_include_value(&r2, &(10, Path::new(), Timestamp::from(9))));
-    /// assert!(!r1.does_intersection_include_value(&r2, &(6, Path::new(), Timestamp::from(9))));
-    /// ```
-    pub fn does_intersection_include_value<Coord>(&self, other: &Self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike<MCL, MCC, MPL, S>,
-    {
-        coord.wdm_is_included_in_time_range_intersection(self.times(), other.times())
-            && coord
-                .wdm_is_included_in_subspace_range_intersection(self.subspaces(), other.subspaces())
-            && coord.wdm_is_included_in_path_range_intersection(self.paths(), other.paths())
-    }
-
-    /// Returns whether `self` is empty, i.e., whether it [includes](Range3d::includes) no values.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(!Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17)).is_empty());
-    /// assert!(Range3d::<2, 2, 2, u8>::new(5..5, .., ..Timestamp::from(17)).is_empty());
-    /// ```
-    pub fn is_empty(&self) -> bool {
-        self.subspaces().is_empty() || self.paths().is_empty() || self.times().is_empty()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Grouping<MCL, MCC, MPL, S>
+    for Range3d<MCL, MCC, MPL, S>
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/index.html#d3_range_include) the given [`Coordinatelike`].
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    ///
-    /// assert!(r.includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert!(!r.includes(&(16, Path::new(), Timestamp::from(9))));
-    /// ```
-    #[doc(alias = "contains")]
-    pub fn includes<Coord>(&self, coord: &Coord) -> bool
+    fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
     where
-        Coord: Coordinatelike<MCL, MCC, MPL, S>,
+        Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
     {
-        coord.wdm_is_included_in_time_range(self.times())
-            && coord.wdm_is_included_in_subspace_range(self.subspaces())
-            && coord.wdm_is_included_in_path_range(self.paths())
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self`.
-    ///
-    /// This method is equivalent to checking whether `self >= other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., ..Timestamp::from(15));
-    /// let r3 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
-    ///
-    /// assert!(r1.includes_range_3d(&r1));
-    /// assert!(r1.includes_range_3d(&r2));
-    /// assert!(!r1.includes_range_3d(&r3));
-    /// ```
-    #[doc(alias = "contains_range_3d")]
-    pub fn includes_range_3d(&self, other: &Self) -> bool {
-        self >= other
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self` and there exists at least one item [included](Range3d::includes) in `self` but not [included](Range3d::includes) in `other`.
-    ///
-    /// This method is equivalent to checking whether `self > other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., ..Timestamp::from(15));
-    /// let r3 = Range3d::<2, 2, 2, u8>::new(7..12, .., ..Timestamp::from(15));
-    ///
-    /// assert!(!r1.strictly_includes_range_3d(&r1));
-    /// assert!(r1.strictly_includes_range_3d(&r2));
-    /// assert!(!r1.strictly_includes_range_3d(&r3));
-    /// ```
-    #[doc(alias = "strictly_contains_range_3d")]
-    pub fn strictly_includes_range_3d(&self, other: &Self) -> bool {
-        self > other
-    }
-
-    /// Returns the intersection of `self` and `other`, i.e., the [`Range3d`] which [includes](Range3d::includes) exactly those values [included](Range3d::includes) in both `self` and `other`.
-    ///
-    /// This method is equivalent to [`Range3d::greatest_lower_bound`].
-    ///
-    /// If you want to check whether some value is [included](Range3d::includes) in the intersecion of two ranges, prefer [`Range3d::does_intersection_include_value`] over explicitly constructing the intersection.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let r1 = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..);
-    ///
-    /// assert_eq!(
-    ///     r1.intersection(&r2),
-    ///     Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..Timestamp::from(17)),
-    /// );
-    /// ```
-    #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
-    pub fn intersection(&self, other: &Self) -> Self {
-        self.greatest_lower_bound(other)
+        self.times().contains(&coord.wdm_timestamp())
+            && self.subspaces().contains(coord.wdm_subspace_id())
+            && self.paths().contains(coord.wdm_path())
     }
 }
 
@@ -265,7 +152,7 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn eq(&self, other: &Self) -> bool {
-        match (self.is_empty(), other.is_empty()) {
+        match (self.wdm_is_empty(), other.wdm_is_empty()) {
             (true, true) => true,
             (true, false) | (false, true) => false,
             (false, false) => {
@@ -290,7 +177,7 @@ where
 {
     /// A 3d-range is less than another iff all values included in the first are also included in the other.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match (self.is_empty(), other.is_empty()) {
+        match (self.wdm_is_empty(), other.wdm_is_empty()) {
             (true, true) => Some(Ordering::Equal),
             (true, false) => Some(Ordering::Less),
             (false, true) => Some(Ordering::Greater),
@@ -313,6 +200,92 @@ where
                 }
             }
         }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LeastElement
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn least() -> Self {
+        Self::new(
+            SubspaceRange::least(),
+            PathRange::least(),
+            TimeRange::least(),
+        )
+    }
+
+    fn is_least(&self) -> bool {
+        self.subspaces().is_empty() || self.paths().is_empty() || self.times().is_empty()
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> GreatestElement
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn greatest() -> Self {
+        Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
+    }
+
+    fn is_greatest(&self) -> bool {
+        self.times().is_full() && self.subspaces().is_full() && self.paths().is_full()
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LowerSemilattice
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn greatest_lower_bound(&self, other: &Self) -> Self {
+        Self::new(
+            self.subspaces().greatest_lower_bound(other.subspaces()),
+            self.paths().greatest_lower_bound(other.paths()),
+            self.times().greatest_lower_bound(other.times()),
+        )
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> UpperSemilattice
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn least_upper_bound(&self, other: &Self) -> Self {
+        if self.wdm_is_empty() {
+            other.clone()
+        } else if other.wdm_is_empty() {
+            self.clone()
+        } else {
+            Self::new(
+                self.subspaces().least_upper_bound(other.subspaces()),
+                self.paths().least_upper_bound(other.paths()),
+                self.times().least_upper_bound(other.times()),
+            )
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> From<Area<MCL, MCC, MPL, S>>
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: Clone + SuccessorExceptForGreatest + LeastElement,
+{
+    fn from(value: Area<MCL, MCC, MPL, S>) -> Self {
+        let subspaces = match value.subspace() {
+            None => WillowRange::full(),
+            Some(s) => WillowRange::singleton(s.clone()),
+        };
+
+        let paths = match value.path().greater_but_not_prefixed() {
+            Some(succ) => WillowRange::from(value.path().clone()..succ),
+            None => WillowRange::from(value.path().clone()..),
+        };
+
+        Self::new(subspaces, paths, value.times().clone())
     }
 }
 
@@ -344,7 +317,7 @@ where
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
 where
-    S: LeastElement,
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     /// Returns the `Range3d` which [includes](Range3d::includes) every [coordinate](Coordinatelike).
     ///
@@ -357,7 +330,7 @@ where
     /// assert!(r.includes(&(16, Path::new(), Timestamp::from(9))));
     /// ```
     pub fn full() -> Self {
-        Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
+        Self::greatest()
     }
 
     /// Returns whether `self` is the full 3d range, i.e., the 3d range which [includes](Range3d::includes) every [coordinate](Coordinatelike).
@@ -369,100 +342,6 @@ where
     /// assert!(!Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17)).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
-        self.times().is_full() && self.subspaces().is_full() && self.paths().is_full()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    /// Returns an empty 3d range.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(Range3d::<2, 2, 2, u8>::empty().is_empty());
-    /// ```
-    pub fn empty() -> Self {
-        Self::least()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LeastElement
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least() -> Self {
-        Self::new(
-            SubspaceRange::least(),
-            PathRange::least(),
-            TimeRange::least(),
-        )
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> GreatestElement
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn greatest() -> Self {
-        Self::full()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LowerSemilattice
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        Self::new(
-            self.subspaces().greatest_lower_bound(other.subspaces()),
-            self.paths().greatest_lower_bound(other.paths()),
-            self.times().greatest_lower_bound(other.times()),
-        )
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> UpperSemilattice
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        if self.is_empty() {
-            other.clone()
-        } else if other.is_empty() {
-            self.clone()
-        } else {
-            Self::new(
-                self.subspaces().least_upper_bound(other.subspaces()),
-                self.paths().least_upper_bound(other.paths()),
-                self.times().least_upper_bound(other.times()),
-            )
-        }
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> From<Area<MCL, MCC, MPL, S>>
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + SuccessorExceptForGreatest + LeastElement,
-{
-    fn from(value: Area<MCL, MCC, MPL, S>) -> Self {
-        let subspaces = match value.subspace() {
-            None => WillowRange::full(),
-            Some(s) => WillowRange::singleton(s.clone()),
-        };
-
-        let paths = match value.path().greater_but_not_prefixed() {
-            Some(succ) => WillowRange::from(value.path().clone()..succ),
-            None => WillowRange::from(value.path().clone()..),
-        };
-
-        Self::new(subspaces, paths, value.times().clone())
+        self.is_greatest()
     }
 }

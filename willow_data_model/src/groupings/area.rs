@@ -1,5 +1,5 @@
-use core::cmp::Ordering;
 use core::fmt::Debug;
+use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -144,161 +144,21 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    /// Returns whether `self` is empty, i.e., whether it [includes](Area::includes) no values.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17)).is_empty());
-    /// assert!(
-    ///     Area::<2, 2, 2, u8>::new(Some(17), Path::new(), Timestamp::from(17)..Timestamp::from(17))
-    ///         .is_empty()
-    /// );
-    /// ```
-    pub fn is_empty(&self) -> bool {
-        self.times().is_empty()
-    }
-
-    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    ///
-    /// assert!(a.admits_pruning_by(&(17, Path::new(), Timestamp::from(9))));
-    /// assert!(!a.admits_pruning_by(&(18, Path::new(), Timestamp::from(9))));
-    /// ```
-    pub fn admits_pruning_by<Coord>(&self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike<MCL, MCC, MPL, S>,
-    {
-        if let Some(s) = self.subspace() {
-            if s != coord.wdm_subspace_id() {
-                return false;
-            }
-        }
-
-        if coord.wdm_timestamp() < *self.times().start() {
-            return false;
-        }
-
-        coord.wdm_path().is_related_to(self.path())
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Grouping<MCL, MCC, MPL, S>
+    for Area<MCL, MCC, MPL, S>
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/#area_include) the given [`Coordinatelike`].
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    ///
-    /// assert!(a.includes(&(17, Path::new(), Timestamp::from(9))));
-    /// assert!(!a.includes(&(18, Path::new(), Timestamp::from(9))));
-    /// ```
-    #[doc(alias = "contains")]
-    pub fn includes<Coord>(&self, coord: &Coord) -> bool
+    fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
     where
-        Coord: Coordinatelike<MCL, MCC, MPL, S>,
+        Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
     {
-        coord.wdm_is_included_in_time_range(self.times())
+        self.times().contains(&coord.wdm_timestamp())
             && self
                 .subspace()
                 .map(|subspace_id| subspace_id == coord.wdm_subspace_id())
                 .unwrap_or(true)
             && coord.wdm_path().is_prefixed_by(self.path())
-    }
-
-    /// Returns whether the [`intersection`](Area::intersection) of `self` and `other` [includes](Area::includes) the given value.
-    ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](Area::includes).
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(15));
-    ///
-    /// assert!(a1.does_intersection_include_value(&a2, &(17, Path::new(), Timestamp::from(9))));
-    /// assert!(!a1.does_intersection_include_value(&a2, &(17, Path::new(), Timestamp::from(16))));
-    /// assert!(!a1.does_intersection_include_value(&a2, &(17, Path::new(), Timestamp::from(19))));
-    /// ```
-    pub fn does_intersection_include_value<Coord>(&self, other: &Self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike<MCL, MCC, MPL, S>,
-    {
-        self.includes(coord) && other.includes(coord)
-    }
-
-    /// Returns whether every possible item that is [included](Area::includes) in `other` is also [Area](Range3d::includes) in `self`.
-    ///
-    /// This method is equivalent to checking whether `self >= other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(15));
-    /// let a3 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert!(a1.includes_area(&a1));
-    /// assert!(a1.includes_area(&a2));
-    /// assert!(!a1.includes_area(&a3));
-    /// ```
-    #[doc(alias = "contains_area")]
-    pub fn includes_area(&self, other: &Self) -> bool {
-        self >= other
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self` and there exists at least one item [included](Range3d::includes) in `self` but not [included](Range3d::includes) in `other`.
-    ///
-    /// This method is equivalent to checking whether `self > other`.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(15));
-    /// let a3 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert!(!a1.strictly_includes_area(&a1));
-    /// assert!(a1.strictly_includes_area(&a2));
-    /// assert!(!a1.strictly_includes_area(&a3));
-    /// ```
-    #[doc(alias = "strictly_contains_area")]
-    pub fn strictly_includes_area(&self, other: &Self) -> bool {
-        self > other
-    }
-
-    /// Returns the intersection of `self` and `other`, i.e., the [`Area`] which [includes](Area::includes) exactly those values [included](Area::includes) in both `self` and `other`.
-    ///
-    /// This method is equivalent to [`Area::greatest_lower_bound`].
-    ///
-    /// If you want to check whether some value is [included](Area::includes) in the intersecion of two areas, prefer [`Area::does_intersection_include_value`] over explicitly constructing the intersection.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::<2, 2, 2, u8>::new(None, Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert_eq!(
-    ///     a1.intersection(&a2),
-    ///     Area::<2, 2, 2, u8>::new(Some(17), Path::new(), Timestamp::from(15)..Timestamp::from(17)),
-    /// );
-    /// ```
-    #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
-    pub fn intersection(&self, other: &Self) -> Self {
-        self.greatest_lower_bound(other)
     }
 }
 
@@ -311,7 +171,7 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn eq(&self, other: &Self) -> bool {
-        match (self.is_empty(), other.is_empty()) {
+        match (self.wdm_is_empty(), other.wdm_is_empty()) {
             (true, true) => true,
             (true, false) | (false, true) => false,
             (false, false) => {
@@ -338,7 +198,7 @@ where
 {
     /// A 3d-range is less than another iff all values included in the first are also included in the other.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match (self.is_empty(), other.is_empty()) {
+        match (self.wdm_is_empty(), other.wdm_is_empty()) {
             (true, true) => Some(Ordering::Equal),
             (true, false) => Some(Ordering::Less),
             (false, true) => Some(Ordering::Greater),
@@ -364,50 +224,18 @@ where
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: LeastElement,
-{
-    /// Returns the `Area` which [includes](Area::includes) every [coordinate](Coordinatelike).
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// let a = Area::<2, 2, 2, u8>::full();
-    ///
-    /// assert!(a.includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert!(a.includes(&(16, Path::new(), Timestamp::from(9))));
-    /// ```
-    pub fn full() -> Self {
-        Self::new(None, Path::new(), TimeRange::full())
-    }
-
-    /// Returns whether `self` is the full area, i.e., the area which [includes](Area::includes) every [coordinate](Coordinatelike).
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(Area::<2, 2, 2, u8>::full().is_full());
-    /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17)).is_full());
-    /// ```
-    pub fn is_full(&self) -> bool {
-        self.subspace().is_none() && self.times().is_full() && self.path().is_empty()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    /// Returns an empty area.
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// assert!(Area::<2, 2, 2, u8>::empty().is_empty());
-    /// ```
-    pub fn empty() -> Self {
-        Self::least()
+fn cmp_subspace<S: PartialEq>(s1: Option<&S>, s2: Option<&S>) -> Option<Ordering> {
+    match (s1, s2) {
+        (None, None) => Some(Ordering::Equal),
+        (Some(_), None) => Some(Ordering::Less),
+        (None, Some(_)) => Some(Ordering::Greater),
+        (Some(s1), Some(s2)) => {
+            if s1 == s2 {
+                Some(Ordering::Equal)
+            } else {
+                return None;
+            }
+        }
     }
 }
 
@@ -419,6 +247,10 @@ where
     fn least() -> Self {
         Self::new(None, Path::new(), TimeRange::least())
     }
+
+    fn is_least(&self) -> bool {
+        self.times().is_empty()
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> GreatestElement
@@ -427,7 +259,11 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn greatest() -> Self {
-        Self::full()
+        Self::new(None, Path::new(), TimeRange::full())
+    }
+
+    fn is_greatest(&self) -> bool {
+        self.subspace().is_none() && self.times().is_full() && self.path().is_empty()
     }
 }
 
@@ -469,9 +305,9 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        if self.is_empty() {
+        if self.wdm_is_empty() {
             other.clone()
-        } else if other.is_empty() {
+        } else if other.wdm_is_empty() {
             self.clone()
         } else {
             let subspace = match (self.subspace(), other.subspace()) {
@@ -497,17 +333,65 @@ where
     }
 }
 
-fn cmp_subspace<S: PartialEq>(s1: Option<&S>, s2: Option<&S>) -> Option<Ordering> {
-    match (s1, s2) {
-        (None, None) => Some(Ordering::Equal),
-        (Some(_), None) => Some(Ordering::Less),
-        (None, Some(_)) => Some(Ordering::Greater),
-        (Some(s1), Some(s2)) => {
-            if s1 == s2 {
-                Some(Ordering::Equal)
-            } else {
-                return None;
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
+where
+    S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
+    ///
+    /// assert!(a.admits_pruning_by(&(17, Path::new(), Timestamp::from(9))));
+    /// assert!(!a.admits_pruning_by(&(18, Path::new(), Timestamp::from(9))));
+    /// ```
+    pub fn admits_pruning_by<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike<MCL, MCC, MPL, S>,
+    {
+        if let Some(s) = self.subspace() {
+            if s != coord.wdm_subspace_id() {
+                return false;
             }
         }
+
+        if coord.wdm_timestamp() < *self.times().start() {
+            return false;
+        }
+
+        coord.wdm_path().is_related_to(self.path())
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
+where
+    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    /// Returns the `Area` which [includes](Area::includes) every [coordinate](Coordinatelike).
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let a = Area::<2, 2, 2, u8>::full();
+    ///
+    /// assert!(a.includes(&(6, Path::new(), Timestamp::from(9))));
+    /// assert!(a.includes(&(16, Path::new(), Timestamp::from(9))));
+    /// ```
+    pub fn full() -> Self {
+        Self::greatest()
+    }
+
+    /// Returns whether `self` is the full area, i.e., the area which [includes](Area::includes) every [coordinate](Coordinatelike).
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(Area::<2, 2, 2, u8>::full().is_full());
+    /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17)).is_full());
+    /// ```
+    pub fn is_full(&self) -> bool {
+        self.is_greatest()
     }
 }

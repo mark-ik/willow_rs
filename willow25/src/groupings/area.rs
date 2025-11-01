@@ -46,6 +46,15 @@ impl fmt::Debug for Area {
     }
 }
 
+impl Grouping for Area {
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        wdm::Grouping::wdm_includes(&self.0, coord)
+    }
+}
+
 impl RangeBounds<SubspaceId> for Area {
     fn start_bound(&self) -> Bound<&SubspaceId> {
         match self.subspace() {
@@ -168,21 +177,6 @@ impl Area {
         wdm::Area::new_subspace(subspace_id).into()
     }
 
-    /// Returns whether `self` is empty, i.e., whether it [includes](Area::includes) no values.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// assert!(!Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17)).is_empty());
-    /// assert!(
-    ///     Area::new(Some(SubspaceId::from([17; 32])), Path::new(), Timestamp::from(17)..Timestamp::from(17))
-    ///         .is_empty()
-    /// );
-    /// ```
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) can cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
     ///
     /// ```
@@ -198,116 +192,6 @@ impl Area {
         Coord: Coordinatelike,
     {
         self.0.admits_pruning_by(coord)
-    }
-
-    /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/#area_include) the given [`Coordinatelike`].
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let a = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    ///
-    /// assert!(a.includes(&(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!a.includes(&(SubspaceId::from([18; 32]), Path::new(), Timestamp::from(9))));
-    /// ```
-    #[doc(alias = "contains")]
-    pub fn includes<Coord>(&self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike,
-    {
-        self.0.includes(coord)
-    }
-
-    /// Returns whether the [`intersection`](Area::intersection) of `self` and `other` [includes](Area::includes) the given value.
-    ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](Area::includes).
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let a1 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(15));
-    ///
-    /// assert!(a1.does_intersection_include_value(
-    ///     &a2,
-    ///     &(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(9)),
-    /// ));
-    /// assert!(!a1.does_intersection_include_value(
-    ///     &a2,
-    ///     &(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(16)),
-    /// ));
-    /// assert!(!a1.does_intersection_include_value(
-    ///     &a2,
-    ///     &(SubspaceId::from([17; 32]), Path::new(), Timestamp::from(19)),
-    /// ));
-    /// ```
-    pub fn does_intersection_include_value<Coord>(&self, other: &Self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike,
-    {
-        self.0.does_intersection_include_value(other.into(), coord)
-    }
-
-    /// Returns whether every possible item that is [included](Area::includes) in `other` is also [Area](Range3d::includes) in `self`.
-    ///
-    /// This method is equivalent to checking whether `self >= other`.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let a1 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(15));
-    /// let a3 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert!(a1.includes_area(&a1));
-    /// assert!(a1.includes_area(&a2));
-    /// assert!(!a1.includes_area(&a3));
-    /// ```
-    #[doc(alias = "contains_area")]
-    pub fn includes_area(&self, other: &Self) -> bool {
-        self.0.includes_area(other.into())
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self` and there exists at least one item [included](Range3d::includes) in `self` but not [included](Range3d::includes) in `other`.
-    ///
-    /// This method is equivalent to checking whether `self > other`.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let a1 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(15));
-    /// let a3 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert!(!a1.strictly_includes_area(&a1));
-    /// assert!(a1.strictly_includes_area(&a2));
-    /// assert!(!a1.strictly_includes_area(&a3));
-    /// ```
-    #[doc(alias = "strictly_contains_area")]
-    pub fn strictly_includes_area(&self, other: &Self) -> bool {
-        self.0.strictly_includes_area(other.into())
-    }
-
-    /// Returns the intersection of `self` and `other`, i.e., the [`Area`] which [includes](Area::includes) exactly those values [included](Area::includes) in both `self` and `other`.
-    ///
-    /// This method is equivalent to [`Area::greatest_lower_bound`].
-    ///
-    /// If you want to check whether some value is [included](Area::includes) in the intersecion of two areas, prefer [`Area::does_intersection_include_value`] over explicitly constructing the intersection.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let a1 = Area::new(Some(SubspaceId::from([17; 32])), Path::new(), ..Timestamp::from(17));
-    /// let a2 = Area::new(None, Path::new(), Timestamp::from(15)..);
-    ///
-    /// assert_eq!(
-    ///     a1.intersection(&a2),
-    ///     Area::new(Some(SubspaceId::from([17; 32])), Path::new(), Timestamp::from(15)..Timestamp::from(17)),
-    /// );
-    /// ```
-    #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
-    pub fn intersection(&self, other: &Self) -> Self {
-        self.0.intersection(other.into()).into()
     }
 
     /// Returns the `Area` which [includes](Area::includes) every [coordinate](Coordinatelike).
@@ -334,17 +218,6 @@ impl Area {
     /// ```
     pub fn is_full(&self) -> bool {
         self.0.is_full()
-    }
-
-    /// Returns an empty area.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// assert!(Area::empty().is_empty());
-    /// ```
-    pub fn empty() -> Self {
-        wdm::Area::empty().into()
     }
 }
 

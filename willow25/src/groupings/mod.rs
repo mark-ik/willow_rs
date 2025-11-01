@@ -1,3 +1,6 @@
+use core::ops::RangeBounds;
+
+use order_theory::BoundedLowerSemilattice;
 use willow_data_model as wdm;
 
 use crate::prelude::*;
@@ -36,3 +39,73 @@ pub type PathRange = WillowRange<Path>;
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#TimeRange)
 pub type TimeRange = wdm::groupings::TimeRange;
+
+/// A grouping of entries.
+///
+/// A grouping describes a set of [`Coordinatelike`] values, with [`Grouping::includes`] providing the membership test. Groupings must form a [`BoundedLowerSemilattice`], with the least element including no values at all, and the partial order corresponding to the subset relation of included values.
+pub trait Grouping: BoundedLowerSemilattice {
+    /// Returns `true` iff the given [`Coordinatelike`] value is included in this grouping.
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized;
+
+    /// Returns `true` iff every value [included](Grouping::includes) in `other` is also [included](Grouping::includes) in `self`.
+    fn includes_grouping(&self, other: &Self) -> bool {
+        self >= other
+    }
+
+    /// Returns `true` iff every value [included](Grouping::includes) in `other` is also [included](Grouping::includes) in `self` *and* `self` and `other` are not equal.
+    fn strictly_includes_grouping(&self, other: &Self) -> bool {
+        self > other
+    }
+
+    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::includes) in the [intersection](Grouping::intersection) of `self` and `other`.
+    fn includes_in_intersection<Coord>(&self, other: &Self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        self.includes(coord) && other.includes(coord)
+    }
+
+    /// Returns `true` iff `self` [includes](Grouping::includes) no values.
+    fn is_empty(&self) -> bool {
+        self.is_least()
+    }
+
+    /// Returns a grouping which [includes](Grouping::includes) no values.
+    fn empty() -> Self {
+        Self::least()
+    }
+
+    /// Returns a grouping which [includes](Grouping::includes) exactly those values [included](Grouping::includes) by both `self` and `other`.
+    fn intersection(&self, other: &Self) -> Self {
+        self.greatest_lower_bound(other)
+    }
+}
+
+impl Grouping for WillowRange<SubspaceId> {
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        self.contains(coord.subspace_id())
+    }
+}
+
+impl Grouping for WillowRange<Path> {
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        self.contains(coord.path())
+    }
+}
+
+impl Grouping for WillowRange<Timestamp> {
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        self.contains(&coord.timestamp())
+    }
+}

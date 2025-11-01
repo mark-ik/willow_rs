@@ -4,9 +4,7 @@ use core::ops::RangeBounds;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{
-    GreatestElement, LeastElement, LowerSemilattice, SuccessorExceptForGreatest, UpperSemilattice,
-};
+use order_theory::{GreatestElement, LeastElement, LowerSemilattice, UpperSemilattice};
 
 use willow_data_model::prelude as wdm;
 
@@ -41,6 +39,15 @@ wrapper! {
 impl fmt::Debug for Range3d {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
+    }
+}
+
+impl Grouping for Range3d {
+    fn includes<Coord>(&self, coord: &Coord) -> bool
+    where
+        Coord: Coordinatelike + ?Sized,
+    {
+        wdm::Grouping::wdm_includes(&self.0, coord)
     }
 }
 
@@ -163,130 +170,6 @@ impl Range3d {
         TR: Into<TimeRange>,
     {
         self.0.set_times(new_range)
-    }
-
-    /// Returns whether the [`intersection`](Range3d::intersection) of `self` and `other` [includes](Range3d::includes) the given value.
-    ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](Range3d::includes).
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
-    /// let r2 = Range3d::new(.., .., Timestamp::from(12)..);
-    ///
-    /// assert!(r1.does_intersection_include_value(&r2, &(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(14))));
-    /// assert!(!r1.does_intersection_include_value(&r2, &(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!r1.does_intersection_include_value(&r2, &(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(25))));
-    /// ```
-    pub fn does_intersection_include_value<Coord>(&self, other: &Self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike,
-    {
-        self.0.does_intersection_include_value(other.into(), coord)
-    }
-
-    /// Returns whether `self` is empty, i.e., whether it [includes](Range3d::includes) no values.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// assert!(!Range3d::new(.., .., ..Timestamp::from(17)).is_empty());
-    /// assert!(Range3d::new(.., .., Timestamp::from(17)..Timestamp::from(17)).is_empty());
-    /// ```
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// Returns an empty 3d range.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// assert!(Range3d::empty().is_empty());
-    /// ```
-    pub fn empty() -> Self {
-        Self::least()
-    }
-
-    /// Returns whether `self` [includes](https://willowprotocol.org/specs/grouping-entries/index.html#d3_range_include) the given [`Coordinatelike`].
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r = Range3d::new(.., .., ..Timestamp::from(17));
-    ///
-    /// assert!(r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))));
-    /// assert!(!r.includes(&(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(49))));
-    /// ```
-    #[doc(alias = "contains")]
-    pub fn includes<Coord>(&self, coord: &Coord) -> bool
-    where
-        Coord: Coordinatelike,
-    {
-        self.0.includes(coord)
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self`.
-    ///
-    /// This method is equivalent to checking whether `self >= other`.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
-    /// let r2 = Range3d::new(.., .., ..Timestamp::from(15));
-    /// let r3 = Range3d::new(.., .., Timestamp::from(15)..);
-    ///
-    /// assert!(r1.includes_range_3d(&r1));
-    /// assert!(r1.includes_range_3d(&r2));
-    /// assert!(!r1.includes_range_3d(&r3));
-    /// ```
-    #[doc(alias = "contains_range_3d")]
-    pub fn includes_range_3d(&self, other: &Self) -> bool {
-        self.0.includes_range_3d(other.into())
-    }
-
-    /// Returns whether every possible item that is [included](Range3d::includes) in `other` is also [included](Range3d::includes) in `self` and there exists at least one item [included](Range3d::includes) in `self` but not [included](Range3d::includes) in `other`.
-    ///
-    /// This method is equivalent to checking whether `self > other`.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
-    /// let r2 = Range3d::new(.., .., ..Timestamp::from(15));
-    /// let r3 = Range3d::new(.., .., Timestamp::from(15)..);
-    ///
-    /// assert!(!r1.strictly_includes_range_3d(&r1));
-    /// assert!(r1.strictly_includes_range_3d(&r2));
-    /// assert!(!r1.strictly_includes_range_3d(&r3));
-    /// ```
-    #[doc(alias = "strictly_contains_range_3d")]
-    pub fn strictly_includes_range_3d(&self, other: &Self) -> bool {
-        self.0.strictly_includes_range_3d(other.into())
-    }
-
-    /// Returns the intersection of `self` and `other`, i.e., the [`Range3d`] which [includes](Range3d::includes) exactly those values [included](Range3d::includes) in both `self` and `other`.
-    ///
-    /// This method is equivalent to [`Range3d::greatest_lower_bound`].
-    ///
-    /// If you want to check whether some value is [included](Range3d::includes) in the intersecion of two ranges, prefer [`Range3d::does_intersection_include_value`] over explicitly constructing the intersection.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
-    /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
-    ///
-    /// assert_eq!(
-    ///     r1.intersection(&r2),
-    ///     Range3d::new(.., .., Timestamp::from(15)..Timestamp::from(17)),
-    /// );
-    /// ```
-    #[doc(alias("intersect", "greatest_lower_bound", "glb", "meet"))]
-    pub fn intersection(&self, other: &Self) -> Self {
-        self.0.intersection(other.into()).into()
     }
 
     /// Returns the [`Range3d`] which [includes](Range3d::includes) `coord` but no other value.
