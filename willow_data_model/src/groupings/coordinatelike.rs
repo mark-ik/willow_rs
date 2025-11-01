@@ -48,12 +48,12 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     ("alfie", Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_eq(&("alfie", Path::<4, 4, 4>::new(), 25.into()))
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_eq(&([7; 32], Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// assert!(
-    ///     !("alfie", Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_eq(&("betty", Path::<4, 4, 4>::new(), 25.into()))
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_eq(&([8; 32], Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// ```
     fn wdm_coordinate_eq<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
@@ -72,12 +72,12 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     !("alfie", Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_ne(&("alfie", Path::<4, 4, 4>::new(), 25.into()))
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_ne(&([7; 32], Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// assert!(
-    ///     ("alfie", Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_ne(&("betty", Path::<4, 4, 4>::new(), 25.into()))
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_ne(&([8; 32], Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// ```
     fn wdm_coordinate_ne<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
@@ -94,11 +94,11 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     ("alfie", Path::<4, 4, 4>::new(), 25.into())
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_is_included_in_time_range(&(..))
     /// );
     /// assert!(
-    ///     !("alfie", Path::<4, 4, 4>::new(), 25.into())
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_is_included_in_time_range(&(Timestamp::from(26)..))
     /// );
     /// ```
@@ -108,7 +108,31 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
 
     /// Returns whether the [timestamp](Coordinatelike::wdm_timestamp) of `self` is included in the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of the two given time ranges.
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_is_included_in_time_range_intersection(
+    ///         &(Timestamp::from(22)..),
+    ///         &(..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// assert!(
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 30.into())
+    ///     .wdm_is_included_in_time_range_intersection(
+    ///         &(Timestamp::from(22)..),
+    ///         &(..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// assert!(
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 14.into())
+    ///     .wdm_is_included_in_time_range_intersection(
+    ///         &(Timestamp::from(22)..),
+    ///         &(..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// ```
     fn wdm_is_included_in_time_range_intersection<R1, R2>(&self, r1: &R1, r2: &R2) -> bool
     where
         R1: RangeBounds<Timestamp>,
@@ -119,7 +143,22 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
 
     /// Returns whether `self` included in the given [`Range3d`].
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 8.into())
+    ///     .wdm_is_included_in_range_3d(
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(17))
+    ///     )
+    /// );
+    /// assert!(
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 52.into())
+    ///     .wdm_is_included_in_range_3d(
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(17))
+    ///     )
+    /// );
+    /// ```
     fn wdm_is_included_in_range_3d(&self, range: &Range3d<MCL, MCC, MPL, S>) -> bool
     where
         S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
@@ -130,7 +169,31 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
 
     /// Returns whether `self` included in the intersection of the two given [`Range3ds`](Range3d).
     ///
-    /// [TODO example]
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert!(
+    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_is_included_in_range_3d_intersection(
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// assert!(
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 30.into())
+    ///     .wdm_is_included_in_range_3d_intersection(
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// assert!(
+    ///     !([7; 32], Path::<4, 4, 4>::new(), 14.into())
+    ///     .wdm_is_included_in_range_3d_intersection(
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
+    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
+    ///     )
+    /// );
+    /// ```
     fn wdm_is_included_in_range_3d_intersection(
         &self,
         r1: &Range3d<MCL, MCC, MPL, S>,
