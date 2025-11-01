@@ -371,7 +371,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns the `Area` which [includes](Area::includes) every [coordinate](Coordinatelike).
+    /// Returns the `Area` which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -385,7 +385,7 @@ where
         Self::greatest()
     }
 
-    /// Returns whether `self` is the full area, i.e., the area which [includes](Area::includes) every [coordinate](Coordinatelike).
+    /// Returns whether `self` is the full area, i.e., the area which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;

@@ -70,7 +70,7 @@ pub type TimeRange = WillowRange<Timestamp>;
 
 /// A grouping of entries.
 ///
-/// A grouping describes a set of [`Coordinatelike`] values, with [`Grouping::includes`] providing the membership test. Groupings must form a [`BoundedLowerSemilattice`], with the least element including no values at all, and the partial order corresponding to the subset relation of included values.
+/// A grouping describes a set of [`Coordinatelike`] values, with [`Grouping::wdm_includes`] providing the membership test. Groupings must form a [`BoundedLowerSemilattice`], with the least element including no values at all, and the partial order corresponding to the subset relation of included values.
 pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
     BoundedLowerSemilattice
 {
@@ -79,17 +79,17 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized;
 
-    /// Returns `true` iff every value [included](Grouping::includes) in `other` is also [included](Grouping::includes) in `self`.
+    /// Returns `true` iff every value [included](Grouping::wdm_includes) in `other` is also [included](Grouping::wdm_includes) in `self`.
     fn wdm_includes_grouping(&self, other: &Self) -> bool {
         self >= other
     }
 
-    /// Returns `true` iff every value [included](Grouping::includes) in `other` is also [included](Grouping::includes) in `self` *and* `self` and `other` are not equal.
+    /// Returns `true` iff every value [included](Grouping::wdm_includes) in `other` is also [included](Grouping::wdm_includes) in `self` *and* `self` and `other` are not equal.
     fn wdm_strictly_includes_grouping(&self, other: &Self) -> bool {
         self > other
     }
 
-    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::includes) in the [intersection](Grouping::intersection) of `self` and `other`.
+    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::wdm_includes) in the [intersection](Grouping::wdm_intersection) of `self` and `other`.
     fn wdm_includes_in_intersection<Coord>(&self, other: &Self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
@@ -97,17 +97,17 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
         self.wdm_includes(coord) && other.wdm_includes(coord)
     }
 
-    /// Returns `true` iff `self` [includes](Grouping::includes) no values.
+    /// Returns `true` iff `self` [includes](Grouping::wdm_includes) no values.
     fn wdm_is_empty(&self) -> bool {
         self.is_least()
     }
 
-    /// Returns a grouping which [includes](Grouping::includes) no values.
+    /// Returns a grouping which [includes](Grouping::wdm_includes) no values.
     fn wdm_empty() -> Self {
         Self::least()
     }
 
-    /// Returns a grouping which [includes](Grouping::includes) exactly those values [included](Grouping::includes) by both `self` and `other`.
+    /// Returns a grouping which [includes](Grouping::wdm_includes) exactly those values [included](Grouping::wdm_includes) by both `self` and `other`.
     fn wdm_intersection(&self, other: &Self) -> Self {
         self.greatest_lower_bound(other)
     }

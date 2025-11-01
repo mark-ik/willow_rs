@@ -133,7 +133,7 @@ impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for (Timestamp, Path, Subspa
 ///
 /// This trait is automatically implemented by all types implementing [`Coordinatelike`].
 pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
-    /// Returns whether `self` and `other` describe equal coordinates, i.e., whether their [subspace ids](Keylike::wdm_subspace_id), [paths](Keylike::wdm_path), and [timestamps](Coordinatelike::wdm_timestamp) are all equal.
+    /// Returns whether `self` and `other` describe equal coordinates, i.e., whether their [subspace ids](Keylike::subspace_id), [paths](Keylike::path), and [timestamps](Coordinatelike::timestamp) are all equal.
     ///
     /// # Examples
     ///
@@ -160,7 +160,7 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
         self.key_eq(other) && self.timestamp() == other.timestamp()
     }
 
-    /// Returns whether `self` and `other` describe non-equal coordinates, i.e., whether their [subspace ids](Keylike::wdm_subspace_id), [paths](Keylike::wdm_path), and [timestamps](Coordinatelike::wdm_timestamp) are not all equal.
+    /// Returns whether `self` and `other` describe non-equal coordinates, i.e., whether their [subspace ids](Keylike::subspace_id), [paths](Keylike::path), and [timestamps](Coordinatelike::timestamp) are not all equal.
     ///
     /// # Examples
     ///
@@ -193,7 +193,7 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
         self.key_ne(other) || self.timestamp() != other.timestamp()
     }
 
-    /// Returns whether the [timestamps](Coordinatelike::wdm_timestamp) of `self` is included in the given range.
+    /// Returns whether the [timestamps](Coordinatelike::timestamp) of `self` is included in the given range.
     ///
     /// ```
     /// use willow25::prelude::*;

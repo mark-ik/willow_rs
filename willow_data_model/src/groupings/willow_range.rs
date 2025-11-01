@@ -45,7 +45,7 @@ impl<T> WillowRange<T>
 where
     T: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self`.
+    /// Returns whether every possible item that is [included](core::ops::RangeBounds::contains) in `other` is also [included](core::ops::RangeBounds::contains) in `self`.
     ///
     /// If `other` is a [`WillowRange`], you can equivalently check `self >= other`.
     ///
@@ -65,7 +65,7 @@ where
         }
     }
 
-    /// Returns whether every possible item that is [included](WillowRange::includes) in `other` is also [included](WillowRange::includes) in `self` and there exists at least one item [included](WillowRange::includes) in `self` but not [included](WillowRange::includes) in `other`.
+    /// Returns whether every possible item that is [included](core::ops::RangeBounds::contains) in `other` is also [included](core::ops::RangeBounds::contains) in `self` and there exists at least one item [included](core::ops::RangeBounds::contains) in `self` but not [included](core::ops::RangeBounds::contains) in `other`.
     ///
     /// If `other` is a [`WillowRange`], you can equivalently check `self > other`.
     ///
@@ -87,9 +87,9 @@ where
         }
     }
 
-    /// Returns whether the [`intersection`](WillowRange::intersection) of `self` and `other` [includes](WillowRange::includes) the given value.
+    /// Returns whether the [`intersection`](WillowRange::intersection) of `self` and `other` [includes](core::ops::RangeBounds::contains) the given value.
     ///
-    /// More efficient than actually creating the intersection and then calling [`includes`](WillowRange::includes).
+    /// More efficient than actually creating the intersection and then calling [`includes`](core::ops::RangeBounds::contains).
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -142,9 +142,9 @@ where
         }
     }
 
-    /// Returns the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of `self` and `other`, i.e., the [`WillowRange`] which [includes](WillowRange::includes) exactly those values [included](WillowRange::includes) in both `self` and `other`.
+    /// Returns the [intersection](https://willowprotocol.org/specs/grouping-entries/index.html#range_intersection) of `self` and `other`, i.e., the [`WillowRange`] which [includes](core::ops::RangeBounds::contains) exactly those values [included](core::ops::RangeBounds::contains) in both `self` and `other`.
     ///
-    /// If you want to check whether some value is [included](WillowRange::includes) in the intersecion of two ranges, prefer [`WillowRange::does_intersection_include_value`] over explicitly constructing the intersection.
+    /// If you want to check whether some value is [included](core::ops::RangeBounds::contains) in the intersecion of two ranges, prefer [`WillowRange::does_intersection_include_value`] over explicitly constructing the intersection.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -225,7 +225,7 @@ impl<T: Debug> Debug for WillowRange<T> {
     }
 }
 
-/// Two [`WillorRange`]s are equal iff they contain the same values.
+/// Two [`WillowRanges`](WillowRange) are equal iff they contain the same values.
 impl<T> PartialEq<WillowRange<T>> for WillowRange<T>
 where
     T: Ord + SuccessorExceptForGreatest + PredecessorExceptForLeast,
@@ -400,7 +400,7 @@ impl<T> WillowRange<T>
 where
     T: Ord,
 {
-    /// Returns whether `self` is [empty](https://willowprotocol.org/specs/grouping-entries/index.html#range_empty), i.e., whether it [includes](WillowRange::includes) no values.
+    /// Returns whether `self` is [empty](https://willowprotocol.org/specs/grouping-entries/index.html#range_empty), i.e., whether it [includes](core::ops::RangeBounds::contains) no values.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -422,7 +422,7 @@ impl<T> WillowRange<T>
 where
     T: SuccessorExceptForGreatest,
 {
-    /// Returns the [`WillowRange`] which [includes](WillowRange::includes) `t` but no other value.
+    /// Returns the [`WillowRange`] which [includes](core::ops::RangeBounds::contains) `t` but no other value.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -442,7 +442,7 @@ impl<T> WillowRange<T>
 where
     T: LeastElement,
 {
-    /// Returns the `WillowRange` which [includes](WillowRange::includes) every value of type `T`.
+    /// Returns the `WillowRange` which [includes](core::ops::RangeBounds::contains) every value of type `T`.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -453,7 +453,7 @@ where
         (T::least()..).into()
     }
 
-    /// Returns whether `self` is the full range, i.e., the range which [includes](WillowRange::includes) every value of type `T`.
+    /// Returns whether `self` is the full range, i.e., the range which [includes](core::ops::RangeBounds::contains) every value of type `T`.
     ///
     /// ```
     /// use willow_data_model::prelude::*;

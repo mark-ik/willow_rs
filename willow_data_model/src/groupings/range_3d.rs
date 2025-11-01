@@ -293,7 +293,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
 where
     S: Clone + SuccessorExceptForGreatest,
 {
-    /// Returns the [`Range3d`] which [includes](Range3d::includes) `coord` but no other value.
+    /// Returns the [`Range3d`] which [includes](Grouping::wdm_includes) `coord` but no other value.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -319,7 +319,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
 where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
-    /// Returns the `Range3d` which [includes](Range3d::includes) every [coordinate](Coordinatelike).
+    /// Returns the `Range3d` which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;
@@ -333,7 +333,7 @@ where
         Self::greatest()
     }
 
-    /// Returns whether `self` is the full 3d range, i.e., the 3d range which [includes](Range3d::includes) every [coordinate](Coordinatelike).
+    /// Returns whether `self` is the full 3d range, i.e., the 3d range which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;

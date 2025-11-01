@@ -52,7 +52,7 @@ impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId) {
 ///
 /// This trait is automatically implemented by all types implementing [`Keylike`].
 pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
-    /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are both equal.
+    /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are both equal.
     ///
     /// # Examples
     ///
@@ -79,7 +79,7 @@ pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
         self.wdm_key_eq(other)
     }
 
-    /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::wdm_subspace_id) and [paths](Keylike::wdm_path) are not both equal.
+    /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are not both equal.
     ///
     /// # Examples
     ///
