@@ -28,6 +28,7 @@ use order_theory::{
 // The `Path` struct is tested in `fuzz/path.rs`, `fuzz/path2.rs`, `fuzz/path3.rs`, `fuzz/path3.rs` by comparing against a non-optimised reference implementation.
 // Further, the `successor` and `greater_but_not_prefixed` methods of that reference implementation are tested in `fuzz/path_successor.rs` and friends, and `fuzz/path_successor_of_prefix.rs` and friends.
 
+use core::cmp::Ordering;
 use core::fmt::Debug;
 use core::hash::Hash;
 use core::mem::size_of;
@@ -761,13 +762,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefix_of(&self, other: &Self) -> bool {
-        for (comp_a, comp_b) in self.components().zip(other.components()) {
-            if comp_a != comp_b {
-                return false;
-            }
-        }
-
-        self.component_count() <= other.component_count()
+        self.prefix_cmp(other)
+            .map(|ord| ord.is_le())
+            .unwrap_or(false)
     }
 
     /// Tests whether `&self` is [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) the given [`Path`].
@@ -810,7 +807,35 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_related_to(&self, other: &Self) -> bool {
-        self.is_prefix_of(other) || self.is_prefixed_by(other)
+        self.prefix_cmp(other).is_some()
+    }
+
+    /// Returns the [`Ordering`] describing the prefix relation between `self` and `other`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(n + m)`, where `n` is the total length of the longer [`Path`] in bytes, and `m` is the greatest number of [`Component`]s.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use core::cmp::Ordering;
+    /// use willow_data_model::prelude::*;
+    /// let p: Path<4, 4, 4> = Path::from_slice(b"hi")?;
+    /// assert_eq!(p.prefix_cmp(&Path::new()), Some(Ordering::Greater));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slice(b"hi")?), Some(Ordering::Equal));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slices(&[b"hi", b"ho"])?), Some(Ordering::Less));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slice(b"no")?), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn prefix_cmp(&self, other: &Self) -> Option<Ordering> {
+        for (comp_a, comp_b) in self.components().zip(other.components()) {
+            if comp_a != comp_b {
+                return None;
+            }
+        }
+
+        self.component_count().partial_cmp(&other.component_count())
     }
 
     /// Returns the `i`-th [`Component`] of `&self`.

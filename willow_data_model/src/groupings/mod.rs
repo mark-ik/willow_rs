@@ -6,6 +6,9 @@ pub use willow_range::*;
 mod range_3d;
 pub use range_3d::*;
 
+mod area;
+pub use area::*;
+
 mod keylike;
 pub use keylike::*;
 

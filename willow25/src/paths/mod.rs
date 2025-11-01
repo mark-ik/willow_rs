@@ -12,6 +12,7 @@
 //!
 //! The [`Component`] type represents individual path [Components](https://willowprotocol.org/specs/data-model/index.html#Component). This type is a thin wrapper around `[u8]` (enforcing a maximal length of 4096 bytes); like `[u8]` it must always be used as part of a pointer type — for example, `&Component`. Alternatively, the [`OwnedComponent`] type can be used by itself — keeping an [`OwnedComponent`] alive will also keep around the heap allocation for the full [`Path`] from which it was constructed, though. Generally speaking, the more lightweight [`Component`] should be preferred over [`OwnedComponent`] where possible.
 
+use core::cmp::Ordering;
 use core::fmt;
 
 #[cfg(feature = "dev")]
@@ -555,6 +556,28 @@ impl Path {
     /// ```
     pub fn is_related_to(&self, other: &Self) -> bool {
         self.0.is_related_to(other.into())
+    }
+
+    /// Returns the [`Ordering`] describing the prefix relation between `self` and `other`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(n + m)`, where `n` is the total length of the longer [`Path`] in bytes, and `m` is the greatest number of [`Component`]s.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use core::cmp::Ordering;
+    /// use willow25::prelude::*;
+    /// let p: Path = Path::from_slice(b"hi")?;
+    /// assert_eq!(p.prefix_cmp(&Path::new()), Some(Ordering::Greater));
+    /// assert_eq!(p.prefix_cmp(&path!("/hi")), Some(Ordering::Equal));
+    /// assert_eq!(p.prefix_cmp(&path!("/hi/ho")), Some(Ordering::Less));
+    /// assert_eq!(!p.prefix_cmp(&path!("/no")), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn prefix_cmp(&self, other: &Self) -> Option<Ordering> {
+        self.0.prefix_cmp(other.into())
     }
 
     /// Returns the `i`-th [`Component`] of `&self`.

@@ -113,7 +113,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
         self.subspaces = new_range.into();
     }
 
-    /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
+    /// Sets the inner [`PathRange`](super::PathRange).
     pub fn set_paths<PR>(&mut self, new_range: PR)
     where
         PR: Into<PathRange<MCL, MCC, MPL>>,
@@ -121,7 +121,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
         self.paths = new_range.into();
     }
 
-    /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
+    /// Sets the inner [`TimeRange`](super::TimeRange).
     pub fn set_times<TR>(&mut self, new_range: TR)
     where
         TR: Into<TimeRange>,
@@ -409,7 +409,7 @@ where
     S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     fn greatest() -> Self {
-        Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
+        Self::full()
     }
 }
 

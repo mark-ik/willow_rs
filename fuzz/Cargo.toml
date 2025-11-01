@@ -120,3 +120,11 @@ path = "fuzz_targets/groupings/range_3d.rs"
 test = false
 doc = false
 bench = false
+
+
+[[bin]]
+name = "groupings_area"
+path = "fuzz_targets/groupings/area.rs"
+test = false
+doc = false
+bench = false

@@ -147,7 +147,7 @@ impl Range3d {
         self.0.set_subspaces(new_range);
     }
 
-    /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
+    /// Sets the inner [`PathRange`](super::PathRange).
     pub fn set_paths<PR>(&mut self, new_range: PR)
     where
         PR: Into<PathRange>,
@@ -155,7 +155,7 @@ impl Range3d {
         self.0.set_paths(new_range.into().map(Into::into));
     }
 
-    /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
+    /// Sets the inner [`TimeRange`](super::TimeRange).
     pub fn set_times<TR>(&mut self, new_range: TR)
     where
         TR: Into<TimeRange>,
