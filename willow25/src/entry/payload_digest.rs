@@ -18,12 +18,14 @@ use super::HexFormatter;
 /// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
 pub const PAYLOAD_DIGEST_WIDTH: usize = bab_rs::WIDTH;
 
-/// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
-///
-/// This is a thin wrapper around [`William3Digest`].
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub struct PayloadDigest(William3Digest);
+wrapper! {
+    /// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+    ///
+    /// This is a thin wrapper around [`William3Digest`].
+    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    PayloadDigest; William3Digest
+}
 
 impl fmt::Debug for PayloadDigest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -36,30 +38,6 @@ impl fmt::Debug for PayloadDigest {
 impl From<[u8; PAYLOAD_DIGEST_WIDTH]> for PayloadDigest {
     fn from(value: [u8; PAYLOAD_DIGEST_WIDTH]) -> Self {
         Self(value.into())
-    }
-}
-
-impl From<William3Digest> for PayloadDigest {
-    fn from(value: William3Digest) -> Self {
-        Self(value)
-    }
-}
-
-impl AsRef<William3Digest> for PayloadDigest {
-    fn as_ref(&self) -> &William3Digest {
-        &self.0
-    }
-}
-
-impl AsMut<William3Digest> for PayloadDigest {
-    fn as_mut(&mut self) -> &mut William3Digest {
-        &mut self.0
-    }
-}
-
-impl From<PayloadDigest> for William3Digest {
-    fn from(value: PayloadDigest) -> Self {
-        value.0
     }
 }
 
@@ -122,13 +100,13 @@ impl GreatestElement for PayloadDigest {
 
 impl LowerSemilattice for PayloadDigest {
     fn greatest_lower_bound(&self, other: &Self) -> Self {
-        self.0.greatest_lower_bound(other.as_ref()).into()
+        self.0.greatest_lower_bound(other.into()).into()
     }
 }
 
 impl UpperSemilattice for PayloadDigest {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        self.0.least_upper_bound(other.as_ref()).into()
+        self.0.least_upper_bound(other.into()).into()
     }
 }
 

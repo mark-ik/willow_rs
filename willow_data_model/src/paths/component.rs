@@ -91,13 +91,15 @@ impl<const MCL: usize> Borrow<[u8]> for Component<MCL> {
 
 impl<const MCL: usize> fmt::Debug for Component<MCL> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Component").field(&FmtHelper(&self)).finish()
+        f.debug_tuple("Component")
+            .field(&ComponentFmtHelper::new(&self, true))
+            .finish()
     }
 }
 
 impl<const MCL: usize> fmt::Display for Component<MCL> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        FmtHelper(&self).fmt(f)
+        ComponentFmtHelper::new(&self, true).fmt(f)
     }
 }
 
@@ -204,14 +206,14 @@ impl<const MCL: usize> Borrow<[u8]> for OwnedComponent<MCL> {
 impl<const MCL: usize> fmt::Debug for OwnedComponent<MCL> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("OwnedComponent")
-            .field(&FmtHelper(self))
+            .field(&ComponentFmtHelper::new(self, true))
             .finish()
     }
 }
 
 impl<const MCL: usize> fmt::Display for OwnedComponent<MCL> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        FmtHelper(self).fmt(f)
+        ComponentFmtHelper::new(self, true).fmt(f)
     }
 }
 
@@ -237,17 +239,34 @@ impl core::fmt::Display for InvalidComponentError {
 
 impl core::error::Error for InvalidComponentError {}
 
-struct FmtHelper<'a, T>(&'a T);
+pub(crate) struct ComponentFmtHelper<'a, T> {
+    component: &'a T,
+    /// If `true`, renders empty components as `"<empty>"`, if `false` renders them as `""` (the empty string).
+    render_empty: bool,
+}
 
-impl<'a, T> fmt::Debug for FmtHelper<'a, T>
+impl<'a, T> ComponentFmtHelper<'a, T> {
+    pub(crate) fn new(component: &'a T, render_empty: bool) -> Self {
+        Self {
+            component,
+            render_empty,
+        }
+    }
+}
+
+impl<'a, T> fmt::Debug for ComponentFmtHelper<'a, T>
 where
     T: AsRef<[u8]>,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.0.as_ref().is_empty() {
-            write!(f, "<empty>")
+        if self.component.as_ref().is_empty() {
+            if self.render_empty {
+                write!(f, "<empty>")
+            } else {
+                Ok(())
+            }
         } else {
-            for byte in self.0.as_ref().iter() {
+            for byte in self.component.as_ref().iter() {
                 percent_encode_fmt(f, *byte)?;
             }
             Ok(())
@@ -256,11 +275,7 @@ where
 }
 
 fn byte_is_unreserved(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric()
-        || byte == b'-'
-        || byte == b'.'
-        || byte == b'_'
-        || byte == b'~'
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.' || byte == b'_' || byte == b'~'
 }
 
 fn percent_encode_fmt(f: &mut fmt::Formatter<'_>, byte: u8) -> fmt::Result {

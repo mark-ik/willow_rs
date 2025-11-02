@@ -1,11 +1,13 @@
-#![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 //! # Willow Data Model
 //!
 //! This crate implements the [Willow Data Model](https://willowprotocol.org/specs/data-model/), with plenty of generics to account for all the [data model parameters](https://willowprotocol.org/specs/data-model/index.html#willow_parameters).
 //!
-//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the [`Entrylike`](entry::Entrylike) trait, and use `P: AsRef<willow_data_model::paths::Path>` for paths. This will allow your library to work with crates such as [`willow25`](https://crates.io/crates/willow25), but to also work for all users who go with different parameterisations of Willow.
+//! As an application developer, you likely do not need to interact with this crate explicitly — use the [`willow25`](https://crates.io/crates/willow25) crate instead, which wraps this crate with ready-to-use non-generic types. As a library author, this crate *is* the right place. Code library functions against the types and interfaces provided by this crate, so that your code can be used both by other generic code and by code specialised to any particular instantiation of the Willow protocols.
+//!
+//! Many trait methods in this crate have a name starting with `wdm` (**w**illow **d**ata **m**odel). This naming convention ensures that there are no naming conflicts with methods provided by types which specialise Willow to a particular set of parameters (such as the types of the [`willow25`](https://crates.io/crates/willow25) crate). This is slightly inconvenient when writing generic code, but ensures that application developers who only interact with specialised types  get the smoothest possible development experience.
 
 pub mod paths;
 
@@ -13,6 +15,8 @@ pub mod entry;
 
 mod timestamp;
 pub use timestamp::Timestamp;
+
+pub mod groupings;
 
 /// A “prelude” for crates using the `willow_data_model` crate.
 ///
@@ -22,9 +26,8 @@ pub use timestamp::Timestamp;
 ///
 /// The prelude may grow over time.
 pub mod prelude {
-    pub use super::entry::{
-        Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt, Keylike,
-    };
+    pub use super::entry::{Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt};
+    pub use super::groupings::*;
     pub use super::paths::*;
     pub use super::timestamp::Timestamp;
     pub use hifitime::prelude::*;

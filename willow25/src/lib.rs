@@ -1,4 +1,4 @@
-#![doc(html_logo_url = "https://willowprotocol.org/named_assets/willow_emblem_standalone.png")]
+#![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
 //! An implementation of the [Willow specifications](https://willowprotocol.org/).
@@ -15,9 +15,62 @@
 //!
 //! The [`entry`] module provides functionality around [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry).
 //!
+//! The [`groupings`] module provides functionality around [groupings](https://willowprotocol.org/specs/grouping-entries/).
+//!
 //! ## Willow’25 vs Willow
 //!
 //! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
+
+// Macro for internal use, quickly and consistently create willw25-specific wrapper types around the generic will implementations which actually power this crate.
+macro_rules! wrapper {
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty ) => {
+        wrapper! {$(#[$attr])* $new; $wrapped; dst}
+
+        impl core::convert::From<$wrapped> for $new {
+            fn from(value: $wrapped) -> Self {
+                Self(value)
+            }
+        }
+
+        impl core::convert::From<$new> for $wrapped {
+            fn from(value: $new) -> Self {
+                value.0
+            }
+        }
+    };
+
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty; dst ) => {
+        $(#[$attr])*
+        #[repr(transparent)]
+        pub struct $new($wrapped);
+
+        impl<'a> core::convert::From<&'a $wrapped> for &'a $new {
+            fn from(value: &'a $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &*(value as *const $wrapped as *const $new) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $wrapped> for &'a mut $new {
+            fn from(value: &'a mut $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &mut *(value as *mut $wrapped as *mut $new) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a $new> for &'a $wrapped {
+            fn from(value: &'a $new) -> Self {
+                &value.0
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $new> for &'a mut $wrapped {
+            fn from(value: &'a mut $new) -> Self {
+                &mut value.0
+            }
+        }
+    };
+}
 
 /// Creates a statically-known [`Component`](prelude::Component).
 ///
@@ -131,6 +184,7 @@ pub use willow25_macros::component_internal;
 pub use willow25_macros::path_internal;
 
 pub mod entry;
+pub mod groupings;
 pub mod paths;
 
 /// A “prelude” for crates using the `willow25` crate.
@@ -144,6 +198,7 @@ pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
     pub use super::entry::*;
+    pub use super::groupings::*;
     pub use super::paths::*;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;

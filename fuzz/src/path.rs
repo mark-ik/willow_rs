@@ -1,7 +1,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use order_theory::TrySuccessor;
+use order_theory::{TryPredecessor, TrySuccessor};
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary, Error as ArbitraryError, Unstructured};
 
@@ -65,6 +65,21 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         Some(Self::new(&new_component_vec).unwrap())
     }
 
+    /// Try to remove a zero byte from the end of the component.
+    /// Return `None` if the resulting component does not end on a zero byte.
+    /// // Panics if self is empty.
+    fn try_remove_zero_byte(&self) -> Option<Self> {
+        let len = self.len();
+
+        if self.0[len - 1] == 0 {
+            let mut new_component_vec = Vec::with_capacity(self.len() - 1);
+            new_component_vec.extend_from_slice(&self.as_ref()[0..len - 1]);
+            return Some(Self::new(&new_component_vec).unwrap());
+        } else {
+            return None;
+        }
+    }
+
     fn set_byte(&self, i: usize, value: u8) -> Self {
         let mut new_component = self.clone();
 
@@ -97,6 +112,21 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         }
 
         None
+    }
+
+    // Unspecified behaviour if the argument ends on a zero byte, or is empty.
+    fn decrement_then_fill_up_with_255s(&self, max_len: usize) -> Self {
+        let len = self.len();
+
+        let new_final_byte = self.0[len - 1] - 1;
+
+        let mut dec = self.0.clone();
+        dec[len - 1] = new_final_byte;
+
+        let mut ret_buf = vec![255u8; core::cmp::min(MCL, max_len)];
+        (&mut ret_buf[0..len]).copy_from_slice(&dec[..]);
+
+        return Self::new(&ret_buf).unwrap();
     }
 
     /// Return the least component which is greater than `self` but which is not prefixed by `self`.
@@ -450,6 +480,50 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
         None
     }
+
+    /// Return the greatest path which is less than `self`, or return `None` if `self` is the least possible path.
+    pub fn predecessor(&self) -> Option<Self> {
+        // This implementation is less elegant than it could be. But I don't care - the fuzz test passes, and it is for testing only.
+        for (i, component) in self.components().enumerate().rev() {
+            // When encountering an empty component, simply remove it.
+            if component.len() == 0 {
+                return Some(self.create_prefix(i).unwrap());
+            } else {
+                let decremented = match component.try_remove_zero_byte() {
+                    Some(yup) => self
+                        .create_prefix(i)
+                        .unwrap()
+                        .append_component(yup)
+                        .unwrap(),
+                    None => {
+                        let prefix = self.create_prefix(i).unwrap();
+
+                        prefix
+                            .append_component(
+                                component
+                                    .decrement_then_fill_up_with_255s(MPL - prefix.total_length()),
+                            )
+                            .unwrap()
+                    }
+                };
+
+                // append maximal components for as long as possible.
+                let mut ret = decremented;
+
+                while ret.component_count() < MCC {
+                    // Append components while we have not yet reached the maximum component count.
+                    let comp_len = core::cmp::min(MCL, MPL - ret.total_length());
+                    let comp_to_append = PathComponentBox::new(&vec![255; comp_len]).unwrap();
+                    ret = ret.append_component(comp_to_append).unwrap();
+                }
+
+                return Some(ret);
+            }
+        }
+
+        // There was no component; return None.
+        return None;
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> Ord for PathRc<MCL, MCC, MPL> {
@@ -507,6 +581,7 @@ pub enum CreatePath {
     AppendPath(Box<CreatePath>, Box<CreatePath>),
     GreaterButNotPrefixed(Box<CreatePath>),
     Successor(Box<CreatePath>),
+    Predecessor(Box<CreatePath>),
     CreatePrefix(Box<CreatePath>, usize),
 }
 
@@ -606,6 +681,10 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
         CreatePath::Successor(rec) => {
             let base = create_path_rc(rec)?;
             base.successor().ok_or(PathError::PathTooLong)
+        }
+        CreatePath::Predecessor(rec) => {
+            let base = create_path_rc(rec)?;
+            base.predecessor().ok_or(PathError::PathTooLong)
         }
         CreatePath::CreatePrefix(rec, len) => {
             let base = create_path_rc(rec)?;
@@ -712,6 +791,10 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
         CreatePath::Successor(rec) => {
             let base = create_path(rec)?;
             base.try_successor().ok_or(PathError::PathTooLong)
+        }
+        CreatePath::Predecessor(rec) => {
+            let base = create_path(rec)?;
+            base.try_predecessor().ok_or(PathError::PathTooLong)
         }
         CreatePath::CreatePrefix(rec, len) => {
             let base = create_path(rec)?;
@@ -887,7 +970,7 @@ fn assert_paths_are_equal<const MCL: usize, const MCC: usize, const MPL: usize>(
 pub fn test_successor<const MCL: usize, const MCC: usize, const MPL: usize>(
     // A path whose successor was computed.
     baseline: PathRc<MCL, MCC, MPL>,
-    // The computed successor of the baseline.
+    // Random path to compare with.
     candidate: PathRc<MCL, MCC, MPL>,
     // The maximal path for the given choice of MCL, MCC, MPL (we could compute it, but we were too lazy to implement that).
     max_path: PathRc<MCL, MCC, MPL>,
@@ -924,6 +1007,51 @@ pub fn test_successor<const MCL: usize, const MCC: usize, const MPL: usize>(
                 println!("\n\n\n");
 
                 panic!("the successor generated was NOT the immediate successor! BooooOOOOo!")
+            }
+        }
+    }
+}
+
+pub fn test_predecessor<const MCL: usize, const MCC: usize, const MPL: usize>(
+    // A path whose predecessor was computed.
+    baseline: PathRc<MCL, MCC, MPL>,
+    // Random path to compare with.
+    candidate: PathRc<MCL, MCC, MPL>,
+) {
+    let min_path = PathRc::new();
+
+    let predecessor = baseline.predecessor();
+
+    match predecessor {
+        None => {
+            if baseline != min_path {
+                println!("\n\n\n");
+                println!("baseline: {baseline:?}");
+                println!("predecessor: {predecessor:?}");
+                println!("candidate: {candidate:?}");
+                println!("\n\n\n");
+                panic!("returned None when the path was NOT the least path! BoooOOOoo")
+            }
+        }
+        Some(predecessor) => {
+            if predecessor >= baseline {
+                println!("\n\n\n");
+                println!("baseline: {baseline:?}");
+                println!("predecessor: {predecessor:?}");
+                println!("candidate: {candidate:?}");
+                println!("\n\n\n");
+
+                panic!("predecessor was not less than the path it was derived from! BooooOoooOOo")
+            }
+
+            if candidate > predecessor && candidate < baseline {
+                println!("\n\n\n");
+                println!("baseline: {baseline:?}");
+                println!("predecessor: {predecessor:?}");
+                println!("candidate: {candidate:?}");
+                println!("\n\n\n");
+
+                panic!("the predecessor generated was NOT the immediate predecessor! BooooOOOOo!")
             }
         }
     }

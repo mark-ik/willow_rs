@@ -13,31 +13,27 @@ use order_theory::{
 /// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
 pub const NAMESPACE_ID_WIDTH: usize = 32;
 
-/// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
-///
-/// This is a thin wrapper around `[u8; NAMESPACE_ID_WIDTH]`.
-///
-/// ```
-/// use willow25::prelude::*;
-///
-/// let namespace_id = NamespaceId::from([17; NAMESPACE_ID_WIDTH]);
-/// assert_eq!(namespace_id.as_bytes(), &[17;32]);
-/// ```
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub struct NamespaceId([u8; NAMESPACE_ID_WIDTH]);
+wrapper! {
+    /// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+    ///
+    /// This is a thin wrapper around `[u8; NAMESPACE_ID_WIDTH]`.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let namespace_id = NamespaceId::from([17; NAMESPACE_ID_WIDTH]);
+    /// assert_eq!(namespace_id.as_bytes(), &[17; 32]);
+    /// ```
+    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    NamespaceId; [u8; NAMESPACE_ID_WIDTH]
+}
 
 impl fmt::Debug for NamespaceId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_tuple("NamespaceId")
             .field(&NamespaceIdHexFormatter(self.0))
             .finish()
-    }
-}
-
-impl From<[u8; NAMESPACE_ID_WIDTH]> for NamespaceId {
-    fn from(value: [u8; NAMESPACE_ID_WIDTH]) -> Self {
-        Self(value)
     }
 }
 

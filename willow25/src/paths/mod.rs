@@ -12,14 +12,18 @@
 //!
 //! The [`Component`] type represents individual path [Components](https://willowprotocol.org/specs/data-model/index.html#Component). This type is a thin wrapper around `[u8]` (enforcing a maximal length of 4096 bytes); like `[u8]` it must always be used as part of a pointer type — for example, `&Component`. Alternatively, the [`OwnedComponent`] type can be used by itself — keeping an [`OwnedComponent`] alive will also keep around the heap allocation for the full [`Path`] from which it was constructed, though. Generally speaking, the more lightweight [`Component`] should be preferred over [`OwnedComponent`] where possible.
 
+use core::cmp::Ordering;
 use core::fmt;
 
 #[cfg(feature = "dev")]
-use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured};
+use arbitrary::Arbitrary;
 
 use order_theory::GreatestElement;
 use order_theory::LeastElement;
 use order_theory::LowerSemilattice;
+use order_theory::PredecessorExceptForLeast;
+use order_theory::SuccessorExceptForGreatest;
+use order_theory::TryPredecessor;
 use order_theory::TrySuccessor;
 use order_theory::UpperSemilattice;
 use willow_data_model::prelude as wdm;
@@ -35,50 +39,41 @@ use crate::prelude::*;
 pub use crate::component;
 pub use crate::path;
 
-/// An immutable Willow [Path](https://willowprotocol.org/specs/data-model/index.html#Path). Thread-safe, cheap to clone, cheap to take prefixes of, expensive to append to (linear time complexity).
-///
-/// A Willow25 Path is any sequence of bytestrings — called [Components](https://willowprotocol.org/specs/data-model/index.html#Component) — fulfilling certain constraints:
-///
-/// - each [`Component`] has a length of at most 4096 ([`MCL`]),
-/// - each [`Path`] has at most 4096 ([`MCC`]) components, and
-/// - the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
-///
-/// This type statically enforces these invariants for all (safely) created instances.
-///
-/// Because appending [`Component`]s takes time linear in the length of the full [`Path`], you should not build up [`Path`]s this way. Instead, use [`Path::from_components`], [`Path::from_slices`], [`Path::from_components_iter`], [`Path::from_slices_iter`], or a [`PathBuilder`]. If you statically know the path in advance, use the [`path!`](path) macro.
-///
-/// ```
-/// use willow25::prelude::*;
-/// let p: Path = path!("/hi/ho");
-///
-/// assert_eq!(p.component_count(), 2);
-/// assert_eq!(p.component(1), Some(Component::new(b"ho")?));
-/// assert_eq!(p.total_length(), 4);
-/// assert!(p.is_prefixed_by(&Path::from_slice(b"hi")?));
-/// assert_eq!(
-///     p.longest_common_prefix(&path!("/hi/he")),
-///     Path::from_slice(b"hi")?
-/// );
-/// # Ok::<(), PathError>(())
-/// ```
-#[derive(Clone)]
-#[repr(transparent)]
-pub struct Path(pub(crate) wdm::Path<MCL, MCC, MPL>);
-
-/// The default [`Path`] is the empty [`Path`].
-impl Default for Path {
-    /// Returns an empty [`Path`].
+wrapper! {
+    /// An immutable Willow [Path](https://willowprotocol.org/specs/data-model/index.html#Path). Thread-safe, cheap to clone, cheap to take prefixes of, expensive to append to (linear time complexity).
     ///
-    /// #### Examples
+    /// A Willow25 Path is any sequence of bytestrings — called [Components](https://willowprotocol.org/specs/data-model/index.html#Component) — fulfilling certain constraints:
+    ///
+    /// - each [`Component`] has a length of at most 4096 ([`MCL`]),
+    /// - each [`Path`] has at most 4096 ([`MCC`]) components, and
+    /// - the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
+    ///
+    /// This type statically enforces these invariants for all (safely) created instances.
+    ///
+    /// Because appending [`Component`]s takes time linear in the length of the full [`Path`], you should not build up [`Path`]s this way. Instead, use [`Path::from_components`], [`Path::from_slices`], [`Path::from_components_iter`], [`Path::from_slices_iter`], or a [`PathBuilder`]. If you statically know the path in advance, use the [`path!`](path) macro.
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// assert_eq!(Path::default().component_count(), 0);
-    /// assert_eq!(Path::default(), Path::new());
-    /// assert_eq!(Path::default(), path!(""));
+    /// let p: Path = path!("/hi/ho");
+    ///
+    /// assert_eq!(p.component_count(), 2);
+    /// assert_eq!(p.component(1), Some(Component::new(b"ho")?));
+    /// assert_eq!(p.total_length(), 4);
+    /// assert!(p.is_prefixed_by(&Path::from_slice(b"hi")?));
+    /// assert_eq!(
+    ///     p.longest_common_prefix(&path!("/hi/he")),
+    ///     Path::from_slice(b"hi")?
+    /// );
+    /// # Ok::<(), PathError>(())
     /// ```
-    fn default() -> Self {
-        Self::new()
+    #[derive(Clone, PartialEq, Eq, core::hash::Hash, Default)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    Path; wdm::Path<MCL, MCC, MPL>
+}
+
+impl fmt::Debug for Path {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
     }
 }
 
@@ -118,7 +113,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn from_component(comp: &Component) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(wdm::Path::from_component(comp.as_ref())?))
+        Ok(Self(wdm::Path::from_component(comp.into())?))
     }
 
     /// Creates a singleton [`Path`], consisting of exactly one [`Component`], from a raw slice of bytes.
@@ -288,7 +283,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_component(&self, comp: &Component) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(self.0.append_component(comp.as_ref())?))
+        Ok(Self(self.0.append_component(comp.into())?))
     }
 
     /// Creates a new [`Path`] by appending a [`Component`] to `&self`.
@@ -404,7 +399,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_path(&self, other: &Path) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(self.0.append_path(other.as_ref())?))
+        Ok(Self(self.0.append_path(other.into())?))
     }
 
     /// Returns the least [`Path`] which is strictly greater (lexicographically) than `self` and which is not [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) `self`; or [`None`] if no such [`Path`] exists.
@@ -517,7 +512,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefix_of(&self, other: &Self) -> bool {
-        self.0.is_prefix_of(other.as_ref())
+        self.0.is_prefix_of(other.into())
     }
 
     /// Tests whether `&self` is [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) the given [`Path`].
@@ -539,7 +534,7 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefixed_by(&self, other: &Self) -> bool {
-        self.0.is_prefixed_by(other.as_ref())
+        self.0.is_prefixed_by(other.into())
     }
 
     /// Tests whether `&self` is [related](https://willowprotocol.org/specs/data-model/index.html#path_related) to the given [`Path`], that is, whether either one is a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of the other.
@@ -560,7 +555,29 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_related_to(&self, other: &Self) -> bool {
-        self.0.is_related_to(other.as_ref())
+        self.0.is_related_to(other.into())
+    }
+
+    /// Returns the [`Ordering`] describing the prefix relation between `self` and `other`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(n + m)`, where `n` is the total length of the longer [`Path`] in bytes, and `m` is the greatest number of [`Component`]s.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use core::cmp::Ordering;
+    /// use willow25::prelude::*;
+    /// let p: Path = Path::from_slice(b"hi")?;
+    /// assert_eq!(p.prefix_cmp(&Path::new()), Some(Ordering::Greater));
+    /// assert_eq!(p.prefix_cmp(&path!("/hi")), Some(Ordering::Equal));
+    /// assert_eq!(p.prefix_cmp(&path!("/hi/ho")), Some(Ordering::Less));
+    /// assert_eq!(p.prefix_cmp(&path!("/no")), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn prefix_cmp(&self, other: &Self) -> Option<Ordering> {
+        self.0.prefix_cmp(other.into())
     }
 
     /// Returns the `i`-th [`Component`] of `&self`.
@@ -850,51 +867,13 @@ impl Path {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn longest_common_prefix(&self, other: &Self) -> Self {
-        Self(self.0.longest_common_prefix(other.as_ref()))
+        Self(self.0.longest_common_prefix(other.into()))
     }
 }
 
-impl AsRef<wdm::Path<MCL, MCC, MPL>> for Path {
-    fn as_ref(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        &self.0
-    }
-}
-
-impl AsRef<Path> for wdm::Path<MCL, MCC, MPL> {
-    fn as_ref(&self) -> &Path {
-        // Safe because `Path` is `#[rep(transparent)]`.
-        unsafe { &*(self as *const Self as *const Path) }
-    }
-}
-
-impl From<wdm::Path<MCL, MCC, MPL>> for Path {
-    fn from(value: wdm::Path<MCL, MCC, MPL>) -> Self {
-        Path(value)
-    }
-}
-
-impl From<Path> for wdm::Path<MCL, MCC, MPL> {
-    fn from(value: Path) -> Self {
-        value.0
-    }
-}
-
-impl PartialEq for Path {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq(other.as_ref())
-    }
-}
-
-impl Eq for Path {}
-
-impl core::hash::Hash for Path {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.0.hash(state)
-    }
-}
-
+/// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
 impl PartialOrd for Path {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -902,7 +881,7 @@ impl PartialOrd for Path {
 /// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
 impl Ord for Path {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.0.cmp(other.as_ref())
+        self.0.cmp(other.into())
     }
 }
 
@@ -931,7 +910,7 @@ impl GreatestElement for Path {
     ///
     /// let p = Path::greatest();
     /// assert_eq!(p.component_count(), 4096);
-    /// assert_eq!(p.component(0).unwrap().as_ref().len(), 4096);
+    /// assert_eq!(p.component(0).unwrap().len(), 4096);
     /// assert!(p.component(1).unwrap().is_empty());
     /// assert!(p.component(4095).unwrap().is_empty());
     /// ```
@@ -942,26 +921,23 @@ impl GreatestElement for Path {
 
 impl LowerSemilattice for Path {
     fn greatest_lower_bound(&self, other: &Self) -> Self {
-        Self(self.0.greatest_lower_bound(other.as_ref()))
+        Self(self.0.greatest_lower_bound(other.into()))
     }
 }
 
 impl UpperSemilattice for Path {
     fn least_upper_bound(&self, other: &Self) -> Self {
-        Self(self.0.least_upper_bound(other.as_ref()))
+        Self(self.0.least_upper_bound(other.into()))
     }
 }
 
-// impl TryPredecessor for Path {
-//     fn try_predecessor(&self) -> Option<Self> {
-//         self.0.try_predecessor().map(Self)
-//     }
-// }
+impl TryPredecessor for Path {
+    fn try_predecessor(&self) -> Option<Self> {
+        self.0.try_predecessor().map(Self)
+    }
+}
 
-// impl PredecessorExceptForLeast
-//     for Path
-// {
-// }
+impl PredecessorExceptForLeast for Path {}
 
 impl TrySuccessor for Path {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.
@@ -974,26 +950,10 @@ impl TrySuccessor for Path {
     }
 }
 
-impl fmt::Debug for Path {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
+impl SuccessorExceptForGreatest for Path {}
 
 impl fmt::Display for Path {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         fmt::Display::fmt(&self.0, f)
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for Path {
-    fn arbitrary(u: &mut Unstructured<'a>) -> Result<Self, ArbitraryError> {
-        Ok(Self(wdm::Path::<MCL, MCC, MPL>::arbitrary(u)?))
-    }
-
-    #[inline]
-    fn size_hint(depth: usize) -> (usize, Option<usize>) {
-        wdm::Path::<MCL, MCC, MPL>::size_hint(depth)
     }
 }

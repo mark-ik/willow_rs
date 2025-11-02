@@ -5,24 +5,32 @@ use willow_data_model::prelude::InvalidComponentError;
 
 use crate::MCL;
 
-/// A slice of a [Path Component](https://willowprotocol.org/specs/data-model/index.html#Component).
-///
-/// This type statically enforces a maximal length of `4096` ([`MCL`]). Otherwise, it is basically a regular `[u8]`.
-///
-/// This is an *unsized* type, meaning that it must always be used behind a pointer like `&` or [`Box`].
-///
-/// Use the [`component!`](crate::prelude::component) macro to create statically-known components, and the [`Component::new`], [`Component::new_empty`], and [`Component::new_unchecked`] methods for dynamically creating components.
-///
-/// ```
-/// use willow25::prelude::*;
-///
-/// assert_eq!(component!("abc"), Component::new(b"abc").unwrap());
-/// ```
-///
-/// Most of the time, you might be working with [`Paths`](crate::prelude::Path) and will have no need to directly interact with individual components.
-#[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(transparent)]
-pub struct Component(wdm::Component<MCL>);
+wrapper! {
+    /// A slice of a [Path Component](https://willowprotocol.org/specs/data-model/index.html#Component).
+    ///
+    /// This type statically enforces a maximal length of `4096` ([`MCL`]). Otherwise, it is basically a regular `[u8]`.
+    ///
+    /// This is an *unsized* type, meaning that it must always be used behind a pointer like `&` or [`Box`].
+    ///
+    /// Use the [`component!`](crate::prelude::component) macro to create statically-known components, and the [`Component::new`], [`Component::new_empty`], and [`Component::new_unchecked`] methods for dynamically creating components.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// assert_eq!(component!("abc"), Component::new(b"abc").unwrap());
+    /// ```
+    ///
+    /// Most of the time, you might be working with [`Paths`](crate::prelude::Path) and will have no need to directly interact with individual components.
+    #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+    Component; wdm::Component<MCL>;
+    dst
+}
+
+impl fmt::Debug for Component {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl Component {
     /// Creates a [`Component`] from a byte slice. Returns [`None`] if the slice is longer than 4096 ([`MCL`]).
@@ -37,11 +45,7 @@ impl Component {
     /// assert!(Component::new(b"too_loooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooong").is_err());
     /// ```
     pub fn new(s: &[u8]) -> Result<&Self, InvalidComponentError> {
-        if s.len() <= MCL {
-            Ok(unsafe { Self::new_unchecked(s) })
-        } else {
-            Err(InvalidComponentError)
-        }
+        Ok(wdm::Component::<MCL>::new(s)?.into())
     }
 
     /// Creates a [`Component`] from a byte slice, without ensuring it consists of no more than 4096 ([`MCL`]) bytes.
@@ -61,8 +65,7 @@ impl Component {
     /// assert_eq!(unchecked_component.as_bytes(), b"yay");
     /// ```
     pub unsafe fn new_unchecked(s: &[u8]) -> &Self {
-        debug_assert!(s.len() <= MCL);
-        unsafe { &*(s as *const [u8] as *const Self) }
+        unsafe { wdm::Component::<MCL>::new_unchecked(s).into() }
     }
 
     /// Creates a `&'static` reference to the empty component.
@@ -73,7 +76,7 @@ impl Component {
     /// assert_eq!(component!(""), Component::new_empty());
     /// ```
     pub fn new_empty() -> &'static Self {
-        unsafe { Self::new_unchecked(&[]) }
+        wdm::Component::<MCL>::new_empty().into()
     }
 
     /// Returns the raw bytes of the component.
@@ -87,6 +90,12 @@ impl Component {
     }
 }
 
+impl AsRef<[u8]> for Component {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_ref()
+    }
+}
+
 impl Deref for Component {
     type Target = [u8];
 
@@ -95,28 +104,9 @@ impl Deref for Component {
     }
 }
 
-impl AsRef<wdm::Component<MCL>> for Component {
-    fn as_ref(&self) -> &wdm::Component<MCL> {
-        &self.0
-    }
-}
-
-impl AsRef<Component> for wdm::Component<MCL> {
-    fn as_ref(&self) -> &Component {
-        // Safe because `Component` is `#[rep(transparent)]`.
-        unsafe { &*(self as *const Self as *const Component) }
-    }
-}
-
 impl Borrow<[u8]> for Component {
     fn borrow(&self) -> &[u8] {
         self.0.borrow()
-    }
-}
-
-impl fmt::Debug for Component {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(&self.0, f)
     }
 }
 
@@ -132,6 +122,12 @@ impl fmt::Display for Component {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[repr(transparent)]
 pub struct OwnedComponent(pub(crate) wdm::OwnedComponent<MCL>);
+
+impl fmt::Debug for OwnedComponent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 impl OwnedComponent {
     /// Creates an [`OwnedComponent`] by copying data from a byte slice. Returns [`None`] if the slice is longer than 4096 ([`MCL`]).
@@ -202,16 +198,9 @@ impl OwnedComponent {
     }
 }
 
-impl AsRef<wdm::OwnedComponent<MCL>> for OwnedComponent {
-    fn as_ref(&self) -> &wdm::OwnedComponent<MCL> {
-        &self.0
-    }
-}
-
-impl AsRef<OwnedComponent> for wdm::OwnedComponent<MCL> {
-    fn as_ref(&self) -> &OwnedComponent {
-        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
-        unsafe { &*(self as *const Self as *const OwnedComponent) }
+impl AsRef<[u8]> for OwnedComponent {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_ref()
     }
 }
 
@@ -221,9 +210,37 @@ impl From<wdm::OwnedComponent<MCL>> for OwnedComponent {
     }
 }
 
+impl<'a> From<&'a wdm::OwnedComponent<MCL>> for &'a OwnedComponent {
+    fn from(value: &'a wdm::OwnedComponent<MCL>) -> Self {
+        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
+        unsafe { &*(value as *const wdm::OwnedComponent<MCL> as *const Self) }
+    }
+}
+
+impl<'a> From<&'a mut wdm::OwnedComponent<MCL>> for &'a mut OwnedComponent {
+    fn from(value: &'a mut wdm::OwnedComponent<MCL>) -> Self {
+        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
+        unsafe { &mut *(value as *mut wdm::OwnedComponent<MCL> as *mut Self) }
+    }
+}
+
 impl From<OwnedComponent> for wdm::OwnedComponent<MCL> {
     fn from(value: OwnedComponent) -> wdm::OwnedComponent<MCL> {
         value.0
+    }
+}
+
+impl<'a> From<&'a OwnedComponent> for &'a wdm::OwnedComponent<MCL> {
+    fn from(value: &'a OwnedComponent) -> Self {
+        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
+        unsafe { &*(value as *const OwnedComponent as *const Self) }
+    }
+}
+
+impl<'a> From<&'a mut OwnedComponent> for &'a mut wdm::OwnedComponent<MCL> {
+    fn from(value: &'a mut OwnedComponent) -> Self {
+        // Safe because `OwnedComponent` is `#[rep(transparent)]`.
+        unsafe { &mut *(value as *mut OwnedComponent as *mut Self) }
     }
 }
 
@@ -238,12 +255,6 @@ impl Deref for OwnedComponent {
 impl Borrow<[u8]> for OwnedComponent {
     fn borrow(&self) -> &[u8] {
         self.0.borrow()
-    }
-}
-
-impl fmt::Debug for OwnedComponent {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
     }
 }
 

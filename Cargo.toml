@@ -6,3 +6,6 @@ resolver = "2"
 
 [workspace.lints.clippy]
 type_complexity = "allow"
+
+# [patch.crates-io]
+# order_theory = { path = "../order_theory" }

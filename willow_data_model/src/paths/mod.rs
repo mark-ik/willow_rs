@@ -21,13 +21,14 @@
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured, size_hint::and_all};
 use order_theory::{
-    GreatestElement, LeastElement, LowerSemilattice, SuccessorExceptForGreatest, TrySuccessor,
-    UpperSemilattice,
+    GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
+    SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
 };
 
 // The `Path` struct is tested in `fuzz/path.rs`, `fuzz/path2.rs`, `fuzz/path3.rs`, `fuzz/path3.rs` by comparing against a non-optimised reference implementation.
 // Further, the `successor` and `greater_but_not_prefixed` methods of that reference implementation are tested in `fuzz/path_successor.rs` and friends, and `fuzz/path_successor_of_prefix.rs` and friends.
 
+use core::cmp::Ordering;
 use core::fmt::Debug;
 use core::hash::Hash;
 use core::mem::size_of;
@@ -761,13 +762,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_prefix_of(&self, other: &Self) -> bool {
-        for (comp_a, comp_b) in self.components().zip(other.components()) {
-            if comp_a != comp_b {
-                return false;
-            }
-        }
-
-        self.component_count() <= other.component_count()
+        self.prefix_cmp(other)
+            .map(|ord| ord.is_le())
+            .unwrap_or(false)
     }
 
     /// Tests whether `&self` is [prefixed by](https://willowprotocol.org/specs/data-model/index.html#path_prefix) the given [`Path`].
@@ -810,7 +807,35 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn is_related_to(&self, other: &Self) -> bool {
-        self.is_prefix_of(other) || self.is_prefixed_by(other)
+        self.prefix_cmp(other).is_some()
+    }
+
+    /// Returns the [`Ordering`] describing the prefix relation between `self` and `other`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(n + m)`, where `n` is the total length of the longer [`Path`] in bytes, and `m` is the greatest number of [`Component`]s.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use core::cmp::Ordering;
+    /// use willow_data_model::prelude::*;
+    /// let p: Path<4, 4, 4> = Path::from_slice(b"hi")?;
+    /// assert_eq!(p.prefix_cmp(&Path::new()), Some(Ordering::Greater));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slice(b"hi")?), Some(Ordering::Equal));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slices(&[b"hi", b"ho"])?), Some(Ordering::Less));
+    /// assert_eq!(p.prefix_cmp(&Path::from_slice(b"no")?), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn prefix_cmp(&self, other: &Self) -> Option<Ordering> {
+        for (comp_a, comp_b) in self.components().zip(other.components()) {
+            if comp_a != comp_b {
+                return None;
+            }
+        }
+
+        self.component_count().partial_cmp(&other.component_count())
     }
 
     /// Returns the `i`-th [`Component`] of `&self`.
@@ -1251,16 +1276,86 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> UpperSemilattice
     }
 }
 
-// impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Path<MCL, MCC, MPL> {
-//     fn try_predecessor(&self) -> Option<Self> {
-//         self.0.try_predecessor().map(Self)
-//     }
-// }
+impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Path<MCL, MCC, MPL> {
+    fn try_predecessor(&self) -> Option<Self> {
+        if self.component_count() == 0 {
+            // We are the empty path, so we do not have a predecessor.
+            None
+        } else {
+            let final_component = self.component(self.component_count() - 1).unwrap();
 
-// impl<const MCL: usize, const MCC: usize, const MPL: usize> PredecessorExceptForLeast
-//     for Path<MCL, MCC, MPL>
-// {
-// }
+            // We have a component. Our predecessor depends only on the final component, with several options depending on the final byte:
+            if final_component.as_bytes().is_empty() {
+                // If the final component is empty, we simply remove it to obtain the predecessor.
+                Some(unsafe { self.create_prefix_unchecked(self.component_count() - 1) })
+            } else {
+                let final_byte = final_component.as_bytes()[final_component.len() - 1];
+
+                // The final component was non-empty. We now decrement the final component, and then fill up the path with maximally many maximal components.
+
+                // Create a builder for the new component, which will be of maximal length, maximal component count, and starting with `self` sans the final_component.
+                let predecessor_total_len = core::cmp::min(
+                    MPL,
+                    self.total_length_of_prefix(self.component_count() - 1) // unchanged components
+                        + if final_byte == 0 { final_component.len() - 1 } else { MCL } // replacement of self.final_comp
+                        + ((MCC - self.component_count()) * MCL), // padding 255 bytes
+                );
+                let mut builder = PathBuilder::new_from_prefix(
+                    predecessor_total_len,
+                    MCC,
+                    self,
+                    self.component_count() - 1,
+                )
+                .unwrap();
+
+                // The meaning of "decrement the final component" depends on the final byte.
+                // In either case we do not actually construct a coponent, but merely apend the decremented component to the builder.
+                if final_byte == 0 {
+                    // If the final byte is zero, we simply remove it from the component.
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(
+                            &final_component[..final_component.len() - 1],
+                        )
+                    });
+                } else {
+                    // If the final byte is not zero, we decrement the final byte by one and then append 255 bytes until hitting the MCL or the MPL, whichever happens first..
+
+                    // The way we actually implement this is by creating a mutable array of MCL many 255 bytes, overwriting the start of it, and then feeding the correct prefix into the builder.
+                    let mut arr = [255; MCL];
+
+                    arr[0..final_component.len()].copy_from_slice(&final_component[..]);
+                    arr[final_component.len() - 1] = final_byte - 1;
+
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(
+                            &arr[..core::cmp::min(
+                                MCL,
+                                MPL - self.total_length_of_prefix(self.component_count() - 1),
+                            )],
+                        )
+                    });
+                }
+
+                while builder.component_count() < MCC {
+                    // We have decremented the final component. Now we append maximal components while we can.
+                    let comp_len = core::cmp::min(MCL, MPL - builder.total_length());
+
+                    let arr = [255; MCL];
+                    builder.append_component(unsafe {
+                        Component::<MCL>::new_unchecked(&arr[..comp_len])
+                    });
+                }
+
+                Some(builder.build())
+            }
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize> PredecessorExceptForLeast
+    for Path<MCL, MCC, MPL>
+{
+}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path<MCL, MCC, MPL> {
     /// Returns the least path which is strictly greater than `self`, or return `None` if `self` is the greatest possible path.
@@ -1370,7 +1465,7 @@ impl<'a, const MCL: usize, const MCC: usize, const MPL: usize> fmt::Debug
         } else {
             for comp in self.0.components() {
                 write!(f, "/")?;
-                write!(f, "{comp}")?;
+                write!(f, "{:?}", ComponentFmtHelper::new(&comp, false))?;
             }
 
             Ok(())
