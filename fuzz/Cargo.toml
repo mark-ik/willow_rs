@@ -14,7 +14,7 @@ willow25 = { path = "../willow25", features = ["dev"] }
 pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
-order_theory = { version = "0.1.5", features = ["dev"] }
+order_theory = { version = "0.1.6", features = ["dev"] }
 
 [[bin]]
 name = "path"

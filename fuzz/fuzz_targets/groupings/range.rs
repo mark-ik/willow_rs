@@ -13,6 +13,7 @@ fuzz_target!(
         let (t1, t2, t3, val1, val2) = data;
 
         assert_bounded_lattice(&t1, &t2, &t3);
+        assert_hash(&t1, &t2, &t3);
 
         assert_eq!(t1.intersection(&t2), t1.greatest_lower_bound(&t2));
 

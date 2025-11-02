@@ -17,6 +17,7 @@ fuzz_target!(|data: (
     let (t1, t2, t3, val1, val2, area) = data;
 
     assert_bounded_lattice(&t1, &t2, &t3);
+    assert_hash(&t1, &t2, &t3);
 
     assert_eq!(t1.wdm_is_empty(), t1.is_least());
     if t1.wdm_is_empty() {

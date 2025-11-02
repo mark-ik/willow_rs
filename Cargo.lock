@@ -326,11 +326,12 @@ checksum = "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d"
 
 [[package]]
 name = "order_theory"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3884acafd4767db648c451004a192397f642e5dd6174092f0e9f8338ef05d68a"
+checksum = "f8ceea351ee8ceec366ac5ec88eefbe1d192e4f63ca6c63bcc2fb7ae22ae0f20"
 dependencies = [
  "arbitrary",
+ "libfuzzer-sys",
 ]
 
 [[package]]

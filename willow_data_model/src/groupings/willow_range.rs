@@ -1,5 +1,6 @@
 use core::cmp::Ordering;
 use core::fmt::{self, Debug, Formatter};
+use core::hash::Hash;
 use core::ops::{
     Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
 };
@@ -26,7 +27,7 @@ use order_theory::{
 /// // You can create `WillowRanges` from arbitrary Rust ranges.
 /// assert!(WillowRange::<u8>::from(4..=8) == WillowRange::<u8>::from(4..9));
 /// ```
-#[derive(Clone, Hash)]
+#[derive(Clone)]
 pub enum WillowRange<T> {
     /// A [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range) with an inclusive start value and an exclusive end value.
     Closed(Range<T>),
@@ -243,6 +244,7 @@ where
         finite_range::eq(self, other)
     }
 
+    #[allow(clippy::partialeq_ne_impl)]
     fn ne(&self, other: &WillowRange<T>) -> bool {
         finite_range::ne(self, other)
     }
@@ -399,8 +401,12 @@ impl<T> WillowRange<T> {
         }
     }
 
-    /// Unsafely reinterprets a reference to a range as a reference to a range of a different type of boundaries. This is safe only if `&T` and `&U` have an identical representation.
-    pub unsafe fn cast<'a, U>(&'a self) -> &'a WillowRange<U> {
+    /// Unsafely reinterprets a reference to a range as a reference to a range of a different type of boundaries.
+    ///
+    /// # Safety
+    ///
+    /// This is safe only if `&T` and `&U` have an identical layout in memory.
+    pub unsafe fn cast<U>(&self) -> &WillowRange<U> {
         unsafe { &*(self as *const Self as *const WillowRange<U>) }
     }
 }
@@ -512,5 +518,29 @@ where
 {
     fn least_upper_bound(&self, other: &Self) -> Self {
         Self::from_bounds(&finite_range::least_upper_bound(self, other))
+    }
+}
+
+impl<T> Hash for WillowRange<T>
+where
+    T: Hash + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        if self.is_least() {
+            255u8.hash(state);
+        } else if self.is_greatest() {
+            254u8.hash(state);
+        } else {
+            match self {
+                Self::Closed(inner) => {
+                    253u8.hash(state);
+                    inner.hash(state)
+                }
+                Self::Open(inner) => {
+                    253u8.hash(state);
+                    inner.hash(state)
+                }
+            }
+        }
     }
 }

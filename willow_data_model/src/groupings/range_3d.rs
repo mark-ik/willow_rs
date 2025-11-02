@@ -1,4 +1,5 @@
 use core::fmt::Debug;
+use core::hash::Hash;
 use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
@@ -31,7 +32,7 @@ use crate::prelude::*;
 /// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
-#[derive(Clone, Hash, Debug)]
+#[derive(Clone, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct Range3d<const MCL: usize, const MCC: usize, const MPL: usize, S> {
     subspaces: SubspaceRange<S>,
@@ -343,5 +344,23 @@ where
     /// ```
     pub fn is_full(&self) -> bool {
         self.is_greatest()
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Hash for Range3d<MCL, MCC, MPL, S>
+where
+    S: Hash + Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        if self.is_least() {
+            255u8.hash(state);
+        } else if self.is_greatest() {
+            254u8.hash(state);
+        } else {
+            253u8.hash(state);
+            self.subspaces.hash(state);
+            self.paths.hash(state);
+            self.times.hash(state);
+        }
     }
 }

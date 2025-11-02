@@ -13,4 +13,5 @@ fuzz_target!(|data: (
     let (t1, t2, t3) = data;
 
     assert_bounded_lattice(&t1, &t2, &t3);
+    assert_hash(&t1, &t2, &t3);
 });

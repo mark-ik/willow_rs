@@ -1,5 +1,6 @@
 use core::cmp::Ordering;
 use core::fmt::Debug;
+use core::hash::Hash;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -30,7 +31,7 @@ use crate::prelude::*;
 /// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/#aois)
-#[derive(Clone, Hash, Debug)]
+#[derive(Clone, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaOfInterest<const MCL: usize, const MCC: usize, const MPL: usize, S> {
     area: Area<MCL, MCC, MPL, S>,
@@ -344,6 +345,25 @@ where
                 self.max_count().least_upper_bound(&other.max_count()),
                 self.max_size().least_upper_bound(&other.max_size()),
             )
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Hash
+    for AreaOfInterest<MCL, MCC, MPL, S>
+where
+    S: Hash + Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+{
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        if self.is_least() {
+            255u8.hash(state);
+        } else if self.is_greatest() {
+            254u8.hash(state);
+        } else {
+            253u8.hash(state);
+            self.area.hash(state);
+            self.max_count.hash(state);
+            self.max_size.hash(state);
         }
     }
 }
