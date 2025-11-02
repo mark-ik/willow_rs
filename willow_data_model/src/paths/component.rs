@@ -13,7 +13,7 @@ use bytes::Bytes;
 pub struct Component<const MCL: usize>([u8]);
 
 impl<const MCL: usize> Component<MCL> {
-    /// Creates a [`Component`] from a byte slice. Returns [`None`] if the slice is longer than `MCL`.
+    /// Creates a reference to a [`Component`] from a reference to a byte slice. Returns [`None`] if the slice is longer than `MCL`.
     ///
     /// Aside from checking the length, this is a cost-free conversion.
     ///
@@ -32,7 +32,7 @@ impl<const MCL: usize> Component<MCL> {
         }
     }
 
-    /// Creates a [`Component`] from a byte slice, without verifying its length.
+    /// Creates a reference to a [`Component`] from a reference to a byte slice, without verifying its length.
     ///
     /// This is a cost-free conversion.
     ///
@@ -51,6 +51,46 @@ impl<const MCL: usize> Component<MCL> {
     pub unsafe fn new_unchecked(s: &[u8]) -> &Self {
         debug_assert!(s.len() <= MCL);
         unsafe { &*(s as *const [u8] as *const Self) }
+    }
+
+    /// Creates a mutable reference to a [`Component`] from a mutable reference to a byte slice. Returns [`None`] if the slice is longer than `MCL`.
+    ///
+    /// Aside from checking the length, this is a cost-free conversion.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// assert!(Component::<3>::new(b"yay").is_ok());
+    /// assert!(Component::<3>::new(b"too_long").is_err());
+    /// ```
+    pub fn new_mut(s: &mut [u8]) -> Result<&mut Self, InvalidComponentError> {
+        if s.len() <= MCL {
+            Ok(unsafe { Self::new_mut_unchecked(s) })
+        } else {
+            Err(InvalidComponentError)
+        }
+    }
+
+    /// Creates a mutable reference to a [`Component`] from a reference mutable to a byte slice, without verifying its length.
+    ///
+    /// This is a cost-free conversion.
+    ///
+    /// #### Safety
+    ///
+    /// Supplying a slice of length strictly greater than `MCL` may trigger undefined behavior,
+    /// either immediately, or on any subsequent function invocation that operates on the resulting [`Component`].
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// let unchecked_component = unsafe { Component::<3>::new_unchecked(b"yay") };
+    /// assert_eq!(unchecked_component.as_ref(), b"yay");
+    /// ```
+    pub unsafe fn new_mut_unchecked(s: &mut [u8]) -> &mut Self {
+        debug_assert!(s.len() <= MCL);
+        unsafe { &mut *(s as *mut [u8] as *mut Self) }
     }
 
     /// Creates a `&'static` reference to the empty component.

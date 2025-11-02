@@ -33,7 +33,7 @@ impl fmt::Debug for Component {
 }
 
 impl Component {
-    /// Creates a [`Component`] from a byte slice. Returns [`None`] if the slice is longer than 4096 ([`MCL`]).
+    /// Creates a reference to a [`Component`] from a reference to a byte slice. Returns [`None`] if the slice is longer than 4096 ([`MCL`]).
     ///
     /// Aside from checking the length, this is a cost-free conversion.
     ///
@@ -48,7 +48,7 @@ impl Component {
         Ok(wdm::Component::<MCL>::new(s)?.into())
     }
 
-    /// Creates a [`Component`] from a byte slice, without ensuring it consists of no more than 4096 ([`MCL`]) bytes.
+    /// Creates a reference to a [`Component`] from a reference to a byte slice, without ensuring it consists of no more than 4096 ([`MCL`]) bytes.
     ///
     /// This is a cost-free conversion.
     ///
@@ -66,6 +66,41 @@ impl Component {
     /// ```
     pub unsafe fn new_unchecked(s: &[u8]) -> &Self {
         unsafe { wdm::Component::<MCL>::new_unchecked(s).into() }
+    }
+
+    /// Creates a mutable reference to a [`Component`] from a mutable reference to a byte slice. Returns [`None`] if the slice is longer than 4096 ([`MCL`]).
+    ///
+    /// Aside from checking the length, this is a cost-free conversion.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// assert!(Component::new(b"yay").is_ok());
+    /// assert!(Component::new(b"too_loooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooong").is_err());
+    /// ```
+    pub fn new_mut(s: &mut [u8]) -> Result<&mut Self, InvalidComponentError> {
+        Ok(wdm::Component::<MCL>::new_mut(s)?.into())
+    }
+
+    /// Creates a mutable reference to a [`Component`] from a mutable reference to a byte slice, without ensuring it consists of no more than 4096 ([`MCL`]) bytes.
+    ///
+    /// This is a cost-free conversion.
+    ///
+    /// #### Safety
+    ///
+    /// Supplying a slice of length strictly greater than 4096 ([`MCL`]) may trigger undefined behavior,
+    /// either immediately, or on any subsequent function invocation that operates on the resulting [`Component`].
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let unchecked_component = unsafe { Component::new_unchecked(b"yay") };
+    /// assert_eq!(unchecked_component.as_bytes(), b"yay");
+    /// ```
+    pub unsafe fn new_mut_unchecked(s: &mut [u8]) -> &mut Self {
+        unsafe { wdm::Component::<MCL>::new_mut_unchecked(s).into() }
     }
 
     /// Creates a `&'static` reference to the empty component.
