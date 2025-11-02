@@ -191,7 +191,7 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
         self.key_ne(other) || self.timestamp() != other.timestamp()
     }
 
-    /// Returns whether `self` is included in the given [`Range3d`].
+    /// Returns whether `self` is included in the given [`Grouping`].
     ///
     /// ```
     /// use willow25::prelude::*;
@@ -212,7 +212,7 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
         grouping.includes(self)
     }
 
-    /// Returns whether `self` is included in the intersection of the two given [`Range3ds`](Range3d).
+    /// Returns whether `self` is included in the intersection of the two given [`Groupings`](Grouping).
     ///
     /// ```
     /// use willow25::prelude::*;
