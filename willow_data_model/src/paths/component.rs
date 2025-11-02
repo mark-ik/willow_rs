@@ -61,8 +61,8 @@ impl<const MCL: usize> Component<MCL> {
     ///
     /// ```
     /// use willow_data_model::prelude::*;
-    /// assert!(Component::<3>::new(b"yay").is_ok());
-    /// assert!(Component::<3>::new(b"too_long").is_err());
+    /// assert!(Component::<3>::new_mut(&mut [b'y', b'a', b'y']).is_ok());
+    /// assert!(Component::<3>::new_mut(&mut [b'n', b'o', b'p', b'e']).is_err());
     /// ```
     pub fn new_mut(s: &mut [u8]) -> Result<&mut Self, InvalidComponentError> {
         if s.len() <= MCL {
@@ -72,7 +72,7 @@ impl<const MCL: usize> Component<MCL> {
         }
     }
 
-    /// Creates a mutable reference to a [`Component`] from a reference mutable to a byte slice, without verifying its length.
+    /// Creates a mutable reference to a [`Component`] from a mutable reference to a byte slice, without verifying its length.
     ///
     /// This is a cost-free conversion.
     ///
@@ -85,8 +85,9 @@ impl<const MCL: usize> Component<MCL> {
     ///
     /// ```
     /// use willow_data_model::prelude::*;
-    /// let unchecked_component = unsafe { Component::<3>::new_unchecked(b"yay") };
-    /// assert_eq!(unchecked_component.as_ref(), b"yay");
+    /// let mut buf = [b'y', b'a', b'y'];
+    /// let unchecked_component = unsafe { Component::<3>::new_mut_unchecked(&mut buf[..]) };
+    /// assert_eq!(unchecked_component.as_ref(), &mut [b'y', b'a', b'y']);
     /// ```
     pub unsafe fn new_mut_unchecked(s: &mut [u8]) -> &mut Self {
         debug_assert!(s.len() <= MCL);
@@ -106,6 +107,19 @@ impl<const MCL: usize> Component<MCL> {
     /// ```
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
+    }
+
+    /// Returns a mutable reference to the raw bytes of the component.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// assert_eq!(
+    ///     Component::<3>::new_mut(&mut [b'y', b'a', b'y']).unwrap().as_bytes_mut(),
+    ///     &mut [b'y', b'a', b'y'],
+    /// );
+    /// ```
+    pub fn as_bytes_mut(&mut self) -> &mut [u8] {
+        &mut self.0
     }
 }
 
