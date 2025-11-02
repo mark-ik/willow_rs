@@ -117,7 +117,7 @@ impl Range3d {
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
     pub fn subspaces(&self) -> &SubspaceRange {
-        self.0.subspaces().into()
+        self.0.subspaces()
     }
 
     /// Returns a reference to the inner [`PathRange`](super::PathRange).

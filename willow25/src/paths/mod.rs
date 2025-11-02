@@ -66,7 +66,7 @@ wrapper! {
     /// );
     /// # Ok::<(), PathError>(())
     /// ```
-    #[derive(Clone, PartialEq, Eq, core::hash::Hash, Default, PartialOrd)]
+    #[derive(Clone, PartialEq, Eq, core::hash::Hash, Default)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]
     Path; wdm::Path<MCL, MCC, MPL>
 }
@@ -868,6 +868,13 @@ impl Path {
     /// ```
     pub fn longest_common_prefix(&self, other: &Self) -> Self {
         Self(self.0.longest_common_prefix(other.into()))
+    }
+}
+
+/// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
+impl PartialOrd for Path {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 

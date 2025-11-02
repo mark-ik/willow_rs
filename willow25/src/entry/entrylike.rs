@@ -34,7 +34,7 @@ where
     T: Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
 {
     fn namespace_id(&self) -> &NamespaceId {
-        self.wdm_namespace_id().into()
+        self.wdm_namespace_id()
     }
 
     fn payload_length(&self) -> u64 {
@@ -42,7 +42,7 @@ where
     }
 
     fn payload_digest(&self) -> &PayloadDigest {
-        self.wdm_payload_digest().into()
+        self.wdm_payload_digest()
     }
 }
 
