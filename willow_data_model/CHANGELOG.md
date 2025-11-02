@@ -1,3 +1,8 @@
+## 0.4.1
+
+Add `Component::new_mut`, `Component::new_mut_unchecked`, and
+`Component::as_bytes_mut`.
+
 # 0.4.0
 
 #### Breaking
