@@ -118,11 +118,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
                             ..accumulated_component_lengths_end],
                     );
 
-                let components_start_in_prefix =
-                    Representation::start_offset_of_component(&reference.data, 0);
+                let components_start_in_prefix = Representation::start_offset_of_component(
+                    &reference.data,
+                    reference.first_component,
+                );
                 let components_end_in_prefix = Representation::end_offset_of_component(
                     &reference.data,
-                    index_of_final_component,
+                    index_of_final_component + reference.first_component,
                 );
                 builder.bytes.extend_from_slice(
                     &reference.data[components_start_in_prefix..components_end_in_prefix],
@@ -242,6 +244,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
         Path {
             data: self.bytes.freeze(),
             component_count: self.initialised_components,
+            first_component: 0,
         }
     }
 
