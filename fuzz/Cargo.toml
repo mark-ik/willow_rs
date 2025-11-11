@@ -135,3 +135,39 @@ path = "fuzz_targets/groupings/area_of_interest.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "component_index_mut"
+path = "fuzz_targets/path/component_index_mut.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "component_indexing"
+path = "fuzz_targets/path/component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "component_indexing_range"
+path = "fuzz_targets/path/component_indexing_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "owned_component_indexing"
+path = "fuzz_targets/path/owned_component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "owned_component_indexing_range"
+path = "fuzz_targets/path/owned_component_indexing_range.rs"
+test = false
+doc = false
+bench = false

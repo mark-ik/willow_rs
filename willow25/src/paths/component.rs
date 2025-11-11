@@ -1,4 +1,7 @@
-use core::{borrow::Borrow, fmt, ops::Deref};
+use core::ops::{
+    Index, IndexMut, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
+};
+use core::{borrow::Borrow, fmt, ops::Deref, ops::DerefMut};
 
 use willow_data_model::prelude as wdm;
 use willow_data_model::prelude::InvalidComponentError;
@@ -165,6 +168,68 @@ impl fmt::Display for Component {
     }
 }
 
+impl IndexMut<usize> for Component {
+    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
+        &mut self.0[index]
+    }
+}
+
+impl Index<usize> for Component {
+    type Output = u8;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.0[index]
+    }
+}
+
+impl Index<Range<usize>> for Component {
+    type Output = Component;
+
+    fn index(&self, index: Range<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeFrom<usize>> for Component {
+    type Output = Component;
+
+    fn index(&self, index: RangeFrom<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeTo<usize>> for Component {
+    type Output = Component;
+
+    fn index(&self, index: RangeTo<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeFull> for Component {
+    type Output = Component;
+
+    fn index(&self, index: RangeFull) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeInclusive<usize>> for Component {
+    type Output = Component;
+
+    fn index(&self, index: RangeInclusive<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeToInclusive<usize>> for Component {
+    type Output = Component;
+
+    fn index(&self, index: RangeToInclusive<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
 /// An owned [component](https://willowprotocol.org/specs/data-model/index.html#Component) of a Willow [Path](https://willowprotocol.org/specs/data-model/index.html#Path), using reference counting for cheap cloning. Typically obtained from a [`Path`](super::Path) instead of being created independently.
 ///
 /// This type enforces a const-generic [maximum component length](https://willowprotocol.org/specs/data-model/index.html#max_component_length). Use the [`AsRef`], [`Deref`], or [`Borrow`] implementation to access the wrapped immutable byte slice.
@@ -310,5 +375,239 @@ impl Borrow<[u8]> for OwnedComponent {
 impl fmt::Display for OwnedComponent {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl Index<usize> for OwnedComponent {
+    type Output = u8;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        &self.0[index]
+    }
+}
+
+impl Index<Range<usize>> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: Range<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeFrom<usize>> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: RangeFrom<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeTo<usize>> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: RangeTo<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeFull> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: RangeFull) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeInclusive<usize>> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: RangeInclusive<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+impl Index<RangeToInclusive<usize>> for OwnedComponent {
+    type Output = Component;
+
+    fn index(&self, index: RangeToInclusive<usize>) -> &Self::Output {
+        self.0[index].into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Component tests
+
+    #[test]
+    fn index_mut() {
+        let base = &mut [b'y', b'a', b'y'];
+        let slice = &mut [b'y', b'a', b'y'][..];
+        let compo = Component::new_mut(base).unwrap();
+
+        compo[0] = b'b';
+        slice[0] = b'b';
+
+        assert_eq!(&b"bay"[..], slice);
+        assert_eq!(&b"bay"[..], compo.as_bytes());
+    }
+
+    #[test]
+    fn index() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(slice[1], compo[1]);
+        assert_eq!(slice[5], compo[5]);
+    }
+
+    #[test]
+    #[should_panic]
+    fn index_out_of_bound() {
+        let compo = Component::new(b"sunshine").unwrap();
+        let _ = &compo[8];
+    }
+
+    #[test]
+    fn range() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[1..3], compo[1..3].as_bytes());
+    }
+
+    #[test]
+    fn range_0_0() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[0..0], compo[0..0].as_bytes());
+    }
+
+    #[test]
+    fn rangefull() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[..], compo[..].as_bytes());
+    }
+
+    #[test]
+    fn rangefrom() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[1..], compo[1..].as_bytes());
+    }
+
+    #[test]
+    fn rangeto() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[..3], compo[..3].as_bytes());
+    }
+
+    #[test]
+    #[should_panic]
+    fn range_start_bigger_than_end() {
+        let compo = Component::new(b"sunshine").unwrap();
+        let _ = &compo[2..1];
+    }
+
+    #[test]
+    fn rangefrom_start_equal_component() {
+        let slice = &b"sunshine"[..];
+        let compo = Component::new(b"sunshine").unwrap();
+        assert_eq!(&slice[8..], compo[8..].as_bytes());
+    }
+
+    #[test]
+    #[should_panic]
+    fn rangefrom_start_bigger_than_component() {
+        let compo = Component::new(b"sunshine").unwrap();
+        let _ = &compo[9..];
+    }
+
+    #[test]
+    #[should_panic]
+    fn rangeto_end_bigger_than_component() {
+        let compo = Component::new(b"sunshine").unwrap();
+        let _ = &compo[..9];
+    }
+
+    // OwnedComponent tests
+
+    #[test]
+    fn owned_index() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(slice[1], compo[1]);
+        assert_eq!(slice[5], compo[5]);
+    }
+
+    #[test]
+    #[should_panic]
+    fn owned_index_out_of_bound() {
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        let _ = &compo[8];
+    }
+
+    #[test]
+    fn owned_range() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[1..3], compo[1..3].as_bytes());
+    }
+
+    #[test]
+    fn owned_range_0_0() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[0..0], compo[0..0].as_bytes());
+    }
+
+    #[test]
+    fn owned_rangefull() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[..], compo[..].as_bytes());
+    }
+
+    #[test]
+    fn owned_rangefrom() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[1..], compo[1..].as_bytes());
+    }
+
+    #[test]
+    fn owned_rangeto() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[..3], compo[..3].as_bytes());
+    }
+
+    #[test]
+    #[should_panic]
+    fn owned_range_start_bigger_than_end() {
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        let _ = &compo[2..1];
+    }
+
+    #[test]
+    fn owned_rangefrom_start_equal_component() {
+        let slice = &b"sunshine"[..];
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        assert_eq!(&slice[8..], compo[8..].as_bytes());
+    }
+
+    #[test]
+    #[should_panic]
+    fn owned_rangefrom_start_bigger_than_component() {
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        let _ = &compo[9..];
+    }
+
+    #[test]
+    #[should_panic]
+    fn owned_rangeto_end_bigger_than_component() {
+        let compo = OwnedComponent::new(b"sunshine").unwrap();
+        let _ = &compo[..9];
     }
 }
