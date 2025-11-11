@@ -1,7 +1,7 @@
 use core::ops::{
     Index, IndexMut, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
 };
-use core::{borrow::Borrow, fmt, ops::Deref, ops::DerefMut};
+use core::{borrow::Borrow, fmt, ops::Deref};
 
 use willow_data_model::prelude as wdm;
 use willow_data_model::prelude::InvalidComponentError;
@@ -486,7 +486,7 @@ mod tests {
     fn rangefull() {
         let slice = &b"sunshine"[..];
         let compo = Component::new(b"sunshine").unwrap();
-        assert_eq!(&slice[..], compo[..].as_bytes());
+        assert_eq!(slice, compo[..].as_bytes());
     }
 
     #[test]
@@ -505,6 +505,7 @@ mod tests {
 
     #[test]
     #[should_panic]
+    #[allow(clippy::reversed_empty_ranges)]
     fn range_start_bigger_than_end() {
         let compo = Component::new(b"sunshine").unwrap();
         let _ = &compo[2..1];
@@ -566,7 +567,7 @@ mod tests {
     fn owned_rangefull() {
         let slice = &b"sunshine"[..];
         let compo = OwnedComponent::new(b"sunshine").unwrap();
-        assert_eq!(&slice[..], compo[..].as_bytes());
+        assert_eq!(slice, compo[..].as_bytes());
     }
 
     #[test]
@@ -585,6 +586,7 @@ mod tests {
 
     #[test]
     #[should_panic]
+    #[allow(clippy::reversed_empty_ranges)]
     fn owned_range_start_bigger_than_end() {
         let compo = OwnedComponent::new(b"sunshine").unwrap();
         let _ = &compo[2..1];
