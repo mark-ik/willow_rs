@@ -1469,7 +1469,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> TryPredecessor for Pa
                     // The way we actually implement this is by creating a mutable array of MCL many 255 bytes, overwriting the start of it, and then feeding the correct prefix into the builder.
                     let mut arr = [255; MCL];
 
-                    arr[0..final_component.len()].copy_from_slice(&final_component[..]);
+                    arr[0..final_component.len()].copy_from_slice(final_component);
                     arr[final_component.len() - 1] = final_byte - 1;
 
                     builder.append_component(unsafe {
