@@ -20,9 +20,13 @@ order_theory = "0.1.6"
 const-hex = { version = "1.17.0", default-features = false }
 hifitime = { version = "4.2.2", default-features = false }
 bab_rs = "0.4.3"
+ufotofu = "0.8.0"
 
 # Dependencies when enabling the `dev` feature:
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }
+
+[dev-dependencies]
+pollster = "0.4.0"
 
 [lints]
 workspace = true

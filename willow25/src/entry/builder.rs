@@ -1,4 +1,5 @@
 use bab_rs::William3Hasher;
+use ufotofu::BulkProducer;
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -89,6 +90,48 @@ impl EntryBuilder {
             .payload::<Payload, William3Hasher, bab_rs::William3Digest>(payload);
 
         new
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the payload given by the producer.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// use ufotofu::producer::clone_from_slice;
+    ///
+    /// # pollster::block_on(async {
+    /// let mut producer = clone_from_slice(b"See all the sights!");
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .timestamp(12345)
+    ///     .payload_async(&mut producer).await.unwrap()
+    ///     .build().unwrap();
+    ///
+    /// assert_eq!(*entry.payload_digest(), [
+    ///     30, 72, 189, 217, 105, 47, 66, 151,
+    ///     107, 162, 70, 193, 110, 66, 169, 91,
+    ///     102, 134, 136, 3, 177, 198, 63, 147,
+    ///     147, 222, 117, 245, 149, 243, 155, 150,
+    /// ].into());
+    /// assert_eq!(entry.payload_length(), 19);
+    /// # })
+    /// ```
+    pub async fn payload_async<P>(
+        &mut self,
+        payload_producer: &mut P,
+    ) -> Result<&mut Self, P::Error>
+    where
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let new = self;
+
+        new.0
+            .payload_async::<P, William3Hasher, bab_rs::William3Digest>(payload_producer)
+            .await?;
+
+        Ok(new)
     }
 
     /// Builds the [`Entry`].
