@@ -175,7 +175,7 @@ bench = false
 
 [[bin]]
 name = "payload_sync_eq_async"
-path = "fuzz_targets/entity/payload_sync_eq_async.rs"
+path = "fuzz_targets/entry/payload_sync_eq_async.rs"
 test = false
 doc = false
 bench = false
