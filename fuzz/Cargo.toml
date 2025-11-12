@@ -15,6 +15,7 @@ pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
+ufotofu = { version = "0.8.0", features = ["dev"] }
 
 [[bin]]
 name = "path"
@@ -168,6 +169,13 @@ bench = false
 [[bin]]
 name = "owned_component_indexing_range"
 path = "fuzz_targets/path/owned_component_indexing_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "payload_sync_eq_async"
+path = "fuzz_targets/entity/payload_sync_eq_async.rs"
 test = false
 doc = false
 bench = false
