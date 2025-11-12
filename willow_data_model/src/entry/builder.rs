@@ -1,5 +1,5 @@
 use anyhash::Hasher;
-use ufotofu::{BulkProducer, BulkProducerExt};
+use ufotofu::prelude::*;
 
 use crate::prelude::*;
 
@@ -104,22 +104,26 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     {
         let new = self;
 
-        'here: loop {
+        let mut hasher = H::default();
+        let mut payload_len = 0;
+
+        loop {
             match payload_producer
-                .expose_items_sync(|payload| {
-                    new.payload::<&[u8], H, Digest>(payload);
-                    (payload.len(), Ok::<(), ()>(()))
+                .expose_items_sync(|partial_payload| {
+                    hasher.write(partial_payload);
+                    payload_len += partial_payload.len();
+                    (partial_payload.len(), ())
                 })
                 .await?
             {
-                either::Either::Left(r) => {
-                    r.expect("closure in expose_items_sync should never fail")
+                Either::Left(_) => {}
+                Either::Right(_) => {
+                    new.payload_digest = Some(hasher.finish().into());
+                    new.payload_length = Some(payload_len as u64);
+                    return Ok(new);
                 }
-                either::Either::Right(_) => break 'here,
             }
         }
-
-        Ok(new)
     }
 
     /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
