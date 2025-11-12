@@ -1,4 +1,5 @@
 use anyhash::Hasher;
+use ufotofu::{BulkProducer, BulkProducerExt};
 
 use crate::prelude::*;
 
@@ -87,6 +88,38 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
         new.payload_length = Some(payload.as_ref().len() as u64);
 
         new
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
+    ///
+    /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `Digest: Into<PD>`). Its [`Default`] impl provides the initial state of the hasher.
+    pub async fn payload_async<P, H, Digest>(
+        &mut self,
+        payload_producer: &mut P,
+    ) -> Result<&mut Self, P::Error>
+    where
+        H: Default + Hasher<Digest>,
+        Digest: Into<PD>,
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let new = self;
+
+        'here: loop {
+            match payload_producer
+                .expose_items_sync(|payload| {
+                    new.payload::<&[u8], H, Digest>(payload);
+                    (payload.len(), Ok::<(), ()>(()))
+                })
+                .await?
+            {
+                either::Either::Left(r) => {
+                    r.expect("closure in expose_items_sync should never fail")
+                }
+                either::Either::Right(_) => break 'here,
+            }
+        }
+
+        Ok(new)
     }
 
     /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
