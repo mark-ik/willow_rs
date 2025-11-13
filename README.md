@@ -23,8 +23,11 @@ There is also a command for running all the fuzz tests sequentially:
 
 ```
 cd fuzz
-./run_all.sh -- -max_total_time=<number_of_seconds>
+./run_all.sh <time per test case in seconds> [infinite]
 ```
+
+Specify the `infinite` flag if you want to keep looping through all test cases.
+Without it, every test case is run once and then the script terminates.
 
 ---
 
