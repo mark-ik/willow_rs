@@ -1,3 +1,5 @@
+use core::fmt::Debug;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -118,7 +120,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// ```
     pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<MCL, MCC, MPL, N, S, PD>
     where
-        E: Entrylike<MCL, MCC, MPL, N, S, PD>,
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
         N: Clone,
         S: Clone,
         PD: Clone,
@@ -134,6 +136,41 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
             .payload_length(source.wdm_payload_length());
 
         builder
+    }
+
+    /// Creates an [`Entry`] with [equal data](EntrylikeExt::wdm_entry_eq) to that of the given [`Entrylike`].
+    ///
+    /// [TODO example]
+    pub fn from_entrylike<E>(entrylike_to_clone: &E) -> Self
+    where
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
+        N: Clone,
+        S: Clone,
+        PD: Clone,
+    {
+        Self::prefilled_builder(entrylike_to_clone).build().unwrap()
+    }
+
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// [TODO example]
+    pub fn into_authorised_entry<AT>(
+        self,
+        ingredients: &AT::Ingredients,
+    ) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, AT::CreationError>
+    where
+        AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD> + Debug,
+        N: Clone + Debug,
+        S: Clone + Debug,
+        PD: Clone + Debug,
+    {
+        let authorisation_token = AuthorisationToken::new_for_entry(&self, ingredients)?;
+
+        Ok(PossiblyAuthorisedEntry {
+                entry: self,
+                authorisation_token,
+            }
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
     }
 }
 

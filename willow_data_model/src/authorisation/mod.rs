@@ -1,3 +1,6 @@
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
+
 use crate::{
     entry::{Entry, Entrylike},
     prelude::{Coordinatelike, Keylike},
@@ -21,15 +24,21 @@ pub trait AuthorisationToken<const MCL: usize, const MCC: usize, const MPL: usiz
         ingredients: &Self::Ingredients,
     ) -> Result<Self, Self::CreationError>
     where
-        E: Entrylike<MCL, MCC, MPL, N, S, PD>;
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized;
 
     /// Determines whether `self` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the given entry.
-    fn does_authorise<E>(&self, entry: &E) -> bool;
+    fn does_authorise<E>(&self, entry: &E) -> bool
+    where
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized;
 }
 
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
+/// [TODO example]
+///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#PossiblyAuthorisedEntry)
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PossiblyAuthorisedEntry<
     const MCL: usize,
     const MCC: usize,
@@ -49,6 +58,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     PossiblyAuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
 {
     /// Checks whether `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
+    ///
+    /// [TODO example]
     pub fn into_authorised_entry(self) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, Self>
     where
         AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD>,
@@ -64,6 +75,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 
     /// Converts self into an [`AuthorisedEntry`], without checking if `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`.
+    ///
+    /// [TODO example]
     ///
     /// #### Safety
     ///
@@ -118,7 +131,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///
 /// See [`PossiblyAuthorisedEntry::into_authorised_entry`] and [`PossiblyAuthorisedEntry::into_authorised_entry_unchecked`] for how to create these.
 ///
+/// [TODO example]
+///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#AuthorisedEntry)
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AuthorisedEntry<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT> {
     entry: Entry<MCL, MCC, MPL, N, S, PD>,
     authorisation_token: AT,
@@ -128,7 +145,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
 {
     /// Consumes self, returning the entry and the authorisation token.
-    pub fn into_inner(self) -> (Entry<MCL, MCC, MPL, N, S, PD>, AT) {
+    pub fn into_parts(self) -> (Entry<MCL, MCC, MPL, N, S, PD>, AT) {
         (self.entry, self.authorisation_token)
     }
 

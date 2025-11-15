@@ -1,4 +1,5 @@
 use core::cmp::Ordering;
+use core::fmt::Debug;
 
 use crate::prelude::*;
 
@@ -380,6 +381,28 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         Self: Sized,
     {
         other.wdm_prunes(self)
+    }
+
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// [TODO example]
+    fn wdm_authorise<AT>(
+        &self,
+        ingredients: &AT::Ingredients,
+    ) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, AT::CreationError>
+    where
+        AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD> + Debug,
+        N: Clone + Debug,
+        S: Clone + Debug,
+        PD: Clone + Debug,
+    {
+        let authorisation_token = AuthorisationToken::new_for_entry(self, ingredients)?;
+
+        Ok(PossiblyAuthorisedEntry {
+                entry: Entry::from_entrylike(self),
+                authorisation_token,
+            }
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
     }
 }
 
