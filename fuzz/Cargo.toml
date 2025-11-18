@@ -18,6 +18,78 @@ order_theory = { version = "0.1.6", features = ["dev"] }
 ufotofu = { version = "0.8.0", features = ["dev"] }
 
 [[bin]]
+name = "entry_payload_sync_eq_async"
+path = "fuzz_targets/entry/payload_sync_eq_async.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_range"
+path = "fuzz_targets/groupings/range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_range_3d"
+path = "fuzz_targets/groupings/range_3d.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "groupings_area"
+path = "fuzz_targets/groupings/area.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area_of_interest"
+path = "fuzz_targets/groupings/area_of_interest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_component_index_mut"
+path = "fuzz_targets/path/component_index_mut.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "path_component_indexing"
+path = "fuzz_targets/path/component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_component_indexing_range"
+path = "fuzz_targets/path/component_indexing_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_owned_component_indexing"
+path = "fuzz_targets/path/owned_component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_owned_component_indexing_range"
+path = "fuzz_targets/path/owned_component_indexing_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "path"
 path = "fuzz_targets/path/path.rs"
 test = false
@@ -81,21 +153,21 @@ doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix"
+name = "path_successor_of_prefix"
 path = "fuzz_targets/path/successor_of_prefix.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix_more"
+name = "path_successor_of_prefix_more"
 path = "fuzz_targets/path/successor_of_prefix_more.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix_even_more"
+name = "path_successor_of_prefix_even_more"
 path = "fuzz_targets/path/successor_of_prefix_even_more.rs"
 test = false
 doc = false
@@ -109,73 +181,29 @@ doc = false
 bench = false
 
 [[bin]]
-name = "groupings_range"
-path = "fuzz_targets/groupings/range.rs"
+name = "test_parameters_test_authorisation_codec"
+path = "fuzz_targets/test_parameters/test_authorisation_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "groupings_range_3d"
-path = "fuzz_targets/groupings/range_3d.rs"
-test = false
-doc = false
-bench = false
-
-
-[[bin]]
-name = "groupings_area"
-path = "fuzz_targets/groupings/area.rs"
+name = "test_parameters_test_digest_codec"
+path = "fuzz_targets/test_parameters/test_digest_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "groupings_area_of_interest"
-path = "fuzz_targets/groupings/area_of_interest.rs"
+name = "test_parameters_test_namespace_codec"
+path = "fuzz_targets/test_parameters/test_namespace_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "component_index_mut"
-path = "fuzz_targets/path/component_index_mut.rs"
-test = false
-doc = false
-bench = false
-
-
-[[bin]]
-name = "component_indexing"
-path = "fuzz_targets/path/component_indexing.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "component_indexing_range"
-path = "fuzz_targets/path/component_indexing_range.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "owned_component_indexing"
-path = "fuzz_targets/path/owned_component_indexing.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "owned_component_indexing_range"
-path = "fuzz_targets/path/owned_component_indexing_range.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "payload_sync_eq_async"
-path = "fuzz_targets/entry/payload_sync_eq_async.rs"
+name = "test_parameters_test_subspace_codec"
+path = "fuzz_targets/test_parameters/test_subspace_codec.rs"
 test = false
 doc = false
 bench = false
