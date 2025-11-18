@@ -1,5 +1,7 @@
 //! Types to instantiate the willow data model for testing.
 //!
+//! This module is only available when the `dev` feature is enabled.
+//!
 //! The types in this module are not cryptographically safe. And they are not flexible enough for real-world usage either. They are meant for testing willow-related code. In particular, they are so unsafe that randomly generating values suffices for testing code paths which for more typical parameter choices would require knowledge of secret keys, for example.
 //!
 //! Always use `Path<4, 4, 4>` when working with these test parameters (because that is what [`TestAuthorisation`] expects and implements the [`AuthorisationToken`] trait for).
@@ -21,6 +23,8 @@ pub enum TestNamespace {
     Project,
 }
 
+pub use TestNamespace::*;
+
 /// A subspace id for testing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
 #[allow(missing_docs)]
@@ -30,6 +34,8 @@ pub enum TestSubspace {
     Gemma,
     Dalton,
 }
+
+pub use TestSubspace::*;
 
 /// A payload digest for testing.
 ///
@@ -49,6 +55,8 @@ pub enum TestDigest {
     Hearts,
     Spades,
 }
+
+pub use TestDigest::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary, Default)]
 /// The state for hashing a bytestring into a [`TestDigest`].
@@ -83,6 +91,8 @@ pub enum TestAuthorisation {
     GemmaSignedThis,
     DaltonSignedThis,
 }
+
+pub use TestAuthorisation::*;
 
 impl AuthorisationToken<4, 4, 4, TestNamespace, TestSubspace, TestDigest> for TestAuthorisation {
     type Ingredients = ();

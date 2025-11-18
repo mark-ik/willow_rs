@@ -1,11 +1,24 @@
-## 0.4.2
+# 0.5.0
+
+#### Breaking
+
+Add a new `Namespaced` trait, and make `Entrylike` depend on it.
+
+#### Non-Breaking
 
 Add `authorisation` module.
+
+Add `test_parameters` module.
 
 Add entry builder payload_digest and payload_size setting from a `BulkProducer`
 of the payload bytes.
 
 Add indexing for `Component`s.
+
+Add `nonsemantic_cmp`, `nonsemantic_partial_cmp`, `nonsemantic_eq`, and
+`nonsemantic_hash` methods for all groupings, providing an arbitrary but
+consistent total order suitable for usage in data structures which require one,
+and a compatible way of hashing the groupings.
 
 ## 0.4.1
 

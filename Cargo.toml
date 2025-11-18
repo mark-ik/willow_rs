@@ -1,6 +1,6 @@
 [workspace]
 
-members = ["fuzz", "willow_data_model", "willow25_macros", "willow25"]
+members = ["fuzz", "willow_data_model", "willow25_macros", "willow25", "meadowcap"]
 
 resolver = "2"
 

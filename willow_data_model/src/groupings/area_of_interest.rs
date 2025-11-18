@@ -1,6 +1,6 @@
 use core::cmp::Ordering;
 use core::fmt::Debug;
-use core::hash::Hash;
+use core::hash::{self, Hash};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -143,6 +143,63 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> AreaOfInterest<MCL
     /// A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
     pub fn set_max_size(&mut self, new_max_size: u64) {
         self.max_size = new_max_size;
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> AreaOfInterest<MCL, MCC, MPL, S>
+where
+    S: Ord,
+{
+    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
+    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
+        self.max_size.cmp(&other.max_size).then_with(|| {
+            self.max_count
+                .cmp(&other.max_count)
+                .then_with(|| self.area.nonsemantic_cmp(&other.area))
+        })
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> AreaOfInterest<MCL, MCC, MPL, S>
+where
+    S: PartialOrd,
+{
+    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match self.max_size.cmp(&other.max_size) {
+            Ordering::Equal => match self.max_count.cmp(&other.max_count) {
+                Ordering::Equal => self.area.nonsemantic_partial_cmp(&other.area),
+                other_ord => Some(other_ord),
+            },
+            other_ord => Some(other_ord),
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> AreaOfInterest<MCL, MCC, MPL, S>
+where
+    S: PartialEq,
+{
+    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
+        self.max_size == other.max_size
+            && self.max_count == other.max_count
+            && self.area.nonsemantic_eq(&other.area)
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> AreaOfInterest<MCL, MCC, MPL, S>
+where
+    S: hash::Hash,
+{
+    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](AreaOfInterest::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
+    pub fn nonsemantic_hash<H>(&self, state: &mut H)
+    where
+        H: hash::Hasher,
+    {
+        self.area().nonsemantic_hash(state);
+        self.max_count.hash(state);
+        self.max_size.hash(state);
     }
 }
 

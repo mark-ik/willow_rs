@@ -400,6 +400,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9fbbcab51052fe104eb5e5d351cf728d30a5be1fe14d9be8a3b097481fb97de"
 
 [[package]]
+name = "meadowcap"
+version = "0.3.0"
+dependencies = [
+ "arbitrary",
+ "order_theory",
+ "signature",
+ "ufotofu",
+ "willow-data-model",
+]
+
+[[package]]
 name = "memchr"
 version = "2.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -441,9 +452,9 @@ checksum = "42f5e15c9953c5e4ccceeb2e7382a716482c34515315f7b03532b8b4e8393d2d"
 
 [[package]]
 name = "order_theory"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f8ceea351ee8ceec366ac5ec88eefbe1d192e4f63ca6c63bcc2fb7ae22ae0f20"
+checksum = "dfd8606adb2e4df2a193a5eafbe2212d9e15a9b6e0e4a9859c013a7cae3d31af"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
@@ -536,6 +547,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
 
 [[package]]
+name = "signature"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
+
+[[package]]
 name = "snafu"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -606,9 +623,9 @@ dependencies = [
 
 [[package]]
 name = "ufotofu"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c2f3d90438d38f79a1b036b3afb3276e8322b4a4f5b62e10b6d2153d348ef6d"
+checksum = "35dcdc6f2d62261c111b1549b1ffee6edad57f7da2066936811520dbbf5448c9"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -713,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "willow-data-model"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhash",
  "arbitrary",
@@ -727,7 +744,7 @@ dependencies = [
 
 [[package]]
 name = "willow25"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhash",
  "arbitrary",
