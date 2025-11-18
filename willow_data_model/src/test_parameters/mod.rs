@@ -12,6 +12,8 @@ use arbitrary::Arbitrary;
 
 use anyhash::{Hasher, HasherWrite};
 
+use ufotofu::codec_prelude::*;
+
 use crate::prelude::*;
 
 /// A namespace id for testing.
@@ -25,6 +27,60 @@ pub enum TestNamespace {
 
 pub use TestNamespace::*;
 
+impl Encodable for TestNamespace {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        match self {
+            Family => consumer.consume_item(0).await,
+            Wiki => consumer.consume_item(1).await,
+            Project => consumer.consume_item(2).await,
+        }
+    }
+}
+
+impl EncodableKnownLength for TestNamespace {
+    fn len_of_encoding(&self) -> usize {
+        1
+    }
+}
+
+impl Decodable for TestNamespace {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let byte = producer.produce_item().await?;
+
+        match byte {
+            0 => Ok(Family),
+            1 => Ok(Wiki),
+            2 => Ok(Project),
+            _ => Err(DecodeError::Other(Blame::TheirFault)),
+        }
+    }
+}
+
+impl DecodableCanonic for TestNamespace {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}
+
 /// A subspace id for testing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
 #[allow(missing_docs)]
@@ -36,6 +92,62 @@ pub enum TestSubspace {
 }
 
 pub use TestSubspace::*;
+
+impl Encodable for TestSubspace {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        match self {
+            Alfie => consumer.consume_item(0).await,
+            Betty => consumer.consume_item(1).await,
+            Gemma => consumer.consume_item(2).await,
+            Dalton => consumer.consume_item(3).await,
+        }
+    }
+}
+
+impl EncodableKnownLength for TestSubspace {
+    fn len_of_encoding(&self) -> usize {
+        1
+    }
+}
+
+impl Decodable for TestSubspace {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let byte = producer.produce_item().await?;
+
+        match byte {
+            0 => Ok(Alfie),
+            1 => Ok(Betty),
+            2 => Ok(Gemma),
+            3 => Ok(Dalton),
+            _ => Err(DecodeError::Other(Blame::TheirFault)),
+        }
+    }
+}
+
+impl DecodableCanonic for TestSubspace {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}
 
 /// A payload digest for testing.
 ///
@@ -57,6 +169,62 @@ pub enum TestDigest {
 }
 
 pub use TestDigest::*;
+
+impl Encodable for TestDigest {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        match self {
+            Clubs => consumer.consume_item(0).await,
+            Diamonds => consumer.consume_item(1).await,
+            Hearts => consumer.consume_item(2).await,
+            Spades => consumer.consume_item(3).await,
+        }
+    }
+}
+
+impl EncodableKnownLength for TestDigest {
+    fn len_of_encoding(&self) -> usize {
+        1
+    }
+}
+
+impl Decodable for TestDigest {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let byte = producer.produce_item().await?;
+
+        match byte {
+            0 => Ok(Clubs),
+            1 => Ok(Diamonds),
+            2 => Ok(Hearts),
+            3 => Ok(Spades),
+            _ => Err(DecodeError::Other(Blame::TheirFault)),
+        }
+    }
+}
+
+impl DecodableCanonic for TestDigest {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary, Default)]
 /// The state for hashing a bytestring into a [`TestDigest`].
@@ -93,6 +261,62 @@ pub enum TestAuthorisation {
 }
 
 pub use TestAuthorisation::*;
+
+impl Encodable for TestAuthorisation {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        match self {
+            AlfieSignedThis => consumer.consume_item(0).await,
+            BettySignedThis => consumer.consume_item(1).await,
+            GemmaSignedThis => consumer.consume_item(2).await,
+            DaltonSignedThis => consumer.consume_item(3).await,
+        }
+    }
+}
+
+impl EncodableKnownLength for TestAuthorisation {
+    fn len_of_encoding(&self) -> usize {
+        1
+    }
+}
+
+impl Decodable for TestAuthorisation {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let byte = producer.produce_item().await?;
+
+        match byte {
+            0 => Ok(AlfieSignedThis),
+            1 => Ok(BettySignedThis),
+            2 => Ok(GemmaSignedThis),
+            3 => Ok(DaltonSignedThis),
+            _ => Err(DecodeError::Other(Blame::TheirFault)),
+        }
+    }
+}
+
+impl DecodableCanonic for TestAuthorisation {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}
 
 impl AuthorisationToken<4, 4, 4, TestNamespace, TestSubspace, TestDigest> for TestAuthorisation {
     type Ingredients = ();
