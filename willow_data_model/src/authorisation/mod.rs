@@ -1,9 +1,13 @@
+//! Authorisation of entries.
+//!
+//! This module provides the [`AuthorisationToken`] trait for types which can serve as willow [AuthorisationTokens](https://willowprotocol.org/specs/data-model/index.html#AuthorisationToken). It further provides types for [PossiblyAuthorisedEntries](https://willowprotocol.org/specs/data-model/index.html#PossiblyAuthorisedEntry) ([`PossiblyAuthorisedEntry`]) and [AuthorisedEntries](https://willowprotocol.org/specs/data-model/index.html#AuthorisedEntry) ([`AuthorisedEntry`]).
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
 use crate::{
     entry::{Entry, Entrylike},
-    prelude::{Coordinatelike, Keylike},
+    prelude::{Coordinatelike, Keylike, Namespaced},
 };
 
 /// A trait for [AuthorisationTokens](https://willowprotocol.org/specs/data-model/index.html#AuthorisationToken).
@@ -59,7 +63,33 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 {
     /// Checks whether `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let pae1 = PossiblyAuthorisedEntry {
+    ///     entry: entry.clone(),
+    ///     authorisation_token: TestAuthorisation::new_for_entry(&entry, &()).unwrap(),
+    /// };
+    /// assert!(pae1.into_authorised_entry().is_ok());
+    ///
+    /// let pae2 = PossiblyAuthorisedEntry {
+    ///     entry: entry.clone(),
+    ///     authorisation_token: BettySignedThis,
+    /// };
+    /// assert!(pae2.into_authorised_entry().is_err());
+    /// # }
+    /// ```
     pub fn into_authorised_entry(self) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, Self>
     where
         AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD>,
@@ -76,7 +106,29 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 
     /// Converts self into an [`AuthorisedEntry`], without checking if `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let pae = PossiblyAuthorisedEntry {
+    ///     entry: entry.clone(),
+    ///     authorisation_token: TestAuthorisation::new_for_entry(&entry, &()).unwrap(),
+    /// };
+    /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
+    /// assert_eq!(authed.as_entry(), &entry);
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+    /// # }
+    /// ```
     ///
     /// #### Safety
     ///
@@ -111,13 +163,17 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
-    Entrylike<MCL, MCC, MPL, N, S, PD> for PossiblyAuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT> Namespaced<N>
+    for PossiblyAuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
 {
     fn wdm_namespace_id(&self) -> &N {
         self.entry.wdm_namespace_id()
     }
+}
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
+    Entrylike<MCL, MCC, MPL, N, S, PD> for PossiblyAuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
+{
     fn wdm_payload_length(&self) -> u64 {
         self.entry.wdm_payload_length()
     }
@@ -129,9 +185,26 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 
 /// An entry, together with an authorisation token that [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
-/// See [`PossiblyAuthorisedEntry::into_authorised_entry`] and [`PossiblyAuthorisedEntry::into_authorised_entry_unchecked`] for how to create these.
+/// There are three typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`EntrylikeExt::wdm_authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
 ///
-/// [TODO example]
+/// ```
+/// # #[cfg(feature = "dev")] {
+/// use willow_data_model::prelude::*;
+/// use willow_data_model::test_parameters::*;
+///
+/// let entry = Entry::builder()
+///     .namespace_id(Family)
+///     .subspace_id(Alfie)
+///     .path(Path::<4, 4, 4>::new())
+///     .timestamp(12345)
+///     .payload_digest(Spades)
+///     .payload_length(2)
+///     .build().unwrap();
+///
+/// let authed = entry.into_authorised_entry::<TestAuthorisation>(&()).unwrap();
+/// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+/// # }
+/// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#AuthorisedEntry)
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
@@ -190,13 +263,17 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
-    Entrylike<MCL, MCC, MPL, N, S, PD> for AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT> Namespaced<N>
+    for AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
 {
     fn wdm_namespace_id(&self) -> &N {
         self.entry.wdm_namespace_id()
     }
+}
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
+    Entrylike<MCL, MCC, MPL, N, S, PD> for AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
+{
     fn wdm_payload_length(&self) -> u64 {
         self.entry.wdm_payload_length()
     }

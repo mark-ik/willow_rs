@@ -16,11 +16,8 @@ use crate::prelude::*;
 ///
 /// This trait can be implemented by all types which provide at least this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
-    Coordinatelike<MCL, MCC, MPL, S>
+    Coordinatelike<MCL, MCC, MPL, S> + Namespaced<N>
 {
-    /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
-    fn wdm_namespace_id(&self) -> &N;
-
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn wdm_payload_length(&self) -> u64;
 
@@ -385,7 +382,25 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
 
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let authed = entry.wdm_authorise::<TestAuthorisation>(&()).unwrap();
+    /// assert_eq!(authed.as_entry(), &entry);
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+    /// # }
+    /// ```
     fn wdm_authorise<AT>(
         &self,
         ingredients: &AT::Ingredients,

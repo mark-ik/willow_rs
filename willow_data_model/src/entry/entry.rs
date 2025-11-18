@@ -140,7 +140,24 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 
     /// Creates an [`Entry`] with [equal data](EntrylikeExt::wdm_entry_eq) to that of the given [`Entrylike`].
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry1 = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let entry2 = Entry::from_entrylike(&entry1);
+    /// assert_eq!(entry1, entry2);
+    /// # }
+    /// ```
     pub fn from_entrylike<E>(entrylike_to_clone: &E) -> Self
     where
         E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
@@ -153,7 +170,24 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let authed = entry.into_authorised_entry::<TestAuthorisation>(&()).unwrap();
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+    /// # }
+    /// ```
     pub fn into_authorised_entry<AT>(
         self,
         ingredients: &AT::Ingredients,
@@ -194,13 +228,17 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
-    Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Namespaced<N>
+    for Entry<MCL, MCC, MPL, N, S, PD>
 {
     fn wdm_namespace_id(&self) -> &N {
         &self.namespace_id
     }
+}
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
+    Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
+{
     fn wdm_payload_length(&self) -> u64 {
         self.payload_length
     }

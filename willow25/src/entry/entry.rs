@@ -143,11 +143,13 @@ impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for Entry {
     }
 }
 
-impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
+impl wdm::Namespaced<NamespaceId> for Entry {
     fn wdm_namespace_id(&self) -> &NamespaceId {
         self.0.wdm_namespace_id()
     }
+}
 
+impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
     fn wdm_payload_length(&self) -> u64 {
         self.0.wdm_payload_length()
     }

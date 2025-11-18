@@ -17,11 +17,8 @@ use crate::prelude::*;
 ///
 /// We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike:
-    Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+    Coordinatelike + Namespaced + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
 {
-    /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
-    fn namespace_id(&self) -> &NamespaceId;
-
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn payload_length(&self) -> u64;
 
@@ -31,12 +28,10 @@ pub trait Entrylike:
 
 impl<T> Entrylike for T
 where
-    T: Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
+    T: Coordinatelike
+        + Namespaced
+        + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
 {
-    fn namespace_id(&self) -> &NamespaceId {
-        self.wdm_namespace_id()
-    }
-
     fn payload_length(&self) -> u64 {
         self.wdm_payload_length()
     }

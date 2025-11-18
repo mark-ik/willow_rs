@@ -1,6 +1,6 @@
 use core::cmp::Ordering;
 use core::fmt::{self, Debug, Formatter};
-use core::hash::Hash;
+use core::hash::{self, Hash};
 use core::ops::{
     Bound, Range, RangeBounds, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
 };
@@ -47,6 +47,80 @@ impl<T> RangeBounds<T> for WillowRange<T> {
         match self {
             Self::Closed(inner) => inner.end_bound(),
             Self::Open(inner) => inner.end_bound(),
+        }
+    }
+}
+
+impl<T> WillowRange<T>
+where
+    T: Ord,
+{
+    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
+    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (WillowRange::Closed(r1), WillowRange::Closed(r2)) => {
+                r1.start.cmp(&r2.start).then_with(|| r1.end.cmp(&r2.end))
+            }
+            (WillowRange::Closed(_), WillowRange::Open(_)) => Ordering::Less,
+            (WillowRange::Open(_), WillowRange::Closed(_)) => Ordering::Greater,
+            (WillowRange::Open(r1), WillowRange::Open(r2)) => r1.start.cmp(&r2.start),
+        }
+    }
+}
+
+impl<T> WillowRange<T>
+where
+    T: PartialOrd,
+{
+    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match (self, other) {
+            (WillowRange::Closed(r1), WillowRange::Closed(r2)) => {
+                match r1.start.partial_cmp(&r2.start)? {
+                    Ordering::Equal => r1.end.partial_cmp(&r2.end),
+                    other_ord => Some(other_ord),
+                }
+            }
+            (WillowRange::Closed(_), WillowRange::Open(_)) => Some(Ordering::Less),
+            (WillowRange::Open(_), WillowRange::Closed(_)) => Some(Ordering::Greater),
+            (WillowRange::Open(r1), WillowRange::Open(r2)) => r1.start.partial_cmp(&r2.start),
+        }
+    }
+}
+
+impl<T> WillowRange<T>
+where
+    T: PartialEq,
+{
+    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (WillowRange::Closed(r1), WillowRange::Closed(r2)) => r1 == r2,
+            (WillowRange::Closed(_), WillowRange::Open(_))
+            | (WillowRange::Open(_), WillowRange::Closed(_)) => false,
+            (WillowRange::Open(r1), WillowRange::Open(r2)) => r1 == r2,
+        }
+    }
+}
+
+impl<T> WillowRange<T>
+where
+    T: hash::Hash,
+{
+    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](WillowRange::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
+    pub fn nonsemantic_hash<H>(&self, state: &mut H)
+    where
+        H: hash::Hasher,
+    {
+        match self {
+            WillowRange::Closed(r) => {
+                0u8.hash(state);
+                r.hash(state);
+            }
+            WillowRange::Open(r) => {
+                1u8.hash(state);
+                r.hash(state);
+            }
         }
     }
 }

@@ -1,5 +1,5 @@
 use core::fmt::Debug;
-use core::hash::Hash;
+use core::hash::{self, Hash};
 use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
@@ -128,6 +128,63 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
         TR: Into<TimeRange>,
     {
         self.times = new_range.into();
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+where
+    S: Ord,
+{
+    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
+    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
+        self.times.nonsemantic_cmp(&other.times).then_with(|| {
+            self.subspaces
+                .nonsemantic_cmp(&other.subspaces)
+                .then_with(|| self.paths.nonsemantic_cmp(&other.paths))
+        })
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+where
+    S: PartialOrd,
+{
+    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match self.times.nonsemantic_partial_cmp(&other.times)? {
+            Ordering::Equal => match self.subspaces.nonsemantic_partial_cmp(&other.subspaces)? {
+                Ordering::Equal => self.paths.nonsemantic_partial_cmp(&other.paths),
+                other_ord => Some(other_ord),
+            },
+            other_ord => Some(other_ord),
+        }
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+where
+    S: PartialEq,
+{
+    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
+        self.times.nonsemantic_eq(&other.times)
+            && self.subspaces.nonsemantic_eq(&other.subspaces)
+            && self.paths.nonsemantic_eq(&other.paths)
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
+where
+    S: hash::Hash,
+{
+    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](Range3d::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
+    pub fn nonsemantic_hash<H>(&self, state: &mut H)
+    where
+        H: hash::Hasher,
+    {
+        self.paths().nonsemantic_hash(state);
+        self.subspaces().nonsemantic_hash(state);
+        self.times().nonsemantic_hash(state);
     }
 }
 

@@ -1,4 +1,4 @@
-use core::fmt;
+use core::{cmp::Ordering, fmt};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -118,6 +118,29 @@ impl AreaOfInterest {
     /// A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries in this area of interest.
     pub fn set_max_size(&mut self, new_max_size: u64) {
         self.0.set_max_size(new_max_size);
+    }
+
+    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
+    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
+        self.0.nonsemantic_cmp(&other.0)
+    }
+
+    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        self.0.nonsemantic_partial_cmp(&other.0)
+    }
+
+    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
+    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
+        self.0.nonsemantic_eq(&other.0)
+    }
+
+    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](AreaOfInterest::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
+    pub fn nonsemantic_hash<H>(&self, state: &mut H)
+    where
+        H: core::hash::Hasher,
+    {
+        self.0.nonsemantic_hash(state);
     }
 }
 

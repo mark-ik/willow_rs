@@ -40,6 +40,9 @@ pub use keylike::*;
 mod coordinatelike;
 pub use coordinatelike::*;
 
+mod namespaced;
+pub use namespaced::*;
+
 mod range_3d;
 pub use range_3d::*;
 
