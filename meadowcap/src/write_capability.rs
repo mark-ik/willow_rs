@@ -9,7 +9,6 @@ use crate::raw::PossiblyValidWriteCapability;
 ///
 /// [TODO impl codec]
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct WriteCapability<
     const MCL: usize,
     const MCC: usize,
