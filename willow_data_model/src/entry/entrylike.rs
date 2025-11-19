@@ -396,9 +396,9 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .payload_length(2)
     ///     .build().unwrap();
     ///
-    /// let authed = entry.wdm_authorise::<TestAuthorisation>(&()).unwrap();
+    /// let authed = entry.wdm_authorise::<TestSubspaceSignature>(&()).unwrap();
     /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     fn wdm_authorise<AT>(

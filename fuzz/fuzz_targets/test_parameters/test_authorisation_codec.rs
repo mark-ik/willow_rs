@@ -3,13 +3,13 @@
 use codec::proptest::assert_codec_canonic_and_known_len;
 use libfuzzer_sys::fuzz_target;
 use ufotofu::codec_prelude::*;
-use willow_data_model::test_parameters::TestAuthorisation;
+use willow_data_model::test_parameters::TestSubspaceSignature;
 
 // Tell the fuzzer to generate the arguments we need
 // for calling `assert_codec_canonic_and_known_len`.
 fuzz_target!(|data: (
-    TestAuthorisation,
-    TestAuthorisation,
+    TestSubspaceSignature,
+    TestSubspaceSignature,
     TestConsumer<u8, (), ()>,
     TestConsumer<u8, (), ()>,
     TestProducer<u8, (), ()>,

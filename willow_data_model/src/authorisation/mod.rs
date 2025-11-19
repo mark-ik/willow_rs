@@ -79,13 +79,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///
     /// let pae1 = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
-    ///     authorisation_token: TestAuthorisation::new_for_entry(&entry, &()).unwrap(),
+    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &()).unwrap(),
     /// };
     /// assert!(pae1.into_authorised_entry().is_ok());
     ///
     /// let pae2 = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
-    ///     authorisation_token: BettySignedThis,
+    ///     authorisation_token: BettySignature,
     /// };
     /// assert!(pae2.into_authorised_entry().is_err());
     /// # }
@@ -122,11 +122,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///
     /// let pae = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
-    ///     authorisation_token: TestAuthorisation::new_for_entry(&entry, &()).unwrap(),
+    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &()).unwrap(),
     /// };
     /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
     /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     ///
@@ -201,8 +201,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///     .payload_length(2)
 ///     .build().unwrap();
 ///
-/// let authed = entry.into_authorised_entry::<TestAuthorisation>(&()).unwrap();
-/// assert_eq!(authed.as_authorisation_token(), &AlfieSignedThis);
+/// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&()).unwrap();
+/// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
 /// # }
 /// ```
 ///

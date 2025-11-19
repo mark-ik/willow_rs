@@ -739,6 +739,7 @@ dependencies = [
  "hifitime",
  "order_theory",
  "pollster",
+ "signature",
  "ufotofu",
 ]
 
