@@ -18,7 +18,6 @@ use super::RawCapability;
 ///
 /// [TODO example]
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PossiblyValidWriteCapability<
     const MCL: usize,
     const MCC: usize,
@@ -60,14 +59,46 @@ impl<
 {
     /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability (assuming it is valid).
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(cap.receiver(), &Alfie);
+    /// # }
+    /// ```
     pub fn receiver(&self) -> &UserPublicKey {
         self.inner.receiver()
     }
 
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace) (assuming this capability is valid).
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// # }
+    /// ```
     pub fn granted_namespace(&self) -> &NamespacePublicKey {
         self.inner.granted_namespace()
     }
@@ -76,35 +107,156 @@ impl<
     ///
     /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](PossiblyValidWriteCapability::granted_area).
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(cap.granted_area_ref(), None);
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert_eq!(cap.granted_area_ref(), Some(&Area::full()));
+    /// # }
+    /// ```
     pub fn granted_area_ref(&self) -> Option<&Area<MCL, MCC, MPL, UserPublicKey>> {
         self.inner.granted_area_ref()
     }
 
     /// Returns the [`Genesis`] of this capability.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(
+    ///     cap.genesis(),
+    ///     &Genesis::Communal(CommunalGenesis {
+    ///         access_mode: AccessMode::Write,
+    ///         namespace_key: Family,
+    ///         user_key: Alfie,
+    ///     }),
+    /// );
+    /// # }
+    /// ```
     pub fn genesis(&self) -> &Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
         self.inner.genesis()
     }
 
     /// Returns `true` if and only if this is an owned capability.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let owncap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_owned(Family, Alfie, FamilySignature);
+    ///
+    /// assert!(owncap.is_owned());
+    ///
+    /// let comcap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(!comcap.is_owned());
+    /// # }
+    /// ```
     pub fn is_owned(&self) -> bool {
         self.inner.is_owned()
     }
 
     /// Returns a slice of the [`Delegations`](Delegation) of this capability.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(cap.delegations().is_empty());
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert_eq!(cap.delegations()[0], delegation);
+    /// # }
+    /// ```
     pub fn delegations(&self) -> &[Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>] {
         self.inner.delegations()
     }
 
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) write capability with no delegations.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(!cap.is_owned());
+    /// assert_eq!(cap.receiver(), &Alfie);
+    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// assert_eq!(cap.granted_area(), Area::new_subspace(Alfie));
+    /// assert!(cap.delegations().is_empty());
+    /// # }
+    /// ```
     pub fn new_communal(namespace_key: NamespacePublicKey, user_key: UserPublicKey) -> Self {
         Self {
             inner: RawCapability::new_communal(super::AccessMode::Write, namespace_key, user_key),
@@ -113,7 +265,27 @@ impl<
 
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_owned(Family, Alfie, FamilySignature);
+    ///
+    /// assert!(cap.is_owned());
+    /// assert_eq!(cap.receiver(), &Alfie);
+    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// assert_eq!(cap.granted_area(), Area::full());
+    /// assert!(cap.delegations().is_empty());
+    /// # }
+    /// ```
     pub fn new_owned(
         namespace_key: NamespacePublicKey,
         user_key: UserPublicKey,
@@ -131,7 +303,31 @@ impl<
 
     /// Appends a new [`Delegation`] to this capability, without checking whether it is valid.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert_eq!(cap.delegations()[0], delegation);
+    /// # }
+    /// ```
     pub fn append_delegation(
         &mut self,
         delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
@@ -188,14 +384,57 @@ where
     ///
     /// Prefer using [`includes`](PossiblyValidWriteCapability::includes), [`includes_area`](PossiblyValidWriteCapability::includes_area) or [`granted_area_ref`](PossiblyValidWriteCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(cap.granted_area(), Area::new_subspace(Alfie));
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert_eq!(cap.granted_area(), Area::full());
+    /// # }
+    /// ```
     pub fn granted_area(&self) -> Area<MCL, MCC, MPL, UserPublicKey> {
         self.inner.granted_area()
     }
 
     /// Returns whether the given area is contained in the [granted area](PossiblyValidWriteCapability::granted_area_ref) of this capability.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(cap.includes_area(&Area::new_subspace(Alfie)));
+    /// assert!(!cap.includes_area(&Area::full()));
+    /// # }
+    /// ```
     pub fn includes_area(&self, area: &Area<MCL, MCC, MPL, UserPublicKey>) -> bool {
         self.inner.includes_area(area)
     }
@@ -225,7 +464,37 @@ where
 {
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
     ///
-    /// [TODO example]
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let alfies_entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let bettys_entry = Entry::prefilled_builder(&alfies_entry)
+    ///     .subspace_id(Betty)
+    ///     .build().unwrap();
+    ///
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(cap.includes(&alfies_entry));
+    /// assert!(!cap.includes(&bettys_entry));
+    /// # }
+    /// ```
     pub fn includes<T>(&self, t: &T) -> bool
     where
         T: Namespaced<NamespacePublicKey> + Coordinatelike<MCL, MCC, MPL, UserPublicKey>,
@@ -307,6 +576,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: Encodable,
+    NamespaceSignature: Encodable,
+    UserPublicKey: Encodable,
+    UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
     where
@@ -334,6 +608,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: EncodableKnownLength,
+    NamespaceSignature: EncodableKnownLength,
+    UserPublicKey: EncodableKnownLength,
+    UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
         self.inner.len_of_encoding()
@@ -430,6 +709,64 @@ impl<
             return Ok(Self { inner: decoded });
         } else {
             Err(DecodeError::Other(Blame::TheirFault))
+        }
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<
+    'a,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> Arbitrary<'a>
+    for PossiblyValidWriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: Arbitrary<'a>,
+    NamespaceSignature: Arbitrary<'a>,
+    UserPublicKey: Arbitrary<'a>,
+    UserSignature: Arbitrary<'a>,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        loop {
+            let mut raw_cap: RawCapability<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+            > = Arbitrary::arbitrary(u)?;
+
+            match &mut raw_cap.genesis {
+                &mut Genesis::Communal(super::CommunalGenesis {
+                    ref mut access_mode,
+                    ..
+                }) => {
+                    *access_mode = AccessMode::Write;
+                }
+                &mut Genesis::Owned(super::OwnedGenesis {
+                    ref mut access_mode,
+                    ..
+                }) => {
+                    *access_mode = AccessMode::Write;
+                }
+            }
+
+            return Ok(Self { inner: raw_cap });
         }
     }
 }

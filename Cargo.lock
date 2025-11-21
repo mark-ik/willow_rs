@@ -118,6 +118,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
+name = "compact_u64"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc8168132fcc79680d4186cb9e3292d1168296ae0a4bc132856efe43497960f4"
+dependencies = [
+ "arbitrary",
+ "ufotofu",
+]
+
+[[package]]
 name = "const-hex"
 version = "1.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -404,6 +414,7 @@ name = "meadowcap"
 version = "0.3.0"
 dependencies = [
  "arbitrary",
+ "compact_u64",
  "order_theory",
  "signature",
  "ufotofu",
@@ -623,9 +634,9 @@ dependencies = [
 
 [[package]]
 name = "ufotofu"
-version = "0.8.1"
+version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "35dcdc6f2d62261c111b1549b1ffee6edad57f7da2066936811520dbbf5448c9"
+checksum = "ee08b541f3195d30a4a25394ca9559d91d50e1a42b268ecbf33b1415cd728e98"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -735,6 +746,7 @@ dependencies = [
  "anyhash",
  "arbitrary",
  "bytes",
+ "compact_u64",
  "either",
  "hifitime",
  "order_theory",
@@ -774,6 +786,7 @@ version = "0.0.0"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
+ "meadowcap",
  "order_theory",
  "pollster",
  "ufotofu",

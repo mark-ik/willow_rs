@@ -4,8 +4,10 @@ use core::hash::Hash;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use compact_u64::*;
 use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest};
 use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude::*;
 
 mod possibly_valid_write_capability;
@@ -108,7 +110,7 @@ pub struct Delegation<
     pub area: Area<MCL, MCC, MPL, UserPublicKey>,
     /// The user to whom to bestow access rights.
     pub user: UserPublicKey,
-    /// A signature by the previous recipient of th capability, authorising the delegation.
+    /// A signature by the previous recipient of the capability, authorising the delegation.
     pub signature: UserSignature,
 }
 
@@ -407,12 +409,66 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: Encodable,
+    NamespaceSignature: Encodable,
+    UserPublicKey: Encodable,
+    UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        todo!()
+        let mut header = 0u8;
+
+        if self.is_owned() {
+            header |= 0b1000_0000;
+        }
+        if self.access_mode() == AccessMode::Write {
+            header |= 0b0100_0000;
+        }
+
+        let delegations_length = self.delegations.len() as u64;
+        write_tag(&mut header, 6, 2, delegations_length);
+
+        consumer.consume_item(header).await?;
+
+        todo!();
+
+        // let prev_area = match self.genesis() {
+        //     Genesis::Communal(CommunalGenesis {
+        //         namespace_key,
+        //         user_key,
+        //         ..
+        //     }) => {
+        //         consumer.consume_encoded(namespace_key).await?;
+        //         consumer.consume_encoded(user_key).await?;
+
+        //         Area::new_subspace(user_key)
+        //     }
+        //     Genesis::Owned(OwnedGenesis {
+        //         namespace_key,
+        //         user_key,
+        //         initial_authorisation,
+        //         ..
+        //     }) => {
+        //         consumer.consume_encoded(namespace_key).await?;
+        //         consumer.consume_encoded(user_key).await?;
+        //         consumer.consume_encoded(initial_authorisation).await?;
+
+        //         Area::full()
+        //     }
+        // };
+
+        // cu64_encode(delegations_length, 6, consumer).await?;
+
+        // for delegation in self.delegations.iter() {
+        //     todo!("are in area");
+        //     consumer.consume_encoded(&delegation.user).await?;
+        //     consumer.consume_encoded(&delegation.signature).await?;
+        // }
+
+        Ok(())
     }
 }
 
@@ -434,6 +490,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: EncodableKnownLength,
+    NamespaceSignature: EncodableKnownLength,
+    UserPublicKey: EncodableKnownLength,
+    UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
         todo!()

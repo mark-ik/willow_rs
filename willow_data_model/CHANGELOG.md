@@ -20,6 +20,8 @@ Add `nonsemantic_cmp`, `nonsemantic_partial_cmp`, `nonsemantic_eq`, and
 consistent total order suitable for usage in data structures which require one,
 and a compatible way of hashing the groupings.
 
+Remove trait bound requirements for `Area::full` and `Area::is_full`.
+
 ## 0.4.1
 
 Add `Component::new_mut`, `Component::new_mut_unchecked`, and

@@ -10,6 +10,7 @@ cargo-fuzz = true
 
 [dependencies]
 willow-data-model = { path = "../willow_data_model", features = ["dev"] }
+meadowcap = { path = "../meadowcap", features = ["dev"] }
 willow25 = { path = "../willow25", features = ["dev"] }
 pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
@@ -38,7 +39,6 @@ test = false
 doc = false
 bench = false
 
-
 [[bin]]
 name = "groupings_area"
 path = "fuzz_targets/groupings/area.rs"
@@ -54,12 +54,39 @@ doc = false
 bench = false
 
 [[bin]]
+name = "meadowcap_possibly_valid_write_capability_codec"
+path = "fuzz_targets/meadowcap/possibly_valid_write_capability_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec_path_extends_path"
+path = "fuzz_targets/path/codec_path_extends_path.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec"
+path = "fuzz_targets/path/codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec_relative"
+path = "fuzz_targets/path/codec_relative.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "path_component_index_mut"
 path = "fuzz_targets/path/component_index_mut.rs"
 test = false
 doc = false
 bench = false
-
 
 [[bin]]
 name = "path_component_indexing"
@@ -181,13 +208,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "test_parameters_test_authorisation_codec"
-path = "fuzz_targets/test_parameters/test_authorisation_codec.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "test_parameters_test_digest_codec"
 path = "fuzz_targets/test_parameters/test_digest_codec.rs"
 test = false
@@ -202,8 +222,29 @@ doc = false
 bench = false
 
 [[bin]]
+name = "test_parameters_test_namespace_order"
+path = "fuzz_targets/test_parameters/test_namespace_order.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "test_parameters_test_subspace_codec"
 path = "fuzz_targets/test_parameters/test_subspace_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "test_parameters_test_subspace_order"
+path = "fuzz_targets/test_parameters/test_subspace_order.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "test_parameters_test_subspace_signature_codec"
+path = "fuzz_targets/test_parameters/test_subspace_signature_codec.rs"
 test = false
 doc = false
 bench = false
