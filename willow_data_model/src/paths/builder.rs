@@ -2,6 +2,8 @@ use core::mem::size_of;
 
 use bytes::{BufMut, BytesMut};
 
+use ufotofu::codec_prelude::*;
+
 use crate::prelude::*;
 
 use super::Representation;
@@ -207,6 +209,86 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
         Ok(())
     }
 
+    /// Appends data for a component of known length by reading data from a [`BulkProducer`] of bytes. Panics if `component_length > MCL`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(component_length)` time (assuming the producer takes `O(1)` time per byte). Performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// use ufotofu::{codec_prelude::*, producer::clone_from_slice};
+    ///
+    /// # pollster::block_on(async {
+    /// let mut builder = PathBuilder::<4, 4, 4>::new(4, 2)?;
+    /// builder.append_component_from_bulk_producer(2, &mut clone_from_slice(b"hi")).await.unwrap();
+    /// builder.append_component_from_bulk_producer(2, &mut clone_from_slice(b"ho")).await.unwrap();
+    /// assert_eq!(builder.build(), Path::from_slices(&[b"hi", b"ho"])?);
+    /// # Ok::<(), PathError>(())
+    /// # });
+    /// ```
+    pub async fn append_component_from_bulk_producer<P>(
+        &mut self,
+        component_length: usize,
+        p: &mut P,
+    ) -> Result<(), DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+    {
+        assert!(component_length <= MCL);
+
+        // Compute the accumulated length for the new component.
+        let total_length_so_far = match self.initialised_components.checked_sub(1) {
+            Some(i) => Representation::sum_of_lengths_for_component(&self.bytes, i),
+            None => 0,
+        };
+        let acc_length = component_length + total_length_so_far;
+
+        // Overwrite the dummy accumulated component length for this component with the actual value.
+        let start = Representation::start_offset_of_sum_of_lengths_for_component(
+            self.initialised_components,
+        );
+        let end = start + size_of::<usize>();
+        self.bytes.as_mut()[start..end].copy_from_slice(&acc_length.to_ne_bytes()[..]);
+
+        // Ufotofu prohibits empty slices, so it is easier to handle the case that would require them explicitly.
+        if component_length == 0 {
+            // Record that we added a component.
+            self.initialised_components += 1;
+            return Ok(());
+        }
+
+        // Now, read bytes until we have the full component.
+        let mut produced_so_far = 0;
+        while produced_so_far < component_length {
+            if let Right(fin) = p.expose_items_sync(|items| {
+                let remaining_len = core::cmp::min(items.len(), component_length - produced_so_far);
+                self.bytes.extend_from_slice(&items[..remaining_len]);
+                produced_so_far += remaining_len;
+                (remaining_len, ())
+            }).await? {
+                return Err(DecodeError::UnexpectedEndOfInput(fin));
+            }
+            // // Get as many bytes from the producer as efficiently possible.
+            // match p.expose_items().await? {
+            //     Right(fin) => return Err(DecodeError::UnexpectedEndOfInput(fin)),
+            //     Left(data) => {
+            //         let remaining_len = min(data.len(), component_length - produced_so_far);
+            //         self.bytes.extend_from_slice(&data[..remaining_len]);
+            //         p.consider_produced(remaining_len).await?;
+            //         produced_so_far += remaining_len;
+            //     }
+            // }
+        }
+
+        // Record that we added a component.
+        self.initialised_components += 1;
+
+        Ok(())
+    }
+
     /// Turns this builder into an immutable [`Path`].
     ///
     /// Panics if the number of [`Component`]s or the total length does not match what was claimed in [`PathBuilder::new`].
@@ -250,14 +332,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
 
     /// Returns the total length of all components added to the builder so far.
     ///
-    /// [TODO example]
+    /// [TODO] example
     pub fn total_length(&self) -> usize {
         Representation::total_length(&self.bytes, self.initialised_components)
     }
 
     /// Returns the number of components added to the builder so far.
     ///
-    /// [TODO example]
+    /// [TODO] example
     pub fn component_count(&self) -> usize {
         self.initialised_components
     }

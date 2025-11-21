@@ -426,8 +426,6 @@ where
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
 {
     /// Returns the [`Area`] which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
@@ -440,7 +438,11 @@ where
     /// assert!(a.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
     /// ```
     pub fn full() -> Self {
-        Self::greatest()
+        Self {
+            subspace: None,
+            path: Path::new(),
+            times: WillowRange::full(),
+        }
     }
 
     /// Returns whether `self` is the full area, i.e., the area which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
@@ -452,7 +454,7 @@ where
     /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17)).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
-        self.is_greatest()
+        self.subspace().is_none() && self.path.is_empty() && self.times.is_full()
     }
 }
 
