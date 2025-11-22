@@ -1,3 +1,4 @@
+use core::cmp::min;
 use core::fmt::Debug;
 use core::hash::{self, Hash};
 use core::{cmp::Ordering, ops::RangeBounds};
@@ -10,6 +11,10 @@ use order_theory::{
     SuccessorExceptForGreatest, UpperSemilattice,
 };
 
+use compact_u64::*;
+use ufotofu::{ConsumeAtLeastError, codec_prelude::*};
+
+use crate::paths::path_extends_path::*;
 use crate::prelude::*;
 
 /// An [`Area`](https://willowprotocol.org/specs/grouping-entries/#Area) is a box in three-dimensional willow space, consisting of all entries matching either a single subspace id or entries of arbitrary subspace ids, prefixed by some [`Path`], and a [`TimeRange`](super::TimeRange).
@@ -425,8 +430,7 @@ where
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-{
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S> {
     /// Returns the [`Area`] which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
@@ -474,4 +478,392 @@ where
             self.times.hash(state);
         }
     }
+}
+
+///////////////////////
+// Codec Stuff Below //
+///////////////////////
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
+    RelativeEncodable<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
+where
+    S: PartialEq + Encodable,
+{
+    async fn relative_encode<C>(
+        &self,
+        rel: &Area<MCL, MCC, MPL, S>,
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        debug_assert!(self.can_be_encoded_relative_to(rel));
+
+        let self_times_start = u64::from(*self.times().start());
+        let self_times_end = self.times().end().map(|t| u64::from(*t));
+        let rel_times_start = u64::from(*rel.times().start());
+        let rel_times_end = rel.times().end().map(|t| u64::from(*t));
+
+        let (start_diff, start_from_start) = match rel_times_end {
+            None => (self_times_start - rel_times_start, true),
+            Some(rel_times_end) => {
+                if self_times_start - rel_times_start < rel_times_end - self_times_start {
+                    (self_times_start - rel_times_start, true)
+                } else {
+                    (rel_times_end - self_times_start, false)
+                }
+            }
+        };
+
+        let (end_diff, end_from_start) = match rel_times_end {
+            None => match self.times.end() {
+                None => (None, false),
+                Some(self_times_end) => (Some(u64::from(*self_times_end) - rel_times_start), true),
+            },
+
+            Some(rel_times_end) => {
+                // self is contained in rel, so self_time_end is `Some`.
+                let self_times_end: u64 = self_times_end.unwrap().into();
+
+                if self_times_end - rel_times_start < rel_times_end - self_times_end {
+                    (Some(self_times_end - rel_times_start), true)
+                } else {
+                    (Some(rel_times_end - self_times_end), false)
+                }
+            }
+        };
+
+        let mut header = 0;
+
+        if self.subspace() != rel.subspace() {
+            header |= 0b1000_0000;
+        }
+
+        if self.times().is_open() {
+            header |= 0b0100_0000;
+        }
+
+        if start_from_start {
+            header |= 0b0010_0000;
+        }
+
+        if self.times().is_closed() && end_from_start {
+            header |= 0b0001_0000;
+        }
+
+        write_tag(&mut header, 2, 4, start_diff);
+        write_tag(&mut header, 2, 6, end_diff.unwrap_or(0));
+
+        consumer.consume_item(header).await?;
+
+        if let (Some(self_subspace_id), None) = (self.subspace(), rel.subspace()) {
+            consumer.consume_encoded(self_subspace_id).await?;
+        }
+
+        cu64_encode(start_diff, 2, consumer).await?;
+
+        if let Some(end_diff) = end_diff {
+            cu64_encode(end_diff, 2, consumer).await?;
+        }
+
+        encode_path_extends_path(self.path(), rel.path(), consumer).await?;
+
+        Ok(())
+    }
+
+    /// Returns `true` iff `rel` includes `self`.
+    fn can_be_encoded_relative_to(&self, rel: &Area<MCL, MCC, MPL, S>) -> bool {
+        let subspace_included = match rel.subspace() {
+            None => true,
+            Some(rel_subspace_id) => match self.subspace() {
+                None => false,
+                Some(self_subspace_id) => self_subspace_id == rel_subspace_id,
+            },
+        };
+
+        let start_is_allowed = rel.times.start() <= self.times.start()
+            || rel
+                .times
+                .end()
+                .map(|rel_times_end| self.times.start() <= rel_times_end)
+                .unwrap_or(false);
+
+        let end_is_allowed = match (self.times.end(), rel.times.end()) {
+            (None, None) => true,
+            (None, Some(_)) => false,
+            (Some(_), None) => true,
+            (Some(self_end), Some(rel_end)) => self_end <= rel_end || self_end >= rel.times.start(),
+        };
+
+        return subspace_included
+            && self.path().is_prefixed_by(rel.path())
+            && start_is_allowed
+            && end_is_allowed;
+    }
+}
+
+/// Implements [EncodeAreaInArea](https://willowprotocol.org/specs/encodings/index.html#EncodeAreaInArea).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
+    RelativeDecodable<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
+where
+    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+{
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &Area<MCL, MCC, MPL, S>,
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+    {
+        relative_decode_maybe_canonic::<false, MCL, MCC, MPL, S, P>(rel, producer).await
+    }
+}
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
+    RelativeDecodableCanonic<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
+where
+    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+{
+    type ErrorCanonic = Blame;
+
+    async fn relative_decode_canonic<P>(
+        rel: &Area<MCL, MCC, MPL, S>,
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        relative_decode_maybe_canonic::<true, MCL, MCC, MPL, S, P>(rel, producer).await
+    }
+}
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
+    RelativeEncodableKnownLength<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
+where
+    S: PartialEq + EncodableKnownLength,
+{
+    fn len_of_relative_encoding(&self, rel: &Area<MCL, MCC, MPL, S>) -> usize {
+        let mut encoding_len = 1; // The header byte.
+
+        let self_times_start = u64::from(*self.times().start());
+        let self_times_end = self.times().end().map(|t| u64::from(*t));
+        let rel_times_start = u64::from(*rel.times().start());
+        let rel_times_end = rel.times().end().map(|t| u64::from(*t));
+
+        let start_diff = match rel_times_end {
+            None => self_times_start - rel_times_start,
+            Some(rel_times_end) => min(
+                self_times_start - rel_times_start,
+                rel_times_end - self_times_start,
+            ),
+        };
+
+        let end_diff = match rel_times_end {
+            None => self_times_end.map(|self_times_end| self_times_end - rel_times_start),
+            Some(rel_times_end) => {
+                // self is contained in rel, so self_time_end is `Some`.
+                let self_times_end: u64 = self_times_end.unwrap().into();
+                Some(min(
+                    self_times_end - rel_times_start,
+                    rel_times_end - self_times_end,
+                ))
+            }
+        };
+
+        if let (Some(self_subspace_id), None) = (self.subspace(), rel.subspace()) {
+            encoding_len += self_subspace_id.len_of_encoding();
+        }
+
+        encoding_len += cu64_len_of_encoding(2, start_diff);
+
+        if let Some(end_diff) = end_diff {
+            encoding_len += cu64_len_of_encoding(2, end_diff);
+        }
+
+        encoding_len += path_extends_path_encoding_len(self.path(), rel.path());
+
+        encoding_len
+    }
+}
+
+async fn relative_decode_maybe_canonic<
+    const CANONIC: bool,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    S,
+    P,
+>(
+    rel: &Area<MCL, MCC, MPL, S>,
+    producer: &mut P,
+) -> Result<Area<MCL, MCC, MPL, S>, DecodeError<P::Final, P::Error, Blame>>
+where
+    P: BulkProducer<Item = u8> + ?Sized,
+    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+{
+    let header = producer.produce_item().await?;
+
+    // Decode subspace?
+    let is_subspace_encoded = is_bitflagged(header, 0);
+
+    // Decode end value of times?
+    let is_times_end_open = is_bitflagged(header, 1);
+
+    // Add start_diff to rel.get_times().start, or subtract from rel.get_times().end?
+    let start_from_start = is_bitflagged(header, 2);
+
+    // Add end_diff to rel.get_times().start, or subtract from rel.get_times().end?
+    let end_from_start = is_bitflagged(header, 3);
+
+    // === Necessary to produce canonic encodings. ===
+    // Verify the last two header bits are zero if is_times_end_open
+    if CANONIC && is_times_end_open && (is_bitflagged(header, 6) || is_bitflagged(header, 7)) {
+        return Err(DecodeError::Other(Blame::TheirFault));
+    }
+    // ===============================================
+
+    let subspace = if is_subspace_encoded {
+        let subspace_id = producer.produce_decoded_canonic().await?;
+
+        if let Some(rel_subspace_id) = rel.subspace() {
+            if &subspace_id != rel_subspace_id {
+                // They encoded an area not contained in rel.
+                return Err(DecodeError::Other(Blame::TheirFault));
+            } else if CANONIC {
+                // They should not have encoded the subspace id explicitly.
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
+        }
+
+        Some(subspace_id)
+    } else {
+        rel.subspace.clone()
+    };
+
+    let start_diff = if CANONIC {
+        cu64_decode_canonic(header, 2, 4, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+    } else {
+        cu64_decode(header, 2, 4, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+    };
+
+    let rel_times_start = u64::from(*rel.times().start());
+    let rel_times_end = rel.times().end().map(|t| u64::from(*t));
+
+    let start = if start_from_start {
+        rel_times_start
+            .checked_add(start_diff)
+            .ok_or(DecodeError::Other(Blame::TheirFault))?
+    } else {
+        match rel_times_end {
+            None => {
+                // They should have set `start_from_start` to true.
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
+            Some(rel_times_end) => rel_times_end
+                .checked_sub(start_diff)
+                .ok_or(DecodeError::Other(Blame::TheirFault))?,
+        }
+    };
+
+    if CANONIC {
+        let should_have_set_start_from_start = match rel_times_end {
+            None => true,
+            Some(rel_times_end) => {
+                let start_diff = start
+                    .checked_sub(rel_times_start)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?;
+                let end_diff = rel_times_end
+                    .checked_sub(start)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?;
+                start_diff < end_diff
+            }
+        };
+
+        if start_from_start != should_have_set_start_from_start {
+            return Err(DecodeError::Other(Blame::TheirFault));
+        }
+    }
+
+    let end = if is_times_end_open {
+        if end_from_start {
+            return Err(DecodeError::Other(Blame::TheirFault));
+        }
+
+        None
+    } else {
+        let end_diff = if CANONIC {
+            cu64_decode_canonic(header, 2, 6, producer)
+                .await
+                .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+        } else {
+            cu64_decode(header, 2, 6, producer)
+                .await
+                .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+        };
+
+        let end = if end_from_start {
+            rel_times_start
+                .checked_add(end_diff)
+                .ok_or(DecodeError::Other(Blame::TheirFault))?
+        } else {
+            match rel_times_end {
+                None => {
+                    // They should have set `end_from_start` to true.
+                    return Err(DecodeError::Other(Blame::TheirFault));
+                }
+                Some(rel_times_end) => rel_times_end
+                    .checked_sub(end_diff)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            }
+        };
+
+        if CANONIC {
+            let should_have_set_end_from_start = match rel_times_end {
+                None => true,
+                Some(rel_times_end) => {
+                    let start_diff = end
+                        .checked_sub(rel_times_start)
+                        .ok_or(DecodeError::Other(Blame::TheirFault))?;
+                    let end_diff = rel_times_end
+                        .checked_sub(end)
+                        .ok_or(DecodeError::Other(Blame::TheirFault))?;
+                    start_diff < end_diff
+                }
+            };
+
+            if end_from_start != should_have_set_end_from_start {
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
+        }
+
+        Some(end)
+    };
+
+    let times = WillowRange::new(Timestamp::from(start), end.map(Timestamp::from));
+
+    let path = if CANONIC {
+        decode_path_extends_path_canonic(rel.path(), producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+    } else {
+        decode_path_extends_path(rel.path(), producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+    };
+
+    Ok(Area::new(subspace, path, times))
+}
+
+fn is_bitflagged(byte: u8, index: usize) -> bool {
+    byte & (1u8 << (7 - index)) != 0u8
 }

@@ -634,9 +634,7 @@ dependencies = [
 
 [[package]]
 name = "ufotofu"
-version = "0.8.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee08b541f3195d30a4a25394ca9559d91d50e1a42b268ecbf33b1415cd728e98"
+version = "0.8.4"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -650,8 +648,6 @@ dependencies = [
 [[package]]
 name = "ufotofu_macros"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c60b81b4e85f519940c10d8745e05bb210a141538c8204ac08fa3a3c80a83fb5"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

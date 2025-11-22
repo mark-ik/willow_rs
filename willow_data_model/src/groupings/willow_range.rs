@@ -365,6 +365,21 @@ impl<'a, T: Arbitrary<'a>> Arbitrary<'a> for WillowRange<T> {
 }
 
 impl<T> WillowRange<T> {
+    /// Creates a new [`WillowRange`] from a start value and an optional end value.
+    /// 
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// assert_eq!(WillowRange::<u8>::new(3, Some(8)), WillowRange::<u8>::from(3..8));
+    /// assert_eq!(WillowRange::<u8>::new(3, None), WillowRange::<u8>::from(3..));
+    /// ```
+    pub fn new(start: T, end: Option<T>) -> Self {
+        match end {
+            Some(val) => Self::Closed(start..val),
+            None => Self::Open(start..),
+        }
+    }
+
     /// Returns whether `self` is a [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range).
     ///
     /// ```

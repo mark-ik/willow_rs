@@ -41,4 +41,7 @@ pub mod prelude {
     };
     pub use super::timestamp::Timestamp;
     pub use hifitime::prelude::*;
+
+    #[cfg(feature = "dev")]
+    pub use super::test_parameters::*;
 }
