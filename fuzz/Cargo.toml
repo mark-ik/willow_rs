@@ -16,11 +16,32 @@ pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
-ufotofu = { version = "0.8.0", features = ["dev"] }
+ufotofu = { version = "0.8.4", features = ["dev"] }
 
 [[bin]]
 name = "entry_payload_sync_eq_async"
 path = "fuzz_targets/entry/payload_sync_eq_async.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area"
+path = "fuzz_targets/groupings/area.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area_codec_relative"
+path = "fuzz_targets/groupings/area_codec_relative.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area_of_interest"
+path = "fuzz_targets/groupings/area_of_interest.rs"
 test = false
 doc = false
 bench = false
@@ -35,20 +56,6 @@ bench = false
 [[bin]]
 name = "groupings_range_3d"
 path = "fuzz_targets/groupings/range_3d.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "groupings_area"
-path = "fuzz_targets/groupings/area.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "groupings_area_of_interest"
-path = "fuzz_targets/groupings/area_of_interest.rs"
 test = false
 doc = false
 bench = false
