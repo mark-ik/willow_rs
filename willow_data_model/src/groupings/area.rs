@@ -148,6 +148,17 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     pub fn new_subspace(subspace_id: S) -> Self {
         Self::new(Some(subspace_id), Path::new(), ..)
     }
+
+    /// Turns an `&Area<MCL, MCC, MPL, S>` into an `Area<MCL, MCC, MPL, &S>`.
+    ///
+    /// Works by using `Option::as_ref` on the subspace and cloning everything else.
+    pub fn as_ref_subspace(&self) -> Area<MCL, MCC, MPL, &S> {
+        Area::new(
+            self.subspace.as_ref(),
+            self.path.clone(),
+            self.times.clone(),
+        )
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
@@ -500,6 +511,13 @@ where
     {
         debug_assert!(self.can_be_encoded_relative_to(rel));
 
+        if self.times.is_empty() {
+            return Ok(consumer
+                .bulk_consume_full_slice(&[0b0011_0000, 0, 0, 0])
+                .await
+                .map_err(ConsumeAtLeastError::into_reason)?);
+        }
+
         let self_times_start = u64::from(*self.times().start());
         let self_times_end = self.times().end().map(|t| u64::from(*t));
         let rel_times_start = u64::from(*rel.times().start());
@@ -574,6 +592,10 @@ where
 
     /// Returns `true` iff `rel` includes `self`.
     fn can_be_encoded_relative_to(&self, rel: &Area<MCL, MCC, MPL, S>) -> bool {
+        if self.times.is_empty() {
+            return true;
+        }
+
         let subspace_included = match rel.subspace() {
             None => true,
             Some(rel_subspace_id) => match self.subspace() {
@@ -582,24 +604,9 @@ where
             },
         };
 
-        let start_is_allowed = rel.times.start() <= self.times.start()
-            || rel
-                .times
-                .end()
-                .map(|rel_times_end| self.times.start() <= rel_times_end)
-                .unwrap_or(false);
-
-        let end_is_allowed = match (self.times.end(), rel.times.end()) {
-            (None, None) => true,
-            (None, Some(_)) => false,
-            (Some(_), None) => true,
-            (Some(self_end), Some(rel_end)) => self_end <= rel_end || self_end >= rel.times.start(),
-        };
-
         return subspace_included
             && self.path().is_prefixed_by(rel.path())
-            && start_is_allowed
-            && end_is_allowed;
+            && rel.times().includes_range(self.times());
     }
 }
 
@@ -649,6 +656,10 @@ where
     S: PartialEq + EncodableKnownLength,
 {
     fn len_of_relative_encoding(&self, rel: &Area<MCL, MCC, MPL, S>) -> usize {
+        if self.times.is_empty() {
+            return 4;
+        }
+
         let mut encoding_len = 1; // The header byte.
 
         let self_times_start = u64::from(*self.times().start());
@@ -794,12 +805,12 @@ where
         }
     }
 
-    let end = if is_times_end_open {
+    let (end, end_diff) = if is_times_end_open {
         if end_from_start {
             return Err(DecodeError::Other(Blame::TheirFault));
         }
 
-        None
+        (None, 0 /* ignored */)
     } else {
         let end_diff = if CANONIC {
             cu64_decode_canonic(header, 2, 6, producer)
@@ -846,7 +857,7 @@ where
             }
         }
 
-        Some(end)
+        (Some(end), end_diff)
     };
 
     let times = WillowRange::new(Timestamp::from(start), end.map(Timestamp::from));
@@ -861,9 +872,53 @@ where
             .map_err(|err| err.map_other(|_| Blame::TheirFault))?
     };
 
+    if times.is_empty() {
+        if header != 0b0011_0000 || start_diff != 0 || end_diff != 0 || path != *rel.path() {
+            return Err(DecodeError::Other(Blame::TheirFault));
+        }
+    }
+
+    if !rel.times().includes_range(&times) {
+        return Err(DecodeError::Other(Blame::TheirFault));
+    }
+
     Ok(Area::new(subspace, path, times))
 }
 
 fn is_bitflagged(byte: u8, index: usize) -> bool {
     byte & (1u8 << (7 - index)) != 0u8
+}
+
+/// Returns an [`Arbitrary`] area which is guaranteed to be included in the reference area.
+#[cfg(feature = "dev")]
+pub fn arbitrary_area_in_area<'a, const MCL: usize, const MCC: usize, const MPL: usize, S>(
+    reference: &Area<MCL, MCC, MPL, S>,
+    u: &mut arbitrary::Unstructured<'a>,
+) -> arbitrary::Result<Area<MCL, MCC, MPL, S>>
+where
+    S: Arbitrary<'a> + Clone,
+{
+    let subspace = match reference.subspace() {
+        None => Option::<S>::arbitrary(u)?,
+        Some(s) => Some(s.clone()),
+    };
+
+    let path_suffix = Path::<MCL, MCC, MPL>::arbitrary(u)?;
+    let path = reference
+        .path()
+        .append_path(&path_suffix)
+        .unwrap_or_else(|_| reference.path().clone());
+
+    let times_candidate = TimeRange::arbitrary(u)?;
+    let times = if reference.times().includes_range(&times_candidate) {
+        times_candidate
+    } else {
+        reference.times().clone()
+    };
+
+    Ok(Area {
+        subspace,
+        path,
+        times,
+    })
 }

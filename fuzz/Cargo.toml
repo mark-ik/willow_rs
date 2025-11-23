@@ -16,7 +16,7 @@ pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
-ufotofu = { version = "0.8.4", features = ["dev"] }
+ufotofu = { version = "0.8.5", features = ["dev"] }
 
 [[bin]]
 name = "entry_payload_sync_eq_async"

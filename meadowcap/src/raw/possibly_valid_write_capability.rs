@@ -7,7 +7,7 @@ use willow_data_model::prelude::*;
 
 use crate::{
     WriteCapability,
-    raw::{AccessMode, Delegation, Genesis},
+    raw::{AccessMode, Delegation, Genesis, InvalidCapability},
 };
 
 use super::RawCapability;
@@ -301,40 +301,6 @@ impl<
         }
     }
 
-    /// Appends a new [`Delegation`] to this capability, without checking whether it is valid.
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidWriteCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let delegation = Delegation {
-    ///     area: Area::full(), // Note that this delegation invalidates the capability.
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// cap.append_delegation(delegation.clone());
-    ///
-    /// assert_eq!(cap.delegations()[0], delegation);
-    /// # }
-    /// ```
-    pub fn append_delegation(
-        &mut self,
-        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
-    ) {
-        self.inner.append_delegation(delegation)
-    }
-
     /// Converts `self` into a [`WriteCapability`] **without enforcing [validity](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid)**.
     ///
     /// See [`into_write_capability`](PossiblyValidWriteCapability::into_write_capability) for the safe (but less performant) version of this.
@@ -437,6 +403,102 @@ where
     /// ```
     pub fn includes_area(&self, area: &Area<MCL, MCC, MPL, UserPublicKey>) -> bool {
         self.inner.includes_area(area)
+    }
+
+    /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let contained_delegation = Delegation {
+    ///     area: Area::empty(),
+    ///     user: Betty,
+    ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
+    /// };
+    ///
+    /// assert!(cap.try_append_delegation(contained_delegation).is_ok());
+    ///
+    /// let invalid_delegation = Delegation {
+    ///     area: Area::full(), // Greater area than the granted area of `cap`.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// assert!(cap.try_append_delegation(invalid_delegation).is_error());
+    /// # }
+    /// ```
+    pub fn try_append_delegation(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) -> Result<(), InvalidCapability> {
+        self.inner.try_append_delegation(delegation)
+    }
+
+    /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let contained_delegation = Delegation {
+    ///     area: Area::empty(),
+    ///     user: Betty,
+    ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
+    /// };
+    ///
+    /// assert!(cap.append_delegation(contained_delegation).is_ok());
+    /// # }
+    /// ```
+    ///
+    /// ```should_panic
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let invalid_delegation = Delegation {
+    ///     area: Area::full(), // Greater area than the granted area of `cap`.
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// assert!(cap.append_delegation(invalid_delegation).is_error());
+    /// # }
+    /// ```
+    pub fn append_delegation(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) {
+        self.inner.append_delegation(delegation)
     }
 }
 
@@ -579,7 +641,7 @@ impl<
 where
     NamespacePublicKey: Encodable,
     NamespaceSignature: Encodable,
-    UserPublicKey: Encodable,
+    UserPublicKey: Encodable + Eq + Clone,
     UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
@@ -611,7 +673,7 @@ impl<
 where
     NamespacePublicKey: EncodableKnownLength,
     NamespaceSignature: EncodableKnownLength,
-    UserPublicKey: EncodableKnownLength,
+    UserPublicKey: EncodableKnownLength + Eq + Clone,
     UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
@@ -638,6 +700,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorReason = Blame;
 
@@ -685,6 +752,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorCanonic = Blame;
 
@@ -736,37 +808,35 @@ impl<
 where
     NamespacePublicKey: Arbitrary<'a>,
     NamespaceSignature: Arbitrary<'a>,
-    UserPublicKey: Arbitrary<'a>,
+    UserPublicKey: Arbitrary<'a> + Clone,
     UserSignature: Arbitrary<'a>,
 {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        loop {
-            let mut raw_cap: RawCapability<
-                MCL,
-                MCC,
-                MPL,
-                NamespacePublicKey,
-                NamespaceSignature,
-                UserPublicKey,
-                UserSignature,
-            > = Arbitrary::arbitrary(u)?;
+        let mut raw_cap: RawCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        > = Arbitrary::arbitrary(u)?;
 
-            match &mut raw_cap.genesis {
-                &mut Genesis::Communal(super::CommunalGenesis {
-                    ref mut access_mode,
-                    ..
-                }) => {
-                    *access_mode = AccessMode::Write;
-                }
-                &mut Genesis::Owned(super::OwnedGenesis {
-                    ref mut access_mode,
-                    ..
-                }) => {
-                    *access_mode = AccessMode::Write;
-                }
+        match &mut raw_cap.genesis {
+            &mut Genesis::Communal(super::CommunalGenesis {
+                ref mut access_mode,
+                ..
+            }) => {
+                *access_mode = AccessMode::Write;
             }
-
-            return Ok(Self { inner: raw_cap });
+            &mut Genesis::Owned(super::OwnedGenesis {
+                ref mut access_mode,
+                ..
+            }) => {
+                *access_mode = AccessMode::Write;
+            }
         }
+
+        return Ok(Self { inner: raw_cap });
     }
 }

@@ -1,5 +1,6 @@
 use core::cmp::Ordering;
 use core::hash::Hash;
+use std::thread::AccessError;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -9,6 +10,9 @@ use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest};
 use ufotofu::codec_prelude::*;
 
 use willow_data_model::prelude::*;
+
+#[cfg(feature = "dev")]
+use willow_data_model::groupings::arbitrary_area_in_area;
 
 mod possibly_valid_write_capability;
 pub use possibly_valid_write_capability::*;
@@ -182,9 +186,23 @@ where
     }
 }
 
-/// Our internal representation of a capability that must not necessarily be valid.
+/// An error indicating that an operation would create an invalid capability.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub struct InvalidCapability;
+
+impl core::fmt::Display for InvalidCapability {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("An operation would have created an invalid capability.")
+    }
+}
+
+impl core::error::Error for InvalidCapability {}
+
+/// Our internal representation of a capability that must not necessarily be valid.
+///
+/// This type *does* enforce that each delegation is contained in the prior granted area.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub(crate) struct RawCapability<
     const MCL: usize,
     const MCC: usize,
@@ -290,14 +308,6 @@ impl<
             delegations: vec![],
         }
     }
-
-    /// Appends a new [`Delegation`] to this capability, without checking whether it is valid.
-    pub fn append_delegation(
-        &mut self,
-        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
-    ) {
-        self.delegations.push(delegation)
-    }
 }
 
 impl<
@@ -331,6 +341,27 @@ where
                 Genesis::Owned(_) => true,
             },
         }
+    }
+
+    /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
+    pub fn try_append_delegation(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) -> Result<(), InvalidCapability> {
+        if self.includes_area(&delegation.area) {
+            self.delegations.push(delegation);
+            Ok(())
+        } else {
+            Err(InvalidCapability)
+        }
+    }
+
+    /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
+    pub fn append_delegation(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) {
+        self.try_append_delegation(delegation).unwrap()
     }
 }
 
@@ -412,7 +443,7 @@ impl<
 where
     NamespacePublicKey: Encodable,
     NamespaceSignature: Encodable,
-    UserPublicKey: Encodable,
+    UserPublicKey: Encodable + Eq + Clone,
     UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
@@ -433,44 +464,163 @@ where
 
         consumer.consume_item(header).await?;
 
-        todo!();
+        let mut prev_area = match self.genesis() {
+            Genesis::Communal(CommunalGenesis {
+                namespace_key,
+                user_key,
+                ..
+            }) => {
+                consumer.consume_encoded(namespace_key).await?;
+                consumer.consume_encoded(user_key).await?;
 
-        // let prev_area = match self.genesis() {
-        //     Genesis::Communal(CommunalGenesis {
-        //         namespace_key,
-        //         user_key,
-        //         ..
-        //     }) => {
-        //         consumer.consume_encoded(namespace_key).await?;
-        //         consumer.consume_encoded(user_key).await?;
+                Area::new_subspace(user_key)
+            }
+            Genesis::Owned(OwnedGenesis {
+                namespace_key,
+                user_key,
+                initial_authorisation,
+                ..
+            }) => {
+                consumer.consume_encoded(namespace_key).await?;
+                consumer.consume_encoded(user_key).await?;
+                consumer.consume_encoded(initial_authorisation).await?;
 
-        //         Area::new_subspace(user_key)
-        //     }
-        //     Genesis::Owned(OwnedGenesis {
-        //         namespace_key,
-        //         user_key,
-        //         initial_authorisation,
-        //         ..
-        //     }) => {
-        //         consumer.consume_encoded(namespace_key).await?;
-        //         consumer.consume_encoded(user_key).await?;
-        //         consumer.consume_encoded(initial_authorisation).await?;
+                Area::full()
+            }
+        };
 
-        //         Area::full()
-        //     }
-        // };
+        cu64_encode(delegations_length, 6, consumer).await?;
 
-        // cu64_encode(delegations_length, 6, consumer).await?;
+        let mut current_area;
 
-        // for delegation in self.delegations.iter() {
-        //     todo!("are in area");
-        //     consumer.consume_encoded(&delegation.user).await?;
-        //     consumer.consume_encoded(&delegation.signature).await?;
-        // }
+        for delegation in self.delegations.iter() {
+            current_area = delegation.area.as_ref_subspace();
+
+            println!(
+                "about to encode area_in_area. current: {:?}, prev: {:?}",
+                (current_area.path(), current_area.times()),
+                (prev_area.path(), prev_area.times())
+            );
+
+            consumer
+                .consume_relative_encoded(&current_area, &prev_area)
+                .await?;
+            consumer.consume_encoded(&delegation.user).await?;
+            consumer.consume_encoded(&delegation.signature).await?;
+
+            prev_area = current_area;
+        }
 
         Ok(())
     }
 }
+
+// #[test]
+// fn test_bar() {
+//     pollster::block_on(async {
+//         let cap: RawCapability<
+//             4,
+//             4,
+//             4,
+//             TestNamespace,
+//             TestNamespaceSignature,
+//             TestSubspace,
+//             TestSubspaceSignature,
+//         > = RawCapability {
+//             genesis: Genesis::Communal(CommunalGenesis {
+//                 access_mode: AccessMode::Write,
+//                 namespace_key: Project,
+//                 user_key: Dalton,
+//             }),
+//             delegations: vec![
+//                 Delegation {
+//                     area: Area::new(Some(Dalton), Path::new(), Timestamp::from(0)..),
+//                     user: Dalton,
+//                     signature: DaltonSignature,
+//                 },
+//                 Delegation {
+//                     area: Area::new(
+//                         Some(Dalton),
+//                         Path::from_slice(&[]).unwrap(),
+//                         Timestamp::from(2)..Timestamp::from(0),
+//                     ),
+//                     user: Alfie,
+//                     signature: AlfieSignature,
+//                 },
+//             ],
+//         };
+
+//         let mut consumer = vec![].into_consumer();
+
+//         let mut header = 0u8;
+
+//         if cap.is_owned() {
+//             header |= 0b1000_0000;
+//         }
+//         if cap.access_mode() == AccessMode::Write {
+//             header |= 0b0100_0000;
+//         }
+
+//         let delegations_length = cap.delegations.len() as u64;
+//         write_tag(&mut header, 6, 2, delegations_length);
+
+//         consumer.consume_item(header).await.unwrap();
+
+//         let mut prev_area = match cap.genesis() {
+//             Genesis::Communal(CommunalGenesis {
+//                 namespace_key,
+//                 user_key,
+//                 ..
+//             }) => {
+//                 consumer.consume_encoded(namespace_key).await.unwrap();
+//                 consumer.consume_encoded(user_key).await.unwrap();
+
+//                 Area::new_subspace(user_key)
+//             }
+//             Genesis::Owned(OwnedGenesis {
+//                 namespace_key,
+//                 user_key,
+//                 initial_authorisation,
+//                 ..
+//             }) => {
+//                 consumer.consume_encoded(namespace_key).await.unwrap();
+//                 consumer.consume_encoded(user_key).await.unwrap();
+//                 consumer.consume_encoded(initial_authorisation).await.unwrap();
+
+//                 Area::full()
+//             }
+//         };
+
+//         cu64_encode(delegations_length, 6, &mut consumer).await.unwrap();
+
+//         let mut current_area;
+
+//         for delegation in cap.delegations.iter() {
+//             current_area = delegation.area.as_ref_subspace();
+
+//             println!(
+//                 "about to encode area_in_area. current: {:?}, prev: {:?}",
+//                 (current_area.path(), current_area.times()),
+//                 (prev_area.path(), prev_area.times())
+//             );
+
+//             debug_assert!(current_area.can_be_encoded_relative_to(&prev_area));
+
+//             consumer
+//                 .consume_relative_encoded(&current_area, &prev_area)
+//                 .await.unwrap();
+//             consumer.consume_encoded(&delegation.user).await.unwrap();
+//             consumer.consume_encoded(&delegation.signature).await.unwrap();
+
+//             println!("loop prev_area: {:?} current_area: {:?}", prev_area, current_area);
+//             println!("loop done {:?}", consumer);
+
+//             prev_area = current_area;
+//         }
+
+//         println!("done {:?}", consumer);
+//     });
+// }
 
 impl<
     const MCL: usize,
@@ -493,11 +643,52 @@ impl<
 where
     NamespacePublicKey: EncodableKnownLength,
     NamespaceSignature: EncodableKnownLength,
-    UserPublicKey: EncodableKnownLength,
+    UserPublicKey: EncodableKnownLength + Eq + Clone,
     UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
-        todo!()
+        let mut len = 1; // header byte
+
+        let mut prev_area = match self.genesis() {
+            Genesis::Communal(CommunalGenesis {
+                namespace_key,
+                user_key,
+                ..
+            }) => {
+                len += namespace_key.len_of_encoding();
+                len += user_key.len_of_encoding();
+
+                Area::new_subspace(user_key)
+            }
+            Genesis::Owned(OwnedGenesis {
+                namespace_key,
+                user_key,
+                initial_authorisation,
+                ..
+            }) => {
+                len += namespace_key.len_of_encoding();
+                len += user_key.len_of_encoding();
+                len += initial_authorisation.len_of_encoding();
+
+                Area::full()
+            }
+        };
+
+        len += cu64_len_of_encoding(6, self.delegations.len() as u64);
+
+        let mut current_area;
+
+        for delegation in self.delegations.iter() {
+            current_area = delegation.area.as_ref_subspace();
+
+            len += current_area.len_of_relative_encoding(&prev_area);
+            len += delegation.user.len_of_encoding();
+            len += delegation.signature.len_of_encoding();
+
+            prev_area = current_area;
+        }
+
+        return len;
     }
 }
 
@@ -520,10 +711,14 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorReason = Blame;
 
-    // Required method
     async fn decode<P>(
         producer: &mut P,
     ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
@@ -531,9 +726,163 @@ impl<
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        todo!()
+        let header = producer.produce_item().await?;
+
+        let owned = header & 0b1000_0000 > 0;
+
+        let access_mode = if header & 0b0100_0000 > 0 {
+            AccessMode::Write
+        } else {
+            AccessMode::Read
+        };
+
+        let namespace_key = producer.produce_decoded_canonic().await?;
+        let user_key: UserPublicKey = producer.produce_decoded_canonic().await?;
+
+        let (genesis, initial_area) = if owned {
+            (
+                Genesis::Owned(OwnedGenesis {
+                    access_mode,
+                    namespace_key,
+                    user_key,
+                    initial_authorisation: producer.produce_decoded_canonic().await?,
+                }),
+                Area::full(),
+            )
+        } else {
+            (
+                Genesis::Communal(CommunalGenesis {
+                    access_mode,
+                    namespace_key,
+                    user_key: user_key.clone(),
+                }),
+                Area::new_subspace(user_key),
+            )
+        };
+
+        let delegations_length = cu64_decode(header, 6, 2, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let mut delegations = Vec::new();
+
+        for _ in 0..delegations_length as usize {
+            let area = producer
+                .produce_relative_decoded(
+                    delegations
+                        .last()
+                        .map(|del_ref: &Delegation<MCL, MCC, MPL, _, _>| &del_ref.area)
+                        .unwrap_or(&initial_area),
+                )
+                .await?;
+            let user = producer.produce_decoded_canonic().await?;
+            let signature = producer.produce_decoded_canonic().await?;
+
+            delegations.push(Delegation {
+                area,
+                user,
+                signature,
+            });
+        }
+
+        Ok(Self {
+            genesis,
+            delegations,
+        })
     }
 }
+
+// #[test]
+// fn test_foo() {
+//     pollster::block_on(async {
+//         let mut producer =
+//             producer::clone_from_slice(&[66, 2, 3, 96, 0, 0, 3, 3, 48, 0, 0, 0, 0, 0]);
+
+//         let header = producer.produce_item().await.unwrap();
+
+//         let owned = header & 0b1000_0000 > 0;
+
+//         let access_mode = if header & 0b0100_0000 > 0 {
+//             AccessMode::Write
+//         } else {
+//             AccessMode::Read
+//         };
+
+//         let namespace_key: TestNamespace = producer.produce_decoded_canonic().await.unwrap();
+//         let user_key: TestSubspace = producer.produce_decoded_canonic().await.unwrap();
+
+//         let (genesis, initial_area) = if owned {
+//             (
+//                 Genesis::Owned(OwnedGenesis {
+//                     access_mode,
+//                     namespace_key,
+//                     user_key,
+//                     initial_authorisation: producer.produce_decoded_canonic().await.unwrap(),
+//                 }),
+//                 Area::full(),
+//             )
+//         } else {
+//             (
+//                 Genesis::Communal(CommunalGenesis {
+//                     access_mode,
+//                     namespace_key,
+//                     user_key: user_key.clone(),
+//                 }),
+//                 Area::new_subspace(user_key),
+//             )
+//         };
+
+//         let delegations_length = cu64_decode(header, 6, 2, &mut producer)
+//             .await
+//             .map_err(|err| err.map_other(|_| Blame::TheirFault))
+//             .unwrap();
+
+//         let mut delegations = Vec::new();
+
+//         for i in 0..delegations_length as usize {
+//             println!("area {i} of {delegations_length}");
+//             println!("bytes left: {:?}", producer.remaining());
+//             println!("prev area: {:?}", delegations
+//                         .last()
+//                         .map(|del_ref: &Delegation<4, 4, 4, _, _>| &del_ref.area)
+//                         .unwrap_or(&initial_area));
+//             let area = producer
+//                 .produce_relative_decoded(
+//                     delegations
+//                         .last()
+//                         .map(|del_ref: &Delegation<4, 4, 4, _, _>| &del_ref.area)
+//                         .unwrap_or(&initial_area),
+//                 )
+//                 .await
+//                 .unwrap();
+//             let user = producer.produce_decoded_canonic().await.unwrap();
+//             let signature = producer.produce_decoded_canonic().await.unwrap();
+
+//             delegations.push(Delegation {
+//                 area,
+//                 user,
+//                 signature,
+//             });
+//         }
+
+//         println!("after loop: bytes left: {:?}", producer.remaining());
+
+//         let decoded: RawCapability<
+//             4,
+//             4,
+//             4,
+//             TestNamespace,
+//             TestNamespaceSignature,
+//             TestSubspace,
+//             TestSubspaceSignature,
+//         > = RawCapability {
+//             genesis,
+//             delegations,
+//         };
+
+//         println!("done {:?}", decoded);
+//     });
+// }
 
 /// Implements decoding according to the [encode_mc_capability](https://willowprotocol.org/specs/encodings/index.html#encode_mc_capability) encoding function. **Does not check the validity** of the decoded capability.
 impl<
@@ -554,6 +903,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorCanonic = Blame;
 
@@ -564,6 +918,133 @@ impl<
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        todo!()
+        let header = producer.produce_item().await?;
+
+        let owned = header & 0b1000_0000 > 0;
+
+        let access_mode = if header & 0b0100_0000 > 0 {
+            AccessMode::Write
+        } else {
+            AccessMode::Read
+        };
+
+        let namespace_key = producer.produce_decoded_canonic().await?;
+        let user_key: UserPublicKey = producer.produce_decoded_canonic().await?;
+
+        let (genesis, initial_area) = if owned {
+            (
+                Genesis::Owned(OwnedGenesis {
+                    access_mode,
+                    namespace_key,
+                    user_key,
+                    initial_authorisation: producer.produce_decoded_canonic().await?,
+                }),
+                Area::full(),
+            )
+        } else {
+            (
+                Genesis::Communal(CommunalGenesis {
+                    access_mode,
+                    namespace_key,
+                    user_key: user_key.clone(),
+                }),
+                Area::new_subspace(user_key),
+            )
+        };
+
+        let delegations_length = cu64_decode_canonic(header, 6, 2, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let mut delegations = Vec::new();
+
+        for _ in 0..delegations_length as usize {
+            let area = producer
+                .produce_relative_decoded_canonic(
+                    delegations
+                        .last()
+                        .map(|del_ref: &Delegation<MCL, MCC, MPL, _, _>| &del_ref.area)
+                        .unwrap_or(&initial_area),
+                )
+                .await?;
+            let user = producer.produce_decoded_canonic().await?;
+            let signature = producer.produce_decoded_canonic().await?;
+
+            delegations.push(Delegation {
+                area,
+                user,
+                signature,
+            });
+        }
+
+        Ok(Self {
+            genesis,
+            delegations,
+        })
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<
+    'a,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> Arbitrary<'a>
+    for RawCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: Arbitrary<'a>,
+    NamespaceSignature: Arbitrary<'a>,
+    UserPublicKey: Arbitrary<'a> + Clone,
+    UserSignature: Arbitrary<'a>,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let genesis =
+            Genesis::<NamespacePublicKey, UserPublicKey, NamespaceSignature>::arbitrary(u)?;
+
+        let delegation_count = usize::arbitrary(u)? % 3;
+        let mut delegations = Vec::with_capacity(delegation_count);
+
+        if delegation_count > 0 {
+            let area = match &genesis {
+                Genesis::Owned(_) => Area::full(),
+                Genesis::Communal(CommunalGenesis { user_key, .. }) => {
+                    Area::new_subspace(user_key.clone())
+                }
+            };
+
+            delegations.push(Delegation {
+                area,
+                user: UserPublicKey::arbitrary(u)?,
+                signature: UserSignature::arbitrary(u)?,
+            });
+        }
+
+        for i in 1..delegation_count {
+            let prev_area = &delegations.get(i - 1).unwrap().area;
+            let area = arbitrary_area_in_area(prev_area, u)?;
+            delegations.push(Delegation {
+                area,
+                user: UserPublicKey::arbitrary(u)?,
+                signature: UserSignature::arbitrary(u)?,
+            });
+        }
+
+        Ok(RawCapability {
+            genesis,
+            delegations,
+        })
     }
 }
