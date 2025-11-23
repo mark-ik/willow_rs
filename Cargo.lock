@@ -416,6 +416,7 @@ dependencies = [
  "arbitrary",
  "compact_u64",
  "order_theory",
+ "pollster",
  "signature",
  "ufotofu",
  "willow-data-model",
@@ -634,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "ufotofu"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "arbitrary",
  "derive_builder",
