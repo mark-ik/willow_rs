@@ -2,6 +2,10 @@
 
 #### Breaking
 
+Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+
+Remove compatibility between `WillowRange` and arbitrary ranges.
+
 Add a new `Namespaced` trait, and make `Entrylike` depend on it.
 
 #### Non-Breaking
@@ -14,11 +18,6 @@ Add entry builder payload_digest and payload_size setting from a `BulkProducer`
 of the payload bytes.
 
 Add indexing for `Component`s.
-
-Add `nonsemantic_cmp`, `nonsemantic_partial_cmp`, `nonsemantic_eq`, and
-`nonsemantic_hash` methods for all groupings, providing an arbitrary but
-consistent total order suitable for usage in data structures which require one,
-and a compatible way of hashing the groupings.
 
 Remove trait bound requirements for `Area::full` and `Area::is_full`.
 

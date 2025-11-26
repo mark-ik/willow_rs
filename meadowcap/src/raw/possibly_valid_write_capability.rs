@@ -1,8 +1,10 @@
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest};
+use signature::Verifier;
+
 use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude::*;
 
 use crate::{
@@ -16,8 +18,8 @@ use super::RawCapability;
 ///
 /// This is a low-level type. If possible, you should prefer using [`WriteCapability`](crate::WriteCapability).
 ///
-/// [TODO example]
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+/// [TODO] example
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PossiblyValidWriteCapability<
     const MCL: usize,
     const MCC: usize,
@@ -27,7 +29,7 @@ pub struct PossiblyValidWriteCapability<
     UserPublicKey,
     UserSignature,
 > {
-    inner: RawCapability<
+    pub(crate) inner: RawCapability<
         MCL,
         MCC,
         MPL,
@@ -124,14 +126,14 @@ impl<
     /// assert_eq!(cap.granted_area_ref(), None);
     ///
     /// let delegation = Delegation {
-    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     area: Area::new_subspace_area(Alfie),
     ///     user: Betty,
     ///     signature: AlfieSignature,
     /// };
     ///
     /// cap.append_delegation(delegation.clone());
     ///
-    /// assert_eq!(cap.granted_area_ref(), Some(&Area::full()));
+    /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(Alfie)));
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area<MCL, MCC, MPL, UserPublicKey>> {
@@ -164,7 +166,7 @@ impl<
     /// );
     /// # }
     /// ```
-    pub fn genesis(&self) -> &Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
+    pub fn genesis(&self) -> &Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey> {
         self.inner.genesis()
     }
 
@@ -201,7 +203,7 @@ impl<
         self.inner.is_owned()
     }
 
-    /// Returns a slice of the [`Delegations`](Delegation) of this capability.
+    /// Returns the [`Delegations`](Delegation) of this capability as a slice.
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
@@ -220,7 +222,7 @@ impl<
     /// assert!(cap.delegations().is_empty());
     ///
     /// let delegation = Delegation {
-    ///     area: Area::full(), // Note that this delegation invalidates the capability.
+    ///     area: Area::new_subspace_area(Alfie),
     ///     user: Betty,
     ///     signature: AlfieSignature,
     /// };
@@ -253,7 +255,7 @@ impl<
     /// assert!(!cap.is_owned());
     /// assert_eq!(cap.receiver(), &Alfie);
     /// assert_eq!(cap.granted_namespace(), &Family);
-    /// assert_eq!(cap.granted_area(), Area::new_subspace(Alfie));
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
     /// assert!(cap.delegations().is_empty());
     /// # }
     /// ```
@@ -305,7 +307,7 @@ impl<
     ///
     /// See [`into_write_capability`](PossiblyValidWriteCapability::into_write_capability) for the safe (but less performant) version of this.
     ///
-    /// [TODO example]
+    /// [TODO] example
     ///
     /// #### Safety
     ///
@@ -344,43 +346,8 @@ impl<
         UserSignature,
     >
 where
-    UserPublicKey: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    UserPublicKey: PartialEq,
 {
-    /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (assuming this capability is valid).
-    ///
-    /// Prefer using [`includes`](PossiblyValidWriteCapability::includes), [`includes_area`](PossiblyValidWriteCapability::includes_area) or [`granted_area_ref`](PossiblyValidWriteCapability::granted_area_ref) whenever applicable, as these are more efficient.
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidWriteCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// assert_eq!(cap.granted_area(), Area::new_subspace(Alfie));
-    ///
-    /// let delegation = Delegation {
-    ///     area: Area::full(), // Note that this delegation invalidates the capability.
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// cap.append_delegation(delegation.clone());
-    ///
-    /// assert_eq!(cap.granted_area(), Area::full());
-    /// # }
-    /// ```
-    pub fn granted_area(&self) -> Area<MCL, MCC, MPL, UserPublicKey> {
-        self.inner.granted_area()
-    }
-
     /// Returns whether the given area is contained in the [granted area](PossiblyValidWriteCapability::granted_area_ref) of this capability.
     ///
     /// ```
@@ -397,7 +364,7 @@ where
     ///     TestSubspaceSignature,
     /// >::new_communal(Family, Alfie);
     ///
-    /// assert!(cap.includes_area(&Area::new_subspace(Alfie)));
+    /// assert!(cap.includes_area(&Area::new_subspace_area(Alfie)));
     /// assert!(!cap.includes_area(&Area::full()));
     /// # }
     /// ```
@@ -422,7 +389,7 @@ where
     /// >::new_communal(Family, Alfie);
     ///
     /// let contained_delegation = Delegation {
-    ///     area: Area::empty(),
+    ///     area: Area::new_subspace_area(Alfie),
     ///     user: Betty,
     ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
     /// };
@@ -435,7 +402,7 @@ where
     ///     signature: AlfieSignature,
     /// };
     ///
-    /// assert!(cap.try_append_delegation(invalid_delegation).is_error());
+    /// assert!(cap.try_append_delegation(invalid_delegation).is_err());
     /// # }
     /// ```
     pub fn try_append_delegation(
@@ -462,12 +429,13 @@ where
     /// >::new_communal(Family, Alfie);
     ///
     /// let contained_delegation = Delegation {
-    ///     area: Area::empty(),
+    ///     area: Area::new_subspace_area(Alfie),
     ///     user: Betty,
     ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
     /// };
     ///
-    /// assert!(cap.append_delegation(contained_delegation).is_ok());
+    /// // Does not panic.
+    /// cap.append_delegation(contained_delegation);
     /// # }
     /// ```
     ///
@@ -491,7 +459,8 @@ where
     ///     signature: AlfieSignature,
     /// };
     ///
-    /// assert!(cap.append_delegation(invalid_delegation).is_error());
+    /// // Panics.
+    /// cap.append_delegation(invalid_delegation)
     /// # }
     /// ```
     pub fn append_delegation(
@@ -521,7 +490,64 @@ impl<
         UserSignature,
     >
 where
-    UserPublicKey: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    UserPublicKey: PartialEq + Clone,
+{
+    /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (assuming this capability is valid).
+    ///
+    /// Prefer using [`includes`](PossiblyValidWriteCapability::includes), [`includes_area`](PossiblyValidWriteCapability::includes_area) or [`granted_area_ref`](PossiblyValidWriteCapability::granted_area_ref) whenever applicable, as these are more efficient.
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// # }
+    /// ```
+    pub fn granted_area(&self) -> Area<MCL, MCC, MPL, UserPublicKey> {
+        self.inner.granted_area()
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+>
+    PossiblyValidWriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    UserPublicKey: PartialEq,
     NamespacePublicKey: PartialEq,
 {
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
@@ -583,6 +609,11 @@ impl<
         UserPublicKey,
         UserSignature,
     >
+where
+    NamespacePublicKey: Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: EncodableKnownLength,
+    UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: EncodableKnownLength,
 {
     /// Returns whether this capability is [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     pub fn is_valid(&self) -> bool {
@@ -641,7 +672,7 @@ impl<
 where
     NamespacePublicKey: Encodable,
     NamespaceSignature: Encodable,
-    UserPublicKey: Encodable + Eq + Clone,
+    UserPublicKey: Encodable + PartialEq + Clone,
     UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
@@ -673,7 +704,7 @@ impl<
 where
     NamespacePublicKey: EncodableKnownLength,
     NamespaceSignature: EncodableKnownLength,
-    UserPublicKey: EncodableKnownLength + Eq + Clone,
+    UserPublicKey: EncodableKnownLength + PartialEq + Clone,
     UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
@@ -703,7 +734,7 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorReason = Blame;
@@ -755,7 +786,7 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorCanonic = Blame;
@@ -838,5 +869,50 @@ where
         }
 
         return Ok(Self { inner: raw_cap });
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+>
+    From<
+        WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        >,
+    >
+    for PossiblyValidWriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+{
+    fn from(
+        value: WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        >,
+    ) -> Self {
+        value.inner
     }
 }
