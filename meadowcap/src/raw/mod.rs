@@ -127,17 +127,7 @@ where
                 user_key,
                 initial_authorisation,
             }) => {
-                let mut data_to_sign = vec![0; 1 + user_key.len_of_encoding()];
-                data_to_sign[0] = if access_mode == &AccessMode::Read {
-                    2
-                } else {
-                    3
-                };
-
-                pollster::block_on(async {
-                    user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
-                        .expect("user_key.len_of_encoding() should have been accurate, so the slice should have been sufficiently large.");
-                });
+                let data_to_sign = owned_genesis_data_to_sign(*access_mode, user_key);
 
                 return namespace_key
                     .verify(&data_to_sign[..], initial_authorisation)
@@ -145,6 +135,28 @@ where
             }
         }
     }
+}
+
+pub(crate) fn owned_genesis_data_to_sign<UserPublicKey>(
+    access_mode: AccessMode,
+    user_key: UserPublicKey,
+) -> Box<[u8]>
+where
+    UserPublicKey: EncodableKnownLength,
+{
+    let mut data_to_sign = vec![0; 1 + user_key.len_of_encoding()];
+    data_to_sign[0] = if access_mode == AccessMode::Read {
+        2
+    } else {
+        3
+    };
+
+    pollster::block_on(async {
+        user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
+                        .expect("user_key.len_of_encoding() should have been accurate, so the slice should have been sufficiently large.");
+    });
+
+    data_to_sign.into_boxed_slice()
 }
 
 /// The information describing a single delegation of a capability.
@@ -462,6 +474,101 @@ where
         }
     }
 
+    pub(crate) fn create_handover(
+        &self,
+        new_area: &Area<MCL, MCC, MPL, UserPublicKey>,
+        new_receiver: &UserPublicKey,
+    ) -> Box<[u8]> {
+        match self.delegations.last() {
+            None => match self.genesis() {
+                Genesis::Communal(CommunalGenesis {
+                    access_mode,
+                    namespace_key,
+                    user_key,
+                }) => {
+                    let initial_area = Area::new_subspace_area(user_key);
+
+                    let delegation_area = new_area;
+
+                    let mut handover = vec![
+                        0;
+                        1 + namespace_key.len_of_encoding()
+                            + delegation_area
+                                .as_ref_subspace()
+                                .len_of_relative_encoding(&initial_area)
+                            + new_receiver.len_of_encoding()
+                    ];
+
+                    handover[0] = if access_mode == &AccessMode::Read {
+                        0
+                    } else {
+                        1
+                    };
+
+                    pollster::block_on(async {
+                        let mut con = (&mut handover[1..]).into_consumer();
+
+                        con.consume_encoded(namespace_key).await.unwrap();
+                        con.consume_relative_encoded(
+                            &delegation_area.as_ref_subspace(),
+                            &initial_area,
+                        )
+                        .await
+                        .unwrap();
+                        con.consume_encoded(new_receiver).await.unwrap();
+                    });
+
+                    handover.into_boxed_slice()
+                }
+                Genesis::Owned(OwnedGenesis {
+                    initial_authorisation,
+                    ..
+                }) => {
+                    let initial_area = Area::full();
+
+                    let mut handover = Vec::with_capacity(
+                        new_area.len_of_relative_encoding(&initial_area)
+                            + initial_authorisation.len_of_encoding()
+                            + new_receiver.len_of_encoding(),
+                    );
+
+                    pollster::block_on(async {
+                        let mut con = (&mut handover).into_consumer();
+
+                        con.consume_relative_encoded(new_area, &initial_area)
+                            .await
+                            .unwrap();
+                        con.consume_encoded(initial_authorisation).await.unwrap();
+                        con.consume_encoded(&new_receiver).await.unwrap();
+                    });
+
+                    handover.into_boxed_slice()
+                }
+            },
+            Some(last_delegation) => {
+                let mut handover = Vec::with_capacity(
+                    new_area.len_of_relative_encoding(&last_delegation.area)
+                        + last_delegation.signature.len_of_encoding()
+                        + new_receiver.len_of_encoding(),
+                );
+
+                pollster::block_on(async {
+                    let mut con = (&mut handover).into_consumer();
+
+                    con.consume_relative_encoded(new_area, &last_delegation.area)
+                        .await
+                        .unwrap();
+                    con.consume_encoded(&last_delegation.signature)
+                        .await
+                        .unwrap();
+                    con.consume_encoded(new_receiver).await.unwrap();
+                });
+
+                handover.into_boxed_slice()
+            }
+        }
+    }
+
     fn validate_first_delegation<'dele>(
         &self,
         first_delegation: &'dele Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
@@ -474,38 +581,10 @@ where
         InvalidCapability,
     > {
         Ok(match self.genesis() {
-            Genesis::Communal(CommunalGenesis {
-                access_mode,
-                namespace_key,
-                user_key,
-            }) => {
-                let initial_area = Area::new_subspace_area(user_key);
-
+            Genesis::Communal(CommunalGenesis { user_key, .. }) => {
                 let delegation_area = first_delegation.area.as_ref_subspace();
 
-                let mut handover = vec![
-                    0;
-                    1 + namespace_key.len_of_encoding()
-                        + delegation_area
-                            .len_of_relative_encoding(&initial_area)
-                        + user_key.len_of_encoding()
-                ];
-
-                handover[0] = if access_mode == &AccessMode::Read {
-                    0
-                } else {
-                    1
-                };
-
-                pollster::block_on(async {
-                    let mut con = (&mut handover[1..]).into_consumer();
-
-                    con.consume_encoded(namespace_key).await.unwrap();
-                    con.consume_relative_encoded(&delegation_area, &initial_area)
-                        .await
-                        .unwrap();
-                    con.consume_encoded(user_key).await.unwrap();
-                });
+                let handover = self.create_handover(&first_delegation.area, &first_delegation.user);
 
                 if user_key
                     .verify(&handover, &first_delegation.signature)
@@ -520,30 +599,8 @@ where
                     return Err(InvalidCapability);
                 }
             }
-            Genesis::Owned(OwnedGenesis {
-                user_key,
-                initial_authorisation,
-                ..
-            }) => {
-                let initial_area = Area::full();
-
-                let mut handover = Vec::with_capacity(
-                    first_delegation
-                        .area
-                        .len_of_relative_encoding(&initial_area)
-                        + initial_authorisation.len_of_encoding()
-                        + first_delegation.user.len_of_encoding(),
-                );
-
-                pollster::block_on(async {
-                    let mut con = (&mut handover).into_consumer();
-
-                    con.consume_relative_encoded(&first_delegation.area, &initial_area)
-                        .await
-                        .unwrap();
-                    con.consume_encoded(initial_authorisation).await.unwrap();
-                    con.consume_encoded(&first_delegation.user).await.unwrap();
-                });
+            Genesis::Owned(OwnedGenesis { user_key, .. }) => {
+                let handover = self.create_handover(&first_delegation.area, &first_delegation.user);
 
                 if user_key
                     .verify(&handover, &first_delegation.signature)

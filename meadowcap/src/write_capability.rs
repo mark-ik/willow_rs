@@ -1,21 +1,40 @@
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use signature::Verifier;
+use signature::{Signer, Verifier};
 
 use ufotofu::codec_prelude::*;
 
 use willow_data_model::prelude::*;
 
-use crate::raw::{Delegation, Genesis, InvalidCapability, PossiblyValidWriteCapability};
+use crate::raw::{
+    AccessMode, Delegation, Genesis, InvalidCapability, PossiblyValidWriteCapability,
+    owned_genesis_data_to_sign,
+};
 
 /// A write capability [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
 ///
-/// [TODO] example
+/// ```
+/// # #[cfg(feature = "dev")]
+/// use willow_data_model::{prelude::*, test_parameters::*};
+/// use meadowcap::*;
 ///
-/// [TODO] impl codec
+/// # #[cfg(feature = "dev")] {
+/// let mut cap = WriteCapability::<
+///     4, 4, 4,
+///     TestNamespace,
+///     TestNamespaceSignature,
+///     TestSubspace,
+///     TestSubspaceSignature,
+/// >::new_communal(Family, Alfie);
 ///
-/// [TODO] impl Arbitrary
+/// assert_eq!(cap.receiver(), &Alfie);
+///
+/// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
+///
+/// assert_eq!(cap.receiver(), &Betty);
+/// # }
+/// ```
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WriteCapability<
     const MCL: usize,
@@ -61,7 +80,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let cap = WriteCapability::<
@@ -84,7 +103,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let cap = WriteCapability::<
@@ -109,7 +128,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::{*, raw::Delegation};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut cap = WriteCapability::<
@@ -122,13 +141,7 @@ impl<
     ///
     /// assert_eq!(cap.granted_area_ref(), None);
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// cap.append_delegation(delegation.clone());
+    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
     ///
     /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(Alfie)));
     /// # }
@@ -142,7 +155,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::{*, raw::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let cap = WriteCapability::<
@@ -172,7 +185,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let owncap = WriteCapability::<
@@ -181,7 +194,7 @@ impl<
     ///     TestNamespaceSignature,
     ///     TestSubspace,
     ///     TestSubspaceSignature,
-    /// >::new_owned(Family, Alfie, FamilySignature);
+    /// >::new_owned(Family, &FamilySecret, Alfie);
     ///
     /// assert!(owncap.is_owned());
     ///
@@ -205,7 +218,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::{*, raw::Delegation};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut cap = WriteCapability::<
@@ -218,15 +231,9 @@ impl<
     ///
     /// assert!(cap.delegations().is_empty());
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
     ///
-    /// cap.append_delegation(delegation.clone());
-    ///
-    /// assert_eq!(cap.delegations()[0], delegation);
+    /// assert_eq!(cap.delegations().len(), 1);
     /// # }
     /// ```
     pub fn delegations(&self) -> &[Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>] {
@@ -238,7 +245,7 @@ impl<
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let cap = WriteCapability::<
@@ -261,13 +268,35 @@ impl<
             inner: PossiblyValidWriteCapability::new_communal(namespace_key, user_key),
         }
     }
+}
 
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+>
+    WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    UserPublicKey: EncodableKnownLength,
+{
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let cap = WriteCapability::<
@@ -276,7 +305,7 @@ impl<
     ///     TestNamespaceSignature,
     ///     TestSubspace,
     ///     TestSubspaceSignature,
-    /// >::new_owned(Family, Alfie, FamilySignature);
+    /// >::new_owned(Family, &FamilySecret, Alfie);
     ///
     /// assert!(cap.is_owned());
     /// assert_eq!(cap.receiver(), &Alfie);
@@ -285,11 +314,18 @@ impl<
     /// assert!(cap.delegations().is_empty());
     /// # }
     /// ```
-    pub fn new_owned(
+    pub fn new_owned<SK>(
         namespace_key: NamespacePublicKey,
+        signing_key: &SK,
         user_key: UserPublicKey,
-        initial_authorisation: NamespaceSignature,
-    ) -> Self {
+    ) -> Self
+    where
+        SK: Signer<NamespaceSignature>,
+    {
+        let data_to_sign = owned_genesis_data_to_sign(AccessMode::Write, &user_key);
+
+        let initial_authorisation = signing_key.sign(&data_to_sign[..]);
+
         Self {
             inner: PossiblyValidWriteCapability::new_owned(
                 namespace_key,
@@ -326,7 +362,7 @@ where
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut cap = WriteCapability::<
@@ -374,7 +410,7 @@ where
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::{*, raw::Delegation};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut cap = WriteCapability::<
@@ -387,13 +423,7 @@ where
     ///
     /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// cap.append_delegation(delegation.clone());
+    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
     ///
     /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
     /// # }
@@ -430,7 +460,7 @@ where
     /// ```
     /// # #[cfg(feature = "dev")]
     /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use meadowcap::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let alfies_entry = Entry::builder()
@@ -465,7 +495,6 @@ where
         self.inner.includes(t)
     }
 }
-
 impl<
     const MCL: usize,
     const MCC: usize,
@@ -490,104 +519,44 @@ where
     UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq,
     UserSignature: EncodableKnownLength,
 {
-    /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = WriteCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// assert!(cap.try_append_delegation(contained_delegation).is_ok());
-    ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: BettySignature, // Invalid signature, Alfie should have signed this.
-    /// };
-    ///
-    /// assert!(cap.try_append_delegation(invalid_delegation).is_err());
-    /// # }
-    /// ```
-    pub fn try_append_delegation(
+    /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area.
+    pub fn try_delegate<SK>(
         &mut self,
-        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
-    ) -> Result<(), InvalidCapability> {
-        self.inner
-            .inner
-            .try_append_delegation_checking_validity(delegation)
+        signing_key: &SK,
+        new_area: Area<MCL, MCC, MPL, UserPublicKey>,
+        new_receiver: UserPublicKey,
+    ) -> Result<(), InvalidCapability>
+    where
+        SK: Signer<UserSignature>,
+    {
+        let handover = self.inner.inner.create_handover(&new_area, &new_receiver);
+
+        let signature = signing_key.sign(&handover);
+
+        let delegation = Delegation {
+            area: new_area,
+            user: new_receiver,
+            signature,
+        };
+
+        // This checks the area but not the signature, exactly what we need, since we know the signature to be valid already.
+        self.inner.try_append_delegation(delegation)?;
+
+        Ok(())
     }
 
-    /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = WriteCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// // Does not panic.
-    /// cap.append_delegation(contained_delegation);
-    /// # }
-    /// ```
-    ///
-    /// ```should_panic
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = WriteCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: BettySignature, // Invalid signature, Alfie should have signed this.
-    /// };
-    ///
-    /// // Panics.
-    /// cap.append_delegation(invalid_delegation)
-    /// # }
-    /// ```
-    pub fn append_delegation(
+    /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area.
+    pub fn delegate<SK>(
         &mut self,
-        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
-    ) {
-        self.try_append_delegation(delegation).unwrap()
+        signing_key: &SK,
+        new_area: Area<MCL, MCC, MPL, UserPublicKey>,
+        new_receiver: UserPublicKey,
+    ) -> ()
+    where
+        SK: Signer<UserSignature>,
+    {
+        self.try_delegate(signing_key, new_area, new_receiver)
+            .unwrap()
     }
 }
 
@@ -791,7 +760,8 @@ impl<
 where
     NamespacePublicKey: Arbitrary<'a> + Verifier<NamespaceSignature> + EncodableKnownLength,
     NamespaceSignature: Arbitrary<'a> + EncodableKnownLength,
-    UserPublicKey: Arbitrary<'a> + Clone + Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserPublicKey:
+        Arbitrary<'a> + Clone + Verifier<UserSignature> + EncodableKnownLength + PartialEq,
     UserSignature: Arbitrary<'a> + EncodableKnownLength,
 {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
@@ -810,6 +780,5 @@ where
         } else {
             return Err(arbitrary::Error::IncorrectFormat);
         }
-
     }
 }
