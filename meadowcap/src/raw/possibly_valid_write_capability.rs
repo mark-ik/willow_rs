@@ -18,7 +18,33 @@ use super::RawCapability;
 ///
 /// This is a low-level type. If possible, you should prefer using [`WriteCapability`](crate::WriteCapability).
 ///
-/// [TODO] example
+/// ```
+/// # #[cfg(feature = "dev")]
+/// use willow_data_model::{prelude::*, test_parameters::*};
+/// use meadowcap::raw::*;
+///
+/// # #[cfg(feature = "dev")] {
+/// let mut cap = PossiblyValidWriteCapability::<
+///     4, 4, 4,
+///     TestNamespace,
+///     TestNamespaceSignature,
+///     TestSubspace,
+///     TestSubspaceSignature,
+/// >::new_communal(Family, Alfie);
+///
+/// assert_eq!(cap.receiver(), &Alfie);
+///
+/// let delegation = Delegation {
+///     area: Area::new_subspace_area(Alfie),
+///     user: Betty,
+///     signature: AlfieSignature,
+/// };
+///
+/// cap.append_delegation(delegation.clone());
+///
+/// assert_eq!(cap.receiver(), &Betty);
+/// # }
+/// ```
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct PossiblyValidWriteCapability<
     const MCL: usize,
@@ -307,7 +333,24 @@ impl<
     ///
     /// See [`into_write_capability`](PossiblyValidWriteCapability::into_write_capability) for the safe (but less performant) version of this.
     ///
-    /// [TODO] example
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// // Safe to do:
+    /// let write_cap = unsafe { cap.into_write_capability_unchecked() };
+    /// # }
+    /// ```
     ///
     /// #### Safety
     ///
@@ -462,12 +505,139 @@ where
     /// // Panics.
     /// cap.append_delegation(invalid_delegation)
     /// # }
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// ```
     pub fn append_delegation(
         &mut self,
         delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
     ) {
         self.inner.append_delegation(delegation)
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+>
+    PossiblyValidWriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: EncodableKnownLength,
+    UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: EncodableKnownLength,
+{
+    /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area or if the signature is invalid.
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let contained_delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// assert!(cap.try_append_delegation_checking_validity(contained_delegation).is_ok());
+    ///
+    /// let invalid_delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Gemma,
+    ///     signature: GemmaSignature, // Invalid signature, Betty should have signed this.
+    /// };
+    ///
+    /// assert!(cap.try_append_delegation_checking_validity(invalid_delegation).is_err());
+    /// # }
+    /// ```
+    pub fn try_append_delegation_checking_validity(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) -> Result<(), InvalidCapability> {
+        self.inner
+            .try_append_delegation_checking_validity(delegation)
+    }
+
+    /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area or if the signature is invalid.
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let contained_delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Betty,
+    ///     signature: AlfieSignature,
+    /// };
+    ///
+    /// // Does not panic.
+    /// cap.append_delegation_checking_validity(contained_delegation);
+    /// # }
+    /// ```
+    ///
+    /// ```should_panic
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// let invalid_delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Betty,
+    ///     signature: BettySignature, // Invalid signature, Alfie should have signed this.
+    /// };
+    ///
+    /// // Panics.
+    /// cap.append_delegation_checking_validity(invalid_delegation)
+    /// # }
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
+    /// ```
+    pub fn append_delegation_checking_validity(
+        &mut self,
+        delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) {
+        self.try_append_delegation_checking_validity(delegation)
+            .unwrap()
     }
 }
 
@@ -624,7 +794,33 @@ where
     ///
     /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafesafe (but more efficient) version of this.
     ///
-    /// [TODO] example
+    /// ```
+    /// # #[cfg(feature = "dev")]
+    /// use willow_data_model::{prelude::*, test_parameters::*};
+    /// use meadowcap::raw::*;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut cap = PossiblyValidWriteCapability::<
+    ///     4, 4, 4,
+    ///     TestNamespace,
+    ///     TestNamespaceSignature,
+    ///     TestSubspace,
+    ///     TestSubspaceSignature,
+    /// >::new_communal(Family, Alfie);
+    ///
+    /// assert!(cap.clone().into_write_capability().is_ok());
+    ///
+    /// let delegation = Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Betty,
+    ///     signature: BettySignature, // Invalid signature
+    /// };
+    ///
+    /// cap.append_delegation(delegation.clone());
+    ///
+    /// assert!(cap.into_write_capability().is_err());
+    /// # }
+    /// ```
     pub fn into_write_capability(
         self,
     ) -> Result<
