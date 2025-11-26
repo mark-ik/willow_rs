@@ -12,6 +12,7 @@
 //! ```
 //! use willow_data_model::prelude::*;
 //!
+//! # #[cfg(feature = "dev")] {
 //! let entry = Entry::builder()
 //!     .namespace_id(Family)
 //!     .subspace_id(Betty)
@@ -22,6 +23,7 @@
 //!     .build().unwrap();
 //!
 //! assert!(entry.wdm_is_in(&Range3d::full()));
+//! # }
 //! ```
 
 use core::fmt;
@@ -87,7 +89,9 @@ impl core::error::Error for EmptyGrouping {}
 /// A grouping of entries.
 ///
 /// A grouping describes a non-empty set of [`Coordinatelike`] values, with [`Grouping::wdm_includes`] providing the membership test. Groupings must implement [`PartialOrd`] as the subset relation.
-pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>: PartialOrd + Sized {
+pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
+    PartialOrd + Sized
+{
     /// Returns `true` iff the given [`Coordinatelike`] value is included in this grouping.
     fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
     where
@@ -104,7 +108,9 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>: Par
     }
 
     /// Returns a grouping which [includes](Grouping::wdm_includes) exactly those values [included](Grouping::wdm_includes) by both `self` and `other`. If that set would be empty, returns an [`EmptyGrouping`] error instead.
-    fn wdm_intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> where S: Clone;
+    fn wdm_intersection(&self, other: &Self) -> Result<Self, EmptyGrouping>
+    where
+        S: Clone;
 
     /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::wdm_includes) in both `self` and `other`.
     fn wdm_includes_in_intersection<Coord>(&self, other: &Self, coord: &Coord) -> bool

@@ -624,7 +624,7 @@ where
     ///
     /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafesafe (but more efficient) version of this.
     ///
-    /// [TODO example]
+    /// [TODO] example
     pub fn into_write_capability(
         self,
     ) -> Result<

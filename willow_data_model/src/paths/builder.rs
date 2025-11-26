@@ -263,24 +263,18 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
         // Now, read bytes until we have the full component.
         let mut produced_so_far = 0;
         while produced_so_far < component_length {
-            if let Right(fin) = p.expose_items_sync(|items| {
-                let remaining_len = core::cmp::min(items.len(), component_length - produced_so_far);
-                self.bytes.extend_from_slice(&items[..remaining_len]);
-                produced_so_far += remaining_len;
-                (remaining_len, ())
-            }).await? {
+            if let Right(fin) = p
+                .expose_items_sync(|items| {
+                    let remaining_len =
+                        core::cmp::min(items.len(), component_length - produced_so_far);
+                    self.bytes.extend_from_slice(&items[..remaining_len]);
+                    produced_so_far += remaining_len;
+                    (remaining_len, ())
+                })
+                .await?
+            {
                 return Err(DecodeError::UnexpectedEndOfInput(fin));
             }
-            // // Get as many bytes from the producer as efficiently possible.
-            // match p.expose_items().await? {
-            //     Right(fin) => return Err(DecodeError::UnexpectedEndOfInput(fin)),
-            //     Left(data) => {
-            //         let remaining_len = min(data.len(), component_length - produced_so_far);
-            //         self.bytes.extend_from_slice(&data[..remaining_len]);
-            //         p.consider_produced(remaining_len).await?;
-            //         produced_so_far += remaining_len;
-            //     }
-            // }
         }
 
         // Record that we added a component.
@@ -332,14 +326,38 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
 
     /// Returns the total length of all components added to the builder so far.
     ///
-    /// [TODO] example
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let mut builder = PathBuilder::<4, 4, 4>::new(4, 2)?;
+    /// assert_eq!(builder.total_length(), 0);
+    ///
+    /// builder.append_component(Component::new(b"hi")?);
+    /// assert_eq!(builder.total_length(), 2);
+    ///
+    /// builder.append_slice(b"ho")?;
+    /// assert_eq!(builder.total_length(), 4);
+    /// # Ok::<(), PathError>(())
+    /// ```
     pub fn total_length(&self) -> usize {
         Representation::total_length(&self.bytes, self.initialised_components)
     }
 
     /// Returns the number of components added to the builder so far.
     ///
-    /// [TODO] example
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let mut builder = PathBuilder::<4, 4, 4>::new(4, 2)?;
+    /// assert_eq!(builder.component_count(), 0);
+    ///
+    /// builder.append_component(Component::new(b"hi")?);
+    /// assert_eq!(builder.component_count(), 1);
+    ///
+    /// builder.append_slice(b"ho")?;
+    /// assert_eq!(builder.component_count(), 2);
+    /// # Ok::<(), PathError>(())
+    /// ```
     pub fn component_count(&self) -> usize {
         self.initialised_components
     }

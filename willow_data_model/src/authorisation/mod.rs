@@ -38,7 +38,27 @@ pub trait AuthorisationToken<const MCL: usize, const MCC: usize, const MPL: usiz
 
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
-/// [TODO] example
+/// ```
+/// # #[cfg(feature = "dev")] {
+/// use willow_data_model::prelude::*;
+/// use willow_data_model::test_parameters::*;
+///
+/// let entry = Entry::builder()
+///     .namespace_id(Family)
+///     .subspace_id(Alfie)
+///     .path(Path::<4, 4, 4>::new())
+///     .timestamp(12345)
+///     .payload_digest(Spades)
+///     .payload_length(2)
+///     .build().unwrap();
+///
+/// let pae = PossiblyAuthorisedEntry {
+///     entry: entry.clone(),
+///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &AlfieSecret).unwrap(),
+/// };
+/// assert!(pae.into_authorised_entry().is_ok());
+/// # }
+/// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#PossiblyAuthorisedEntry)
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
@@ -185,7 +205,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 
 /// An entry, together with an authorisation token that [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
-/// There are three typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`EntrylikeExt::wdm_authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
+/// There are three typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`crate::entry::EntrylikeExt::wdm_authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
 ///
 /// ```
 /// # #[cfg(feature = "dev")] {
