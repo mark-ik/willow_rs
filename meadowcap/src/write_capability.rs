@@ -768,3 +768,48 @@ where
         }
     }
 }
+#[cfg(feature = "dev")]
+impl<
+    'a,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> Arbitrary<'a>
+    for WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: Arbitrary<'a> + Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: Arbitrary<'a> + EncodableKnownLength,
+    UserPublicKey: Arbitrary<'a> + Clone + Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: Arbitrary<'a> + EncodableKnownLength,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let inner_cap: PossiblyValidWriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        > = Arbitrary::arbitrary(u)?;
+
+        if inner_cap.is_valid() {
+            return Ok(Self { inner: inner_cap });
+        } else {
+            return Err(arbitrary::Error::IncorrectFormat);
+        }
+
+    }
+}

@@ -68,6 +68,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "meadowcap_write_capability_codec"
+path = "fuzz_targets/meadowcap/write_capability_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "path_codec_path_extends_path"
 path = "fuzz_targets/path/codec_path_extends_path.rs"
 test = false

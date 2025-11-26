@@ -127,12 +127,12 @@ where
                 user_key,
                 initial_authorisation,
             }) => {
-                let mut data_to_sign = Vec::with_capacity(1 + user_key.len_of_encoding());
-                data_to_sign.push(if access_mode == &AccessMode::Read {
+                let mut data_to_sign = vec![0; 1 + user_key.len_of_encoding()];
+                data_to_sign[0] = if access_mode == &AccessMode::Read {
                     2
                 } else {
                     3
-                });
+                };
 
                 pollster::block_on(async {
                     user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
@@ -483,17 +483,19 @@ where
 
                 let delegation_area = first_delegation.area.as_ref_subspace();
 
-                let mut handover = Vec::with_capacity(
+                let mut handover = vec![
+                    0;
                     1 + namespace_key.len_of_encoding()
-                        + delegation_area.len_of_relative_encoding(&initial_area)
-                        + user_key.len_of_encoding(),
-                );
+                        + delegation_area
+                            .len_of_relative_encoding(&initial_area)
+                        + user_key.len_of_encoding()
+                ];
 
-                handover.push(if access_mode == &AccessMode::Read {
+                handover[0] = if access_mode == &AccessMode::Read {
                     0
                 } else {
                     1
-                });
+                };
 
                 pollster::block_on(async {
                     let mut con = (&mut handover[1..]).into_consumer();
@@ -534,7 +536,7 @@ where
                 );
 
                 pollster::block_on(async {
-                    let mut con = (&mut handover[..]).into_consumer();
+                    let mut con = (&mut handover).into_consumer();
 
                     con.consume_relative_encoded(&first_delegation.area, &initial_area)
                         .await
@@ -581,7 +583,7 @@ where
         );
 
         pollster::block_on(async {
-            let mut con = (&mut handover[..]).into_consumer();
+            let mut con = (&mut handover).into_consumer();
 
             con.consume_relative_encoded(&current_area, prev_area)
                 .await
