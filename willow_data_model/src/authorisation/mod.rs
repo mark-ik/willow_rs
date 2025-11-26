@@ -38,7 +38,7 @@ pub trait AuthorisationToken<const MCL: usize, const MCC: usize, const MPL: usiz
 
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
-/// [TODO example]
+/// [TODO] example
 ///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#PossiblyAuthorisedEntry)
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
@@ -79,7 +79,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///
     /// let pae1 = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
-    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &()).unwrap(),
+    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &AlfieSecret).unwrap(),
     /// };
     /// assert!(pae1.into_authorised_entry().is_ok());
     ///
@@ -122,7 +122,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///
     /// let pae = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
-    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &()).unwrap(),
+    ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &AlfieSecret).unwrap(),
     /// };
     /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
     /// assert_eq!(authed.as_entry(), &entry);
@@ -201,7 +201,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///     .payload_length(2)
 ///     .build().unwrap();
 ///
-/// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&()).unwrap();
+/// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
 /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
 /// # }
 /// ```

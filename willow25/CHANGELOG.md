@@ -11,11 +11,6 @@ of the payload bytes.
 
 Add indexing for `Component`s.
 
-Add `nonsemantic_cmp`, `nonsemantic_partial_cmp`, `nonsemantic_eq`, and
-`nonsemantic_hash` methods for all groupings, providing an arbitrary but
-consistent total order suitable for usage in data structures which require one,
-and a compatible way of hashing the groupings.
-
 ## 0.2.1
 
 Add `Component::new_mut`, `Component::new_mut_unchecked`, and

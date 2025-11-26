@@ -180,6 +180,45 @@ pub enum TestSubspaceSignature {
     DaltonSignature,
 }
 
+impl AuthorisationToken<4, 4, 4, TestNamespace, TestSubspace, TestDigest>
+    for TestSubspaceSignature
+{
+    type Ingredients = TestSubspaceSecret;
+
+    /// Emitted when the secret does not correspond to the subspace of the entry to authorise.
+    type CreationError = ();
+
+    fn new_for_entry<E>(
+        entry: &E,
+        ingredients: &Self::Ingredients,
+    ) -> Result<Self, Self::CreationError>
+    where
+        E: Entrylike<4, 4, 4, TestNamespace, TestSubspace, TestDigest> + ?Sized,
+    {
+        match (entry.wdm_subspace_id(), ingredients) {
+            (Alfie, AlfieSecret) => Ok(AlfieSignature),
+            (Betty, BettySecret) => Ok(BettySignature),
+            (Gemma, GemmaSecret) => Ok(GemmaSignature),
+            (Dalton, DaltonSecret) => Ok(DaltonSignature),
+            _ => Err(()),
+        }
+    }
+
+    /// Determines whether `self` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the given entry.
+    fn does_authorise<E>(&self, entry: &E) -> bool
+    where
+        E: Entrylike<4, 4, 4, TestNamespace, TestSubspace, TestDigest> + ?Sized,
+    {
+        match (entry.wdm_subspace_id(), self) {
+            (Alfie, AlfieSignature) => true,
+            (Betty, BettySignature) => true,
+            (Gemma, GemmaSignature) => true,
+            (Dalton, DaltonSignature) => true,
+            _ => false,
+        }
+    }
+}
+
 pub use TestSubspaceSignature::*;
 
 impl Encodable for TestSubspaceSignature {

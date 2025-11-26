@@ -1,14 +1,11 @@
+use core::cmp::Ordering;
 use core::fmt::Debug;
-use core::hash::{self, Hash};
-use core::{cmp::Ordering, ops::RangeBounds};
+use core::hash::Hash;
 
 #[cfg(feature = "dev")]
-use arbitrary::Arbitrary;
+use arbitrary::{Arbitrary, size_hint};
 
-use order_theory::{
-    GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
-    SuccessorExceptForGreatest, UpperSemilattice,
-};
+use order_theory::{GreatestElement, LeastElement, SuccessorExceptForGreatest};
 
 use crate::prelude::*;
 
@@ -19,25 +16,65 @@ use crate::prelude::*;
 /// ```
 /// use willow_data_model::prelude::*;
 ///
-/// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+/// let r = Range3d::<4, 4, 4, TestSubspace>::new(
+///     SubspaceRange::new_open(Betty),
+///     PathRange::full(),
+///     TimeRange::new_closed(0.into(), 17.into())
+/// );
 ///
-/// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
-/// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
+/// assert!(r.wdm_includes(&(Gemma, Path::new(), Timestamp::from(9))));
+/// assert_eq!(r.subspaces(), &SubspaceRange::new_open(Betty));
 ///
-/// let r2 = Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..);
+/// let r2 = Range3d::<4, 4, 4, TestSubspace>::new(
+///     SubspaceRange::new_closed(Alfie, Dalton),
+///     PathRange::full(),
+///     TimeRange::new_open(15.into()),
+/// );
 /// assert_eq!(
 ///     r.wdm_intersection(&r2),
-///     Range3d::<2, 2, 2, u8>::new(7..8, .., Timestamp::from(15)..Timestamp::from(17)),
+///     Ok(Range3d::<4, 4, 4, TestSubspace>::new(
+///         SubspaceRange::new_closed(Betty, Dalton),
+///         PathRange::full(),
+///         TimeRange::new_closed(15.into(), 17.into()),
+///     )),
 /// );
 /// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
-#[derive(Clone, Debug)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Range3d<const MCL: usize, const MCC: usize, const MPL: usize, S> {
     subspaces: SubspaceRange<S>,
     paths: PathRange<MCL, MCC, MPL>,
     times: TimeRange,
+}
+
+#[cfg(feature = "dev")]
+impl<'a, const MCL: usize, const MCC: usize, const MPL: usize, S> Arbitrary<'a>
+    for Range3d<MCL, MCC, MPL, S>
+where
+    S: PartialOrd + Arbitrary<'a>,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let subspaces = SubspaceRange::<S>::arbitrary(u)?;
+        let paths = PathRange::<MCL, MCC, MPL>::arbitrary(u)?;
+        let times = TimeRange::arbitrary(u)?;
+
+        Ok(Self {
+            subspaces,
+            paths,
+            times,
+        })
+    }
+
+    fn try_size_hint(
+        depth: usize,
+    ) -> arbitrary::Result<(usize, Option<usize>), arbitrary::MaxRecursionReached> {
+        Ok(size_hint::and_all(&[
+            SubspaceRange::<S>::try_size_hint(depth)?,
+            PathRange::<MCL, MCC, MPL>::try_size_hint(depth)?,
+            TimeRange::try_size_hint(depth)?,
+        ]))
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S> {
@@ -46,10 +83,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
+    /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
+    ///     SubspaceRange::new_open(Betty),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into())
+    /// );
     ///
-    /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from(5u8..9));
+    /// assert!(r.wdm_includes(&(Gemma, Path::new(), Timestamp::from(9))));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open(Betty));
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
@@ -69,8 +110,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// assert_eq!(r.subspaces(), &SubspaceRange::from(5u8..9));
+    /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
+    ///     SubspaceRange::new_open(Betty),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into())
+    /// );
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open(Betty));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
@@ -83,8 +128,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// assert_eq!(r.paths(), &WillowRange::full());
+    /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
+    ///     SubspaceRange::new_open(Betty),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into())
+    /// );
+    /// assert_eq!(r.paths(), &PathRange::full());
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangePath).
@@ -97,8 +146,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17));
-    /// assert_eq!(r.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
+    ///     SubspaceRange::new_open(Betty),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into())
+    /// );
+    /// assert_eq!(r.times(), &TimeRange::new_closed(0.into(), 17.into()));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
@@ -131,158 +184,65 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: Ord,
-{
-    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
-    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
-        self.times.nonsemantic_cmp(&other.times).then_with(|| {
-            self.subspaces
-                .nonsemantic_cmp(&other.subspaces)
-                .then_with(|| self.paths.nonsemantic_cmp(&other.paths))
-        })
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: PartialOrd,
-{
-    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
-    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.times.nonsemantic_partial_cmp(&other.times)? {
-            Ordering::Equal => match self.subspaces.nonsemantic_partial_cmp(&other.subspaces)? {
-                Ordering::Equal => self.paths.nonsemantic_partial_cmp(&other.paths),
-                other_ord => Some(other_ord),
-            },
-            other_ord => Some(other_ord),
-        }
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: PartialEq,
-{
-    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
-    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
-        self.times.nonsemantic_eq(&other.times)
-            && self.subspaces.nonsemantic_eq(&other.subspaces)
-            && self.paths.nonsemantic_eq(&other.paths)
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
-where
-    S: hash::Hash,
-{
-    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](Range3d::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
-    pub fn nonsemantic_hash<H>(&self, state: &mut H)
-    where
-        H: hash::Hasher,
-    {
-        self.paths().nonsemantic_hash(state);
-        self.subspaces().nonsemantic_hash(state);
-        self.times().nonsemantic_hash(state);
-    }
-}
-
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Grouping<MCL, MCC, MPL, S>
     for Range3d<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialOrd,
 {
     fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
     {
-        self.times().contains(&coord.wdm_timestamp())
-            && self.subspaces().contains(coord.wdm_subspace_id())
-            && self.paths().contains(coord.wdm_path())
+        self.times().includes_value(&coord.wdm_timestamp())
+            && self.subspaces().includes_value(coord.wdm_subspace_id())
+            && self.paths().includes_value(coord.wdm_path())
     }
-}
 
-/// A 3d-range is equal to another iff both include exactly the same values.
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialEq<Self>
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn eq(&self, other: &Self) -> bool {
-        match (self.wdm_is_empty(), other.wdm_is_empty()) {
-            (true, true) => true,
-            (true, false) | (false, true) => false,
-            (false, false) => {
-                self.subspaces == other.subspaces
-                    && self.paths == other.paths
-                    && self.times == other.times
-            }
-        }
+    fn wdm_intersection(&self, other: &Self) -> Result<Self, EmptyGrouping>
+    where
+        S: Clone,
+    {
+        Ok(Self {
+            subspaces: self
+                .subspaces()
+                .intersection_willow_range(other.subspaces())?,
+            paths: self.paths().intersection_willow_range(other.paths())?,
+            times: self.times().intersection_willow_range(other.times())?,
+        })
     }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Eq for Range3d<MCL, MCC, MPL, S> where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest
-{
 }
 
 /// A 3d-range is less than another iff all values included in the first are also included in the other.
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialOrd<Self>
     for Range3d<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialOrd,
 {
     /// A 3d-range is less than another iff all values included in the first are also included in the other.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match (self.wdm_is_empty(), other.wdm_is_empty()) {
-            (true, true) => Some(Ordering::Equal),
-            (true, false) => Some(Ordering::Less),
-            (false, true) => Some(Ordering::Greater),
-            (false, false) => {
-                match (
-                    self.subspaces().partial_cmp(other.subspaces())?,
-                    self.paths().partial_cmp(other.paths())?,
-                    self.times().partial_cmp(other.times())?,
-                ) {
-                    (Ordering::Equal, Ordering::Equal, Ordering::Equal) => Some(Ordering::Equal),
-                    (subspaces_cmp, paths_cmp, times_cmp) => {
-                        if subspaces_cmp.is_le() && paths_cmp.is_le() && times_cmp.is_le() {
-                            Some(Ordering::Less)
-                        } else if subspaces_cmp.is_ge() && paths_cmp.is_ge() && times_cmp.is_ge() {
-                            Some(Ordering::Greater)
-                        } else {
-                            None
-                        }
-                    }
-                }
-            }
+        let cmp_subspaces = self.subspaces().partial_cmp(other.subspaces())?;
+        let cmp_paths = self.paths().partial_cmp(other.paths())?;
+        let cmp_times = self.times().partial_cmp(other.times())?;
+
+        if cmp_subspaces == Ordering::Equal
+            && cmp_paths == Ordering::Equal
+            && cmp_times == Ordering::Equal
+        {
+            return Some(Ordering::Equal);
+        } else if cmp_subspaces.is_le() && cmp_paths.is_le() && cmp_times.is_le() {
+            return Some(Ordering::Less);
+        } else if cmp_subspaces.is_ge() && cmp_paths.is_ge() && cmp_times.is_ge() {
+            return Some(Ordering::Greater);
+        } else {
+            return None;
         }
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LeastElement
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least() -> Self {
-        Self::new(
-            SubspaceRange::least(),
-            PathRange::least(),
-            TimeRange::least(),
-        )
-    }
-
-    fn is_least(&self) -> bool {
-        self.subspaces().is_empty() || self.paths().is_empty() || self.times().is_empty()
     }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> GreatestElement
     for Range3d<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: LeastElement,
 {
     fn greatest() -> Self {
         Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
@@ -290,40 +250,6 @@ where
 
     fn is_greatest(&self) -> bool {
         self.times().is_full() && self.subspaces().is_full() && self.paths().is_full()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LowerSemilattice
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        Self::new(
-            self.subspaces().greatest_lower_bound(other.subspaces()),
-            self.paths().greatest_lower_bound(other.paths()),
-            self.times().greatest_lower_bound(other.times()),
-        )
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> UpperSemilattice
-    for Range3d<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        if self.wdm_is_empty() {
-            other.clone()
-        } else if other.wdm_is_empty() {
-            self.clone()
-        } else {
-            Self::new(
-                self.subspaces().least_upper_bound(other.subspaces()),
-                self.paths().least_upper_bound(other.paths()),
-                self.times().least_upper_bound(other.times()),
-            )
-        }
     }
 }
 
@@ -339,8 +265,8 @@ where
         };
 
         let paths = match value.path().greater_but_not_prefixed() {
-            Some(succ) => WillowRange::from(value.path().clone()..succ),
-            None => WillowRange::from(value.path().clone()..),
+            Some(succ) => WillowRange::new_closed(value.path().clone(), succ),
+            None => WillowRange::new_open(value.path().clone()),
         };
 
         Self::new(subspaces, paths, value.times().clone())
@@ -356,7 +282,7 @@ where
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::singleton(&(6, Path::new(), Timestamp::from(9)));
+    /// let r = Range3d::<4, 4, 4, u8>::singleton(&(6, Path::new(), Timestamp::from(9)));
     ///
     /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
     /// assert!(!r.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
@@ -375,14 +301,14 @@ where
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: LeastElement,
 {
     /// Returns the `Range3d` which [includes](Grouping::wdm_includes) every [coordinate](Coordinatelike).
     ///
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let r = Range3d::<2, 2, 2, u8>::full();
+    /// let r = Range3d::<4, 4, 4, u8>::full();
     ///
     /// assert!(r.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
     /// assert!(r.wdm_includes(&(16, Path::new(), Timestamp::from(9))));
@@ -396,28 +322,14 @@ where
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// assert!(Range3d::<2, 2, 2, u8>::full().is_full());
-    /// assert!(!Range3d::<2, 2, 2, u8>::new(5..=8, .., ..Timestamp::from(17)).is_full());
+    /// assert!(Range3d::<4, 4, 4, TestSubspace>::full().is_full());
+    /// assert!(!Range3d::<4, 4, 4, TestSubspace>::new(
+    ///     SubspaceRange::new_open(Betty),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// ).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.is_greatest()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Hash for Range3d<MCL, MCC, MPL, S>
-where
-    S: Hash + Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        if self.is_least() {
-            255u8.hash(state);
-        } else if self.is_greatest() {
-            254u8.hash(state);
-        } else {
-            253u8.hash(state);
-            self.subspaces.hash(state);
-            self.paths.hash(state);
-            self.times.hash(state);
-        }
     }
 }

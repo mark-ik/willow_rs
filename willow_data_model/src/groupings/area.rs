@@ -1,18 +1,15 @@
 use core::cmp::min;
 use core::fmt::Debug;
-use core::hash::{self, Hash};
+use core::hash::Hash;
 use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
-use arbitrary::Arbitrary;
+use arbitrary::{Arbitrary, size_hint};
 
-use order_theory::{
-    GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
-    SuccessorExceptForGreatest, UpperSemilattice,
-};
+use order_theory::{GreatestElement, UpperSemilattice};
 
 use compact_u64::*;
-use ufotofu::{ConsumeAtLeastError, codec_prelude::*};
+use ufotofu::codec_prelude::*;
 
 use crate::paths::path_extends_path::*;
 use crate::prelude::*;
@@ -24,24 +21,24 @@ use crate::prelude::*;
 /// ```
 /// use willow_data_model::prelude::*;
 ///
-/// let a1 = Area::<2, 2, 2, u8>::new(None, Path::new(), ..Timestamp::from(17));
+/// let a1 = Area::<2, 2, 2, u8>::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
 ///
 /// assert!(a1.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
 /// assert_eq!(a1.subspace(), None);
 ///
-/// let a2 = Area::<2, 2, 2, u8>::new(Some(42), Path::new(), Timestamp::from(15)..);
+/// let a2 = Area::<2, 2, 2, u8>::new(Some(42), Path::new(), TimeRange::new_open(15.into()));
 /// assert_eq!(
 ///     a1.wdm_intersection(&a2),
-///     Area::<2, 2, 2, u8>::new(
+///     Ok(Area::<2, 2, 2, u8>::new(
 ///         Some(42),
 ///         Path::new(),
-///         Timestamp::from(15)..Timestamp::from(17),
-///     ),
+///         TimeRange::new_closed(15.into(), 17.into()),
+///     )),
 /// );
 /// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/#Area)
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct Area<const MCL: usize, const MCC: usize, const MPL: usize, S> {
     subspace: Option<S>,
@@ -55,19 +52,16 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a = Area::<2, 2, 2, u8>::new(None, Path::new(), ..Timestamp::from(17));
+    /// let a = Area::<2, 2, 2, u8>::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     ///
     /// assert!(a.wdm_includes(&(6, Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), None);
     /// ```
-    pub fn new<TR>(subspace: Option<S>, path: Path<MCL, MCC, MPL>, times: TR) -> Self
-    where
-        TR: Into<TimeRange>,
-    {
+    pub fn new(subspace: Option<S>, path: Path<MCL, MCC, MPL>, times: TimeRange) -> Self {
         Self {
             subspace,
             path,
-            times: times.into(),
+            times,
         }
     }
 
@@ -76,10 +70,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
+    /// let a1 = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     /// assert_eq!(a1.subspace(), Some(&17));
     ///
-    /// let a2 = Area::<2, 2, 2, u8>::new(None, Path::new(), ..Timestamp::from(17));
+    /// let a2 = Area::<2, 2, 2, u8>::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     /// assert_eq!(a2.subspace(), None);
     /// ```
     ///
@@ -93,7 +87,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     /// assert_eq!(a.path(), &Path::new());
     /// ```
     ///
@@ -107,8 +101,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
-    /// assert_eq!(a.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), TimeRange::new_closed(0.into(), 17.into()));
+    /// assert_eq!(a.times(), &WillowRange::from(TimeRange::new_closed(0.into(), 17.into())));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/#AreaTime).
@@ -139,14 +133,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a = Area::<2, 2, 2, u8>::new_subspace(17);
+    /// let a = Area::<2, 2, 2, u8>::new_subspace_area(17);
     ///
     /// assert!(a.wdm_includes(&(17, Path::new(), Timestamp::from(9))));
     /// assert!(!a.wdm_includes(&(18, Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), Some(&17));
     /// ```
-    pub fn new_subspace(subspace_id: S) -> Self {
-        Self::new(Some(subspace_id), Path::new(), ..)
+    pub fn new_subspace_area(subspace_id: S) -> Self {
+        Self::new(Some(subspace_id), Path::new(), TimeRange::full())
     }
 
     /// Turns an `&Area<MCL, MCC, MPL, S>` into an `Area<MCL, MCC, MPL, &S>`.
@@ -161,67 +155,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: Ord,
-{
-    /// Implements an unspecified total order on `Self`. This ordering does not reflect any semantic properties of the Willow data model; it is intended for usage in data structures which require totally order values to work.
-    pub fn nonsemantic_cmp(&self, other: &Self) -> Ordering {
-        self.times.nonsemantic_cmp(&other.times).then_with(|| {
-            self.subspace
-                .cmp(&other.subspace)
-                .then_with(|| self.path.cmp(&other.path))
-        })
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: PartialOrd,
-{
-    /// Implements an unspecified partial order on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
-    pub fn nonsemantic_partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.times.nonsemantic_partial_cmp(&other.times)? {
-            Ordering::Equal => match self.subspace.partial_cmp(&other.subspace)? {
-                Ordering::Equal => self.path.partial_cmp(&other.path),
-                other_ord => Some(other_ord),
-            },
-            other_ord => Some(other_ord),
-        }
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: PartialEq,
-{
-    /// Implements an unspecified equality relation on `Self`, which is compatible with the total ordering of `nonsemantic_cmp`.
-    pub fn nonsemantic_eq(&self, other: &Self) -> bool {
-        self.subspace == other.subspace
-            && self.times.nonsemantic_eq(&other.times)
-            && self.path == other.path
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
-where
-    S: hash::Hash,
-{
-    /// Hashes `self` in a way compatible with [`self.nonsemantic_cmp`](Area::nonsemantic_cmp): if two values compare as equal with that function, they have the same hash. Values which compare as equal according to the [`PartialEq`] impl of `Self` are allowed to have different hashes however, if they do not compare as equal according to `nonsemantic_cmp`.
-    pub fn nonsemantic_hash<H>(&self, state: &mut H)
-    where
-        H: hash::Hasher,
-    {
-        self.path().hash(state);
-        self.subspace().hash(state);
-        self.times().nonsemantic_hash(state);
-    }
-}
-
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Grouping<MCL, MCC, MPL, S>
     for Area<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialEq,
 {
     fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
     where
@@ -234,32 +171,32 @@ where
                 .unwrap_or(true)
             && coord.wdm_path().is_prefixed_by(self.path())
     }
-}
 
-/// An area is equal to another iff both include exactly the same values.
-///
-/// This implementation assumes that `S` is inhabited by more than one value.
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialEq<Self>
-    for Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn eq(&self, other: &Self) -> bool {
-        match (self.wdm_is_empty(), other.wdm_is_empty()) {
-            (true, true) => true,
-            (true, false) | (false, true) => false,
-            (false, false) => {
-                self.subspace() == other.subspace()
-                    && self.path() == other.path()
-                    && self.times() == other.times()
+    fn wdm_intersection(&self, other: &Self) -> Result<Self, EmptyGrouping>
+    where
+        S: Clone,
+    {
+        if self.path.is_related_to(other.path()) {
+            let times = self.times().intersection_willow_range(other.times())?;
+            let path = self.path().least_upper_bound(other.path());
+
+            match (self.subspace(), other.subspace()) {
+                (None, None) => Ok(Self::new(None, path, times)),
+                (Some(subspace), None) | (None, Some(subspace)) => {
+                    Ok(Area::new(Some(subspace.clone()), path, times))
+                }
+                (Some(self_subspace), Some(other_subspace)) => {
+                    if self_subspace == other_subspace {
+                        Ok(Area::new(Some(self_subspace.clone()), path, times))
+                    } else {
+                        return Err(EmptyGrouping);
+                    }
+                }
             }
+        } else {
+            return Err(EmptyGrouping);
         }
     }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Eq for Area<MCL, MCC, MPL, S> where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest
-{
 }
 
 /// An area is less than another iff all values included in the first are also included in the other.
@@ -268,32 +205,25 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Eq for Area<MCL, M
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> PartialOrd<Self>
     for Area<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialEq,
 {
     /// An area is less than another iff all values included in the first are also included in the other.
     ///
     /// This implementation assumes that `S` is inhabited by more than one value.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match (self.wdm_is_empty(), other.wdm_is_empty()) {
-            (true, true) => Some(Ordering::Equal),
-            (true, false) => Some(Ordering::Less),
-            (false, true) => Some(Ordering::Greater),
-            (false, false) => {
-                match (
-                    cmp_subspace(self.subspace(), other.subspace())?,
-                    other.path().prefix_cmp(self.path())?,
-                    self.times().partial_cmp(other.times())?,
-                ) {
-                    (Ordering::Equal, Ordering::Equal, Ordering::Equal) => Some(Ordering::Equal),
-                    (subspaces_cmp, paths_cmp, times_cmp) => {
-                        if subspaces_cmp.is_le() && paths_cmp.is_le() && times_cmp.is_le() {
-                            Some(Ordering::Less)
-                        } else if subspaces_cmp.is_ge() && paths_cmp.is_ge() && times_cmp.is_ge() {
-                            Some(Ordering::Greater)
-                        } else {
-                            None
-                        }
-                    }
+        match (
+            cmp_subspace(self.subspace(), other.subspace())?,
+            other.path().prefix_cmp(self.path())?,
+            self.times().partial_cmp(other.times())?,
+        ) {
+            (Ordering::Equal, Ordering::Equal, Ordering::Equal) => Some(Ordering::Equal),
+            (subspaces_cmp, paths_cmp, times_cmp) => {
+                if subspaces_cmp.is_le() && paths_cmp.is_le() && times_cmp.is_le() {
+                    Some(Ordering::Less)
+                } else if subspaces_cmp.is_ge() && paths_cmp.is_ge() && times_cmp.is_ge() {
+                    Some(Ordering::Greater)
+                } else {
+                    None
                 }
             }
         }
@@ -315,24 +245,10 @@ fn cmp_subspace<S: PartialEq>(s1: Option<&S>, s2: Option<&S>) -> Option<Ordering
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LeastElement
-    for Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least() -> Self {
-        Self::new(None, Path::new(), TimeRange::least())
-    }
-
-    fn is_least(&self) -> bool {
-        self.times().is_empty()
-    }
-}
-
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> GreatestElement
     for Area<MCL, MCC, MPL, S>
 where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialOrd,
 {
     fn greatest() -> Self {
         Self::new(None, Path::new(), TimeRange::full())
@@ -343,82 +259,16 @@ where
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> LowerSemilattice
-    for Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        let subspace = match (self.subspace(), other.subspace()) {
-            (None, None) => None,
-            (Some(s), None) | (None, Some(s)) => Some(s.clone()),
-            (Some(s1), Some(s2)) => {
-                if s1 == s2 {
-                    Some(s1.clone())
-                } else {
-                    return Self::least();
-                }
-            }
-        };
-
-        let path = match self.path().prefix_cmp(other.path()) {
-            Some(Ordering::Greater) | Some(Ordering::Equal) => self.path().clone(),
-            Some(Ordering::Less) => other.path().clone(),
-            None => return Self::least(),
-        };
-
-        Self::new(
-            subspace,
-            path,
-            self.times().greatest_lower_bound(other.times()),
-        )
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> UpperSemilattice
-    for Area<MCL, MCC, MPL, S>
-where
-    S: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        if self.wdm_is_empty() {
-            other.clone()
-        } else if other.wdm_is_empty() {
-            self.clone()
-        } else {
-            let subspace = match (self.subspace(), other.subspace()) {
-                (None, None) => None,
-                (Some(_), None) | (None, Some(_)) => None,
-                (Some(s1), Some(s2)) => {
-                    if s1 == s2 {
-                        Some(s1.clone())
-                    } else {
-                        None
-                    }
-                }
-            };
-
-            let path = self.path().longest_common_prefix(other.path());
-
-            Self::new(
-                subspace,
-                path,
-                self.times().least_upper_bound(other.times()),
-            )
-        }
-    }
-}
-
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL, S>
 where
-    S: Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    S: PartialEq,
 {
     /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) could possibly cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
     ///
     /// ```
     /// use willow_data_model::prelude::*;
     ///
-    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::<2, 2, 2, u8>::new(Some(17), Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     ///
     /// assert!(a.admits_pruning_by(&(17, Path::new(), Timestamp::from(9))));
     /// assert!(!a.admits_pruning_by(&(18, Path::new(), Timestamp::from(9))));
@@ -466,28 +316,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(Area::<2, 2, 2, u8>::full().is_full());
-    /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), ..Timestamp::from(17)).is_full());
+    /// assert!(!Area::<2, 2, 2, u8>::new(Some(17), Path::new(), TimeRange::new_closed(0.into(), 17.into())).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.subspace().is_none() && self.path.is_empty() && self.times.is_full()
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Hash for Area<MCL, MCC, MPL, S>
-where
-    S: Hash + Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
-{
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        if self.is_least() {
-            255u8.hash(state);
-        } else if self.is_greatest() {
-            254u8.hash(state);
-        } else {
-            253u8.hash(state);
-            self.subspace.hash(state);
-            self.path.hash(state);
-            self.times.hash(state);
-        }
     }
 }
 
@@ -510,13 +342,6 @@ where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         debug_assert!(self.can_be_encoded_relative_to(rel));
-
-        if self.times.is_empty() {
-            return Ok(consumer
-                .bulk_consume_full_slice(&[0b0011_0000, 0, 0, 0])
-                .await
-                .map_err(ConsumeAtLeastError::into_reason)?);
-        }
 
         let self_times_start = u64::from(*self.times().start());
         let self_times_end = self.times().end().map(|t| u64::from(*t));
@@ -592,21 +417,7 @@ where
 
     /// Returns `true` iff `rel` includes `self`.
     fn can_be_encoded_relative_to(&self, rel: &Area<MCL, MCC, MPL, S>) -> bool {
-        if self.times.is_empty() {
-            return true;
-        }
-
-        let subspace_included = match rel.subspace() {
-            None => true,
-            Some(rel_subspace_id) => match self.subspace() {
-                None => false,
-                Some(self_subspace_id) => self_subspace_id == rel_subspace_id,
-            },
-        };
-
-        return subspace_included
-            && self.path().is_prefixed_by(rel.path())
-            && rel.times().includes_range(self.times());
+        rel.wdm_includes_grouping(self)
     }
 }
 
@@ -656,10 +467,6 @@ where
     S: PartialEq + EncodableKnownLength,
 {
     fn len_of_relative_encoding(&self, rel: &Area<MCL, MCC, MPL, S>) -> usize {
-        if self.times.is_empty() {
-            return 4;
-        }
-
         let mut encoding_len = 1; // The header byte.
 
         let self_times_start = u64::from(*self.times().start());
@@ -860,7 +667,8 @@ where
         (Some(end), end_diff)
     };
 
-    let times = WillowRange::new(Timestamp::from(start), end.map(Timestamp::from));
+    let times = WillowRange::try_new(Timestamp::from(start), end.map(Timestamp::from))
+        .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
     let path = if CANONIC {
         decode_path_extends_path_canonic(rel.path(), producer)
@@ -872,13 +680,7 @@ where
             .map_err(|err| err.map_other(|_| Blame::TheirFault))?
     };
 
-    if times.is_empty() {
-        if header != 0b0011_0000 || start_diff != 0 || end_diff != 0 || path != *rel.path() {
-            return Err(DecodeError::Other(Blame::TheirFault));
-        }
-    }
-
-    if !rel.times().includes_range(&times) {
+    if !rel.times().includes_willow_range(&times) {
         return Err(DecodeError::Other(Blame::TheirFault));
     }
 
@@ -910,7 +712,7 @@ where
         .unwrap_or_else(|_| reference.path().clone());
 
     let times_candidate = TimeRange::arbitrary(u)?;
-    let times = if reference.times().includes_range(&times_candidate) {
+    let times = if reference.times().includes_willow_range(&times_candidate) {
         times_candidate
     } else {
         reference.times().clone()

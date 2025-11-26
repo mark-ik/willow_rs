@@ -1,12 +1,11 @@
-use core::cmp::Ordering;
 use core::hash::Hash;
-use std::thread::AccessError;
+
+use signature::Verifier;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
 use compact_u64::*;
-use order_theory::{PredecessorExceptForLeast, SuccessorExceptForGreatest};
 use ufotofu::codec_prelude::*;
 
 use willow_data_model::prelude::*;
@@ -42,7 +41,7 @@ pub struct CommunalGenesis<NamespacePublicKey, UserPublicKey> {
 /// /// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub struct OwnedGenesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
+pub struct OwnedGenesis<NamespacePublicKey, NamespaceSignature, UserPublicKey> {
     /// The [access_mode](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_access_mode) of the capability.
     pub access_mode: AccessMode,
     /// The [namespace_key](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_namespace) of the capability.
@@ -58,15 +57,15 @@ pub struct OwnedGenesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
 /// Selling England by the pound.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub enum Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
+pub enum Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey> {
     /// All non-[delegation](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_delegations) information of a [communal capability](https://willowprotocol.org/specs/meadowcap/index.html#CommunalCapability).
     Communal(CommunalGenesis<NamespacePublicKey, UserPublicKey>),
     /// All non-[delegation](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations) information of a [communal capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability).
-    Owned(OwnedGenesis<NamespacePublicKey, UserPublicKey, NamespaceSignature>),
+    Owned(OwnedGenesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>),
 }
 
-impl<NamespacePublicKey, UserPublicKey, NamespaceSignature>
-    Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature>
+impl<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+    Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>
 {
     /// Returns the access mode of the capability.
     pub fn access_mode(&self) -> AccessMode {
@@ -98,10 +97,60 @@ impl<NamespacePublicKey, UserPublicKey, NamespaceSignature>
     }
 }
 
+impl<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+    Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+where
+    UserPublicKey: Clone,
+{
+    fn granted_area<const MCL: usize, const MCC: usize, const MPL: usize>(
+        &self,
+    ) -> Area<MCL, MCC, MPL, UserPublicKey> {
+        match self {
+            Genesis::Communal(comcap) => Area::new_subspace_area(comcap.user_key.clone()),
+            Genesis::Owned(_) => Area::full(),
+        }
+    }
+}
+
+impl<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+    Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+where
+    NamespacePublicKey: Verifier<NamespaceSignature>,
+    UserPublicKey: EncodableKnownLength,
+{
+    pub fn is_valid(&self) -> bool {
+        match self {
+            Genesis::Communal(_) => true,
+            Genesis::Owned(OwnedGenesis {
+                access_mode,
+                namespace_key,
+                user_key,
+                initial_authorisation,
+            }) => {
+                let mut data_to_sign = Vec::with_capacity(1 + user_key.len_of_encoding());
+                data_to_sign.push(if access_mode == &AccessMode::Read {
+                    2
+                } else {
+                    3
+                });
+
+                pollster::block_on(async {
+                    user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
+                        .expect("user_key.len_of_encoding() should have been accurate, so the slice should have been sufficiently large.");
+                });
+
+                return namespace_key
+                    .verify(&data_to_sign[..], initial_authorisation)
+                    .is_ok();
+            }
+        }
+    }
+}
+
 /// The information describing a single delegation of a capability.
 ///
 /// Specification: [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_delegations) and [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations) (both are identical data types).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct Delegation<
     const MCL: usize,
@@ -116,74 +165,6 @@ pub struct Delegation<
     pub user: UserPublicKey,
     /// A signature by the previous recipient of the capability, authorising the delegation.
     pub signature: UserSignature,
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, UserPublicKey, UserSignature> PartialEq
-    for Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>
-where
-    UserPublicKey: PartialEq,
-    UserSignature: PartialEq,
-{
-    fn eq(&self, other: &Self) -> bool {
-        self.area.nonsemantic_eq(&other.area)
-            && self.user == other.user
-            && self.signature == other.signature
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, UserPublicKey, UserSignature> Eq
-    for Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>
-where
-    UserPublicKey: Eq,
-    UserSignature: Eq,
-{
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, UserPublicKey, UserSignature> PartialOrd
-    for Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>
-where
-    UserPublicKey: PartialOrd,
-    UserSignature: PartialOrd,
-{
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.area.nonsemantic_partial_cmp(&other.area) {
-            Some(Ordering::Equal) => {}
-            ord => return ord,
-        }
-        match self.user.partial_cmp(&other.user) {
-            Some(Ordering::Equal) => {}
-            ord => return ord,
-        }
-        self.signature.partial_cmp(&other.signature)
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, UserPublicKey, UserSignature> Ord
-    for Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>
-where
-    UserPublicKey: Ord,
-    UserSignature: Ord,
-{
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.area.nonsemantic_cmp(&other.area).then_with(|| {
-            self.user
-                .cmp(&other.user)
-                .then_with(|| self.signature.cmp(&other.signature))
-        })
-    }
-}
-
-impl<const MCL: usize, const MCC: usize, const MPL: usize, UserPublicKey, UserSignature> Hash
-    for Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>
-where
-    UserPublicKey: Hash,
-    UserSignature: Hash,
-{
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.area.nonsemantic_hash(state);
-        self.user.hash(state);
-        self.signature.hash(state);
-    }
 }
 
 /// An error indicating that an operation would create an invalid capability.
@@ -202,7 +183,7 @@ impl core::error::Error for InvalidCapability {}
 /// Our internal representation of a capability that must not necessarily be valid.
 ///
 /// This type *does* enforce that each delegation is contained in the prior granted area.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct RawCapability<
     const MCL: usize,
     const MCC: usize,
@@ -212,7 +193,7 @@ pub(crate) struct RawCapability<
     UserPublicKey,
     UserSignature,
 > {
-    pub genesis: Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature>,
+    pub genesis: Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>,
     pub delegations: Vec<Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>>,
 }
 
@@ -261,7 +242,7 @@ impl<
     }
 
     /// Returns the [`Genesis`] of this capability.
-    pub fn genesis(&self) -> &Genesis<NamespacePublicKey, UserPublicKey, NamespaceSignature> {
+    pub fn genesis(&self) -> &Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey> {
         &self.genesis
     }
 
@@ -320,22 +301,12 @@ impl<
     UserSignature,
 > RawCapability<MCL, MCC, MPL, NamespacePublicKey, NamespaceSignature, UserPublicKey, UserSignature>
 where
-    UserPublicKey: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    UserPublicKey: PartialEq,
 {
-    pub fn granted_area(&self) -> Area<MCL, MCC, MPL, UserPublicKey> {
-        match self.granted_area_ref() {
-            Some(area) => area.clone(),
-            None => match &self.genesis {
-                Genesis::Communal(comcap) => Area::new_subspace(comcap.user_key.clone()),
-                Genesis::Owned(_) => Area::full(),
-            },
-        }
-    }
-
     /// Returns whether the given area is contained in the [granted area](PossiblyValidWriteCapability::granted_area_ref) of this capability.
     pub fn includes_area(&self, area: &Area<MCL, MCC, MPL, UserPublicKey>) -> bool {
         match self.granted_area_ref() {
-            Some(area) => area.wdm_includes_grouping(area),
+            Some(granted_area) => granted_area.wdm_includes_grouping(area),
             None => match &self.genesis {
                 Genesis::Communal(comcap) => Some(&comcap.user_key) == area.subspace(),
                 Genesis::Owned(_) => true,
@@ -375,7 +346,27 @@ impl<
     UserSignature,
 > RawCapability<MCL, MCC, MPL, NamespacePublicKey, NamespaceSignature, UserPublicKey, UserSignature>
 where
-    UserPublicKey: Clone + Ord + PredecessorExceptForLeast + SuccessorExceptForGreatest,
+    UserPublicKey: Clone,
+{
+    pub fn granted_area(&self) -> Area<MCL, MCC, MPL, UserPublicKey> {
+        match self.granted_area_ref() {
+            Some(area) => area.clone(),
+            None => self.genesis.granted_area(),
+        }
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> RawCapability<MCL, MCC, MPL, NamespacePublicKey, NamespaceSignature, UserPublicKey, UserSignature>
+where
+    UserPublicKey: PartialEq,
     NamespacePublicKey: PartialEq,
 {
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
@@ -405,19 +396,208 @@ impl<
     NamespaceSignature,
     UserPublicKey,
     UserSignature,
->
-    RawCapability<
-        MCL,
-        MCC,
-        MPL,
-        NamespacePublicKey,
-        NamespaceSignature,
-        UserPublicKey,
-        UserSignature,
-    >
+> RawCapability<MCL, MCC, MPL, NamespacePublicKey, NamespaceSignature, UserPublicKey, UserSignature>
+where
+    NamespacePublicKey: Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: EncodableKnownLength,
+    UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: EncodableKnownLength,
 {
     pub fn is_valid(&self) -> bool {
-        todo!()
+        if !self.genesis.is_valid() {
+            return false;
+        }
+
+        match self.delegations.get(0) {
+            None => return true,
+            Some(first_delegation) => match self.validate_first_delegation(first_delegation) {
+                Err(InvalidCapability) => return false,
+                Ok((mut prev_area, mut prev_signature, mut prev_receiver)) => {
+                    for delegation in self.delegations[1..].iter() {
+                        match Self::validate_non_first_delegation(
+                            delegation,
+                            &prev_area,
+                            &prev_signature,
+                            &prev_receiver,
+                        ) {
+                            Ok((new_area, new_signature, new_receiver)) => {
+                                prev_area = new_area;
+                                prev_signature = new_signature;
+                                prev_receiver = new_receiver;
+                            }
+                            Err(InvalidCapability) => return false,
+                        }
+                    }
+
+                    return true;
+                }
+            },
+        }
+    }
+
+    /// When calling this on a valid capability and this returns Ok(()), self is guaranteed to stay valid.
+    pub fn try_append_delegation_checking_validity(
+        &mut self,
+        new_delegation: Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) -> Result<(), InvalidCapability> {
+        if self.includes_area(&new_delegation.area) {
+            match self.delegations.last() {
+                None => {
+                    self.validate_first_delegation(&new_delegation)?;
+                }
+                Some(prev_delegation) => {
+                    Self::validate_non_first_delegation(
+                        &new_delegation,
+                        &prev_delegation.area.as_ref_subspace(),
+                        &prev_delegation.signature,
+                        &prev_delegation.user,
+                    )?;
+                }
+            }
+
+            self.delegations.push(new_delegation);
+            Ok(())
+        } else {
+            Err(InvalidCapability)
+        }
+    }
+
+    fn validate_first_delegation<'dele>(
+        &self,
+        first_delegation: &'dele Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+    ) -> Result<
+        (
+            Area<MCL, MCC, MPL, &'dele UserPublicKey>,
+            &'dele UserSignature,
+            &'dele UserPublicKey,
+        ),
+        InvalidCapability,
+    > {
+        Ok(match self.genesis() {
+            Genesis::Communal(CommunalGenesis {
+                access_mode,
+                namespace_key,
+                user_key,
+            }) => {
+                let initial_area = Area::new_subspace_area(user_key);
+
+                let delegation_area = first_delegation.area.as_ref_subspace();
+
+                let mut handover = Vec::with_capacity(
+                    1 + namespace_key.len_of_encoding()
+                        + delegation_area.len_of_relative_encoding(&initial_area)
+                        + user_key.len_of_encoding(),
+                );
+
+                handover.push(if access_mode == &AccessMode::Read {
+                    0
+                } else {
+                    1
+                });
+
+                pollster::block_on(async {
+                    let mut con = (&mut handover[1..]).into_consumer();
+
+                    con.consume_encoded(namespace_key).await.unwrap();
+                    con.consume_relative_encoded(&delegation_area, &initial_area)
+                        .await
+                        .unwrap();
+                    con.consume_encoded(user_key).await.unwrap();
+                });
+
+                if user_key
+                    .verify(&handover, &first_delegation.signature)
+                    .is_ok()
+                {
+                    (
+                        delegation_area,
+                        &first_delegation.signature,
+                        &first_delegation.user,
+                    )
+                } else {
+                    return Err(InvalidCapability);
+                }
+            }
+            Genesis::Owned(OwnedGenesis {
+                user_key,
+                initial_authorisation,
+                ..
+            }) => {
+                let initial_area = Area::full();
+
+                let mut handover = Vec::with_capacity(
+                    first_delegation
+                        .area
+                        .len_of_relative_encoding(&initial_area)
+                        + initial_authorisation.len_of_encoding()
+                        + first_delegation.user.len_of_encoding(),
+                );
+
+                pollster::block_on(async {
+                    let mut con = (&mut handover[..]).into_consumer();
+
+                    con.consume_relative_encoded(&first_delegation.area, &initial_area)
+                        .await
+                        .unwrap();
+                    con.consume_encoded(initial_authorisation).await.unwrap();
+                    con.consume_encoded(&first_delegation.user).await.unwrap();
+                });
+
+                if user_key
+                    .verify(&handover, &first_delegation.signature)
+                    .is_ok()
+                {
+                    (
+                        first_delegation.area.as_ref_subspace(),
+                        &first_delegation.signature,
+                        &first_delegation.user,
+                    )
+                } else {
+                    return Err(InvalidCapability);
+                }
+            }
+        })
+    }
+
+    fn validate_non_first_delegation<'dele>(
+        delegation: &'dele Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>,
+        prev_area: &Area<MCL, MCC, MPL, &'dele UserPublicKey>,
+        prev_signature: &'dele UserSignature,
+        prev_receiver: &'dele UserPublicKey,
+    ) -> Result<
+        (
+            Area<MCL, MCC, MPL, &'dele UserPublicKey>,
+            &'dele UserSignature,
+            &'dele UserPublicKey,
+        ),
+        InvalidCapability,
+    > {
+        let current_area = delegation.area.as_ref_subspace();
+
+        let mut handover = Vec::with_capacity(
+            current_area.len_of_relative_encoding(prev_area)
+                + prev_signature.len_of_encoding()
+                + delegation.user.len_of_encoding(),
+        );
+
+        pollster::block_on(async {
+            let mut con = (&mut handover[..]).into_consumer();
+
+            con.consume_relative_encoded(&current_area, prev_area)
+                .await
+                .unwrap();
+            con.consume_encoded(prev_signature).await.unwrap();
+            con.consume_encoded(&delegation.user).await.unwrap();
+        });
+
+        if prev_receiver
+            .verify(&handover, &delegation.signature)
+            .is_ok()
+        {
+            return Ok((current_area, &delegation.signature, &delegation.user));
+        } else {
+            return Err(InvalidCapability);
+        }
     }
 }
 
@@ -443,7 +623,7 @@ impl<
 where
     NamespacePublicKey: Encodable,
     NamespaceSignature: Encodable,
-    UserPublicKey: Encodable + Eq + Clone,
+    UserPublicKey: Encodable + PartialEq + Clone,
     UserSignature: Encodable,
 {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
@@ -473,7 +653,7 @@ where
                 consumer.consume_encoded(namespace_key).await?;
                 consumer.consume_encoded(user_key).await?;
 
-                Area::new_subspace(user_key)
+                Area::new_subspace_area(user_key)
             }
             Genesis::Owned(OwnedGenesis {
                 namespace_key,
@@ -496,12 +676,6 @@ where
         for delegation in self.delegations.iter() {
             current_area = delegation.area.as_ref_subspace();
 
-            println!(
-                "about to encode area_in_area. current: {:?}, prev: {:?}",
-                (current_area.path(), current_area.times()),
-                (prev_area.path(), prev_area.times())
-            );
-
             consumer
                 .consume_relative_encoded(&current_area, &prev_area)
                 .await?;
@@ -514,113 +688,6 @@ where
         Ok(())
     }
 }
-
-// #[test]
-// fn test_bar() {
-//     pollster::block_on(async {
-//         let cap: RawCapability<
-//             4,
-//             4,
-//             4,
-//             TestNamespace,
-//             TestNamespaceSignature,
-//             TestSubspace,
-//             TestSubspaceSignature,
-//         > = RawCapability {
-//             genesis: Genesis::Communal(CommunalGenesis {
-//                 access_mode: AccessMode::Write,
-//                 namespace_key: Project,
-//                 user_key: Dalton,
-//             }),
-//             delegations: vec![
-//                 Delegation {
-//                     area: Area::new(Some(Dalton), Path::new(), Timestamp::from(0)..),
-//                     user: Dalton,
-//                     signature: DaltonSignature,
-//                 },
-//                 Delegation {
-//                     area: Area::new(
-//                         Some(Dalton),
-//                         Path::from_slice(&[]).unwrap(),
-//                         Timestamp::from(2)..Timestamp::from(0),
-//                     ),
-//                     user: Alfie,
-//                     signature: AlfieSignature,
-//                 },
-//             ],
-//         };
-
-//         let mut consumer = vec![].into_consumer();
-
-//         let mut header = 0u8;
-
-//         if cap.is_owned() {
-//             header |= 0b1000_0000;
-//         }
-//         if cap.access_mode() == AccessMode::Write {
-//             header |= 0b0100_0000;
-//         }
-
-//         let delegations_length = cap.delegations.len() as u64;
-//         write_tag(&mut header, 6, 2, delegations_length);
-
-//         consumer.consume_item(header).await.unwrap();
-
-//         let mut prev_area = match cap.genesis() {
-//             Genesis::Communal(CommunalGenesis {
-//                 namespace_key,
-//                 user_key,
-//                 ..
-//             }) => {
-//                 consumer.consume_encoded(namespace_key).await.unwrap();
-//                 consumer.consume_encoded(user_key).await.unwrap();
-
-//                 Area::new_subspace(user_key)
-//             }
-//             Genesis::Owned(OwnedGenesis {
-//                 namespace_key,
-//                 user_key,
-//                 initial_authorisation,
-//                 ..
-//             }) => {
-//                 consumer.consume_encoded(namespace_key).await.unwrap();
-//                 consumer.consume_encoded(user_key).await.unwrap();
-//                 consumer.consume_encoded(initial_authorisation).await.unwrap();
-
-//                 Area::full()
-//             }
-//         };
-
-//         cu64_encode(delegations_length, 6, &mut consumer).await.unwrap();
-
-//         let mut current_area;
-
-//         for delegation in cap.delegations.iter() {
-//             current_area = delegation.area.as_ref_subspace();
-
-//             println!(
-//                 "about to encode area_in_area. current: {:?}, prev: {:?}",
-//                 (current_area.path(), current_area.times()),
-//                 (prev_area.path(), prev_area.times())
-//             );
-
-//             debug_assert!(current_area.can_be_encoded_relative_to(&prev_area));
-
-//             consumer
-//                 .consume_relative_encoded(&current_area, &prev_area)
-//                 .await.unwrap();
-//             consumer.consume_encoded(&delegation.user).await.unwrap();
-//             consumer.consume_encoded(&delegation.signature).await.unwrap();
-
-//             println!("loop prev_area: {:?} current_area: {:?}", prev_area, current_area);
-//             println!("loop done {:?}", consumer);
-
-//             prev_area = current_area;
-//         }
-
-//         println!("done {:?}", consumer);
-//     });
-// }
 
 impl<
     const MCL: usize,
@@ -643,7 +710,7 @@ impl<
 where
     NamespacePublicKey: EncodableKnownLength,
     NamespaceSignature: EncodableKnownLength,
-    UserPublicKey: EncodableKnownLength + Eq + Clone,
+    UserPublicKey: EncodableKnownLength + PartialEq + Clone,
     UserSignature: EncodableKnownLength,
 {
     fn len_of_encoding(&self) -> usize {
@@ -658,7 +725,7 @@ where
                 len += namespace_key.len_of_encoding();
                 len += user_key.len_of_encoding();
 
-                Area::new_subspace(user_key)
+                Area::new_subspace_area(user_key)
             }
             Genesis::Owned(OwnedGenesis {
                 namespace_key,
@@ -714,7 +781,7 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorReason = Blame;
@@ -756,7 +823,7 @@ where
                     namespace_key,
                     user_key: user_key.clone(),
                 }),
-                Area::new_subspace(user_key),
+                Area::new_subspace_area(user_key),
             )
         };
 
@@ -792,98 +859,6 @@ where
     }
 }
 
-// #[test]
-// fn test_foo() {
-//     pollster::block_on(async {
-//         let mut producer =
-//             producer::clone_from_slice(&[66, 2, 3, 96, 0, 0, 3, 3, 48, 0, 0, 0, 0, 0]);
-
-//         let header = producer.produce_item().await.unwrap();
-
-//         let owned = header & 0b1000_0000 > 0;
-
-//         let access_mode = if header & 0b0100_0000 > 0 {
-//             AccessMode::Write
-//         } else {
-//             AccessMode::Read
-//         };
-
-//         let namespace_key: TestNamespace = producer.produce_decoded_canonic().await.unwrap();
-//         let user_key: TestSubspace = producer.produce_decoded_canonic().await.unwrap();
-
-//         let (genesis, initial_area) = if owned {
-//             (
-//                 Genesis::Owned(OwnedGenesis {
-//                     access_mode,
-//                     namespace_key,
-//                     user_key,
-//                     initial_authorisation: producer.produce_decoded_canonic().await.unwrap(),
-//                 }),
-//                 Area::full(),
-//             )
-//         } else {
-//             (
-//                 Genesis::Communal(CommunalGenesis {
-//                     access_mode,
-//                     namespace_key,
-//                     user_key: user_key.clone(),
-//                 }),
-//                 Area::new_subspace(user_key),
-//             )
-//         };
-
-//         let delegations_length = cu64_decode(header, 6, 2, &mut producer)
-//             .await
-//             .map_err(|err| err.map_other(|_| Blame::TheirFault))
-//             .unwrap();
-
-//         let mut delegations = Vec::new();
-
-//         for i in 0..delegations_length as usize {
-//             println!("area {i} of {delegations_length}");
-//             println!("bytes left: {:?}", producer.remaining());
-//             println!("prev area: {:?}", delegations
-//                         .last()
-//                         .map(|del_ref: &Delegation<4, 4, 4, _, _>| &del_ref.area)
-//                         .unwrap_or(&initial_area));
-//             let area = producer
-//                 .produce_relative_decoded(
-//                     delegations
-//                         .last()
-//                         .map(|del_ref: &Delegation<4, 4, 4, _, _>| &del_ref.area)
-//                         .unwrap_or(&initial_area),
-//                 )
-//                 .await
-//                 .unwrap();
-//             let user = producer.produce_decoded_canonic().await.unwrap();
-//             let signature = producer.produce_decoded_canonic().await.unwrap();
-
-//             delegations.push(Delegation {
-//                 area,
-//                 user,
-//                 signature,
-//             });
-//         }
-
-//         println!("after loop: bytes left: {:?}", producer.remaining());
-
-//         let decoded: RawCapability<
-//             4,
-//             4,
-//             4,
-//             TestNamespace,
-//             TestNamespaceSignature,
-//             TestSubspace,
-//             TestSubspaceSignature,
-//         > = RawCapability {
-//             genesis,
-//             delegations,
-//         };
-
-//         println!("done {:?}", decoded);
-//     });
-// }
-
 /// Implements decoding according to the [encode_mc_capability](https://willowprotocol.org/specs/encodings/index.html#encode_mc_capability) encoding function. **Does not check the validity** of the decoded capability.
 impl<
     const MCL: usize,
@@ -906,7 +881,7 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + Eq,
+    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
 {
     type ErrorCanonic = Blame;
@@ -948,7 +923,7 @@ where
                     namespace_key,
                     user_key: user_key.clone(),
                 }),
-                Area::new_subspace(user_key),
+                Area::new_subspace_area(user_key),
             )
         };
 
@@ -1012,16 +987,16 @@ where
 {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let genesis =
-            Genesis::<NamespacePublicKey, UserPublicKey, NamespaceSignature>::arbitrary(u)?;
+            Genesis::<NamespacePublicKey, NamespaceSignature, UserPublicKey>::arbitrary(u)?;
 
-        let delegation_count = usize::arbitrary(u)? % 3;
+        let delegation_count = usize::arbitrary(u)? % 8;
         let mut delegations = Vec::with_capacity(delegation_count);
 
         if delegation_count > 0 {
             let area = match &genesis {
                 Genesis::Owned(_) => Area::full(),
                 Genesis::Communal(CommunalGenesis { user_key, .. }) => {
-                    Area::new_subspace(user_key.clone())
+                    Area::new_subspace_area(user_key.clone())
                 }
             };
 

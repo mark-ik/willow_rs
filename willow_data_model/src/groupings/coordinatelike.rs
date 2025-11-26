@@ -44,12 +44,12 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_eq(&([7; 32], Path::<4, 4, 4>::new(), 25.into()))
+    ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_eq(&(Alfie, Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// assert!(
-    ///     !([7; 32], Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_eq(&([8; 32], Path::<4, 4, 4>::new(), 25.into()))
+    ///     !(Alfie, Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_eq(&(Betty, Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// ```
     fn wdm_coordinate_eq<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
@@ -68,12 +68,12 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     !([7; 32], Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_ne(&([7; 32], Path::<4, 4, 4>::new(), 25.into()))
+    ///     !(Alfie, Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_ne(&(Alfie, Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// assert!(
-    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
-    ///     .wdm_coordinate_ne(&([8; 32], Path::<4, 4, 4>::new(), 25.into()))
+    ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
+    ///     .wdm_coordinate_ne(&(Betty, Path::<4, 4, 4>::new(), 25.into()))
     /// );
     /// ```
     fn wdm_coordinate_ne<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
@@ -90,15 +90,23 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     ([7; 32], Path::<4, 4, 4>::new(), 8.into())
+    ///     (Alfie, Path::<4, 4, 4>::new(), 8.into())
     ///     .wdm_is_in(
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(17))
+    ///         &Range3d::<4, 4, 4, TestSubspace>::new(
+    ///             SubspaceRange::new_open(Alfie),
+    ///             PathRange::full(),
+    ///             TimeRange::new_closed(0.into(), 17.into()),
+    ///         )
     ///     )
     /// );
     /// assert!(
-    ///     !([7; 32], Path::<4, 4, 4>::new(), 52.into())
+    ///     !(Alfie, Path::<4, 4, 4>::new(), 52.into())
     ///     .wdm_is_in(
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(17))
+    ///         &Range3d::<4, 4, 4, TestSubspace>::new(
+    ///             SubspaceRange::new_open(Alfie),
+    ///             PathRange::full(),
+    ///             TimeRange::new_closed(0.into(), 17.into()),
+    ///         )
     ///     )
     /// );
     /// ```
@@ -115,24 +123,18 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// use willow_data_model::prelude::*;
     ///
     /// assert!(
-    ///     ([7; 32], Path::<4, 4, 4>::new(), 25.into())
+    ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_is_in_intersection(
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
-    ///     )
-    /// );
-    /// assert!(
-    ///     !([7; 32], Path::<4, 4, 4>::new(), 30.into())
-    ///     .wdm_is_in_intersection(
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
-    ///     )
-    /// );
-    /// assert!(
-    ///     !([7; 32], Path::<4, 4, 4>::new(), 14.into())
-    ///     .wdm_is_in_intersection(
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., Timestamp::from(17)..),
-    ///         &Range3d::<4, 4, 4, [u8; 32]>::new([7; 32].., .., ..Timestamp::from(28)),
+    ///         &Range3d::<4, 4, 4, TestSubspace>::new(
+    ///             SubspaceRange::new_open(Alfie),
+    ///             PathRange::full(),
+    ///             TimeRange::new_open(17.into()),
+    ///         ),
+    ///         &Range3d::<4, 4, 4, TestSubspace>::new(
+    ///             SubspaceRange::new_open(Alfie),
+    ///             PathRange::full(),
+    ///             TimeRange::new_closed(0.into(), 28.into()),
+    ///         ),
     ///     )
     /// );
     /// ```
