@@ -8,7 +8,13 @@ repository = "https://codeberg.org/worm-blossom/willow_rs"
 homepage = "https://willowprotocol.org/rust/"
 
 [features]
-dev = ["dep:arbitrary", "dep:signature", "std", "ufotofu/dev", "compact_u64/dev"]
+dev = [
+    "dep:arbitrary",
+    "dep:signature",
+    "std",
+    "ufotofu/dev",
+    "compact_u64/dev",
+]
 std = ["hifitime/std"]
 
 [dependencies]
@@ -32,5 +38,5 @@ pollster = "0.4.0"
 # document all features
 all-features = true
 
-[lints.rust]
-missing_docs = "warn"
+[lints]
+workspace = true
