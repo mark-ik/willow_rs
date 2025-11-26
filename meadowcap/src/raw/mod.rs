@@ -1,3 +1,6 @@
+//! Lower-level details of Meadowcap.
+//!
+//! In particular, this module allows working with capabilities that are not guaranteed to be [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
 use core::hash::Hash;
 
 use signature::Verifier;
@@ -38,7 +41,7 @@ pub struct CommunalGenesis<NamespacePublicKey, UserPublicKey> {
     pub user_key: UserPublicKey,
 }
 
-/// /// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
+/// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct OwnedGenesis<NamespacePublicKey, NamespaceSignature, UserPublicKey> {
@@ -118,6 +121,7 @@ where
     NamespacePublicKey: Verifier<NamespaceSignature>,
     UserPublicKey: EncodableKnownLength,
 {
+    /// Returns whether this genesis is valid.
     pub fn is_valid(&self) -> bool {
         match self {
             Genesis::Communal(_) => true,
