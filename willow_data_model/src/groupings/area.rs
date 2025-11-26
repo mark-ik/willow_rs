@@ -4,7 +4,7 @@ use core::hash::Hash;
 use core::{cmp::Ordering, ops::RangeBounds};
 
 #[cfg(feature = "dev")]
-use arbitrary::{Arbitrary, size_hint};
+use arbitrary::Arbitrary;
 
 use order_theory::{GreatestElement, UpperSemilattice};
 
@@ -147,11 +147,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Area<MCL, MCC, MPL
     ///
     /// Works by using `Option::as_ref` on the subspace and cloning everything else.
     pub fn as_ref_subspace(&self) -> Area<MCL, MCC, MPL, &S> {
-        Area::new(
-            self.subspace.as_ref(),
-            self.path.clone(),
-            self.times.clone(),
-        )
+        Area::new(self.subspace.as_ref(), self.path.clone(), self.times)
     }
 }
 
@@ -189,12 +185,12 @@ where
                     if self_subspace == other_subspace {
                         Ok(Area::new(Some(self_subspace.clone()), path, times))
                     } else {
-                        return Err(EmptyGrouping);
+                        Err(EmptyGrouping)
                     }
                 }
             }
         } else {
-            return Err(EmptyGrouping);
+            Err(EmptyGrouping)
         }
     }
 }
@@ -367,7 +363,7 @@ where
 
             Some(rel_times_end) => {
                 // self is contained in rel, so self_time_end is `Some`.
-                let self_times_end: u64 = self_times_end.unwrap().into();
+                let self_times_end: u64 = self_times_end.unwrap();
 
                 if self_times_end - rel_times_start < rel_times_end - self_times_end {
                     (Some(self_times_end - rel_times_start), true)
@@ -486,7 +482,7 @@ where
             None => self_times_end.map(|self_times_end| self_times_end - rel_times_start),
             Some(rel_times_end) => {
                 // self is contained in rel, so self_time_end is `Some`.
-                let self_times_end: u64 = self_times_end.unwrap().into();
+                let self_times_end: u64 = self_times_end.unwrap();
                 Some(min(
                     self_times_end - rel_times_start,
                     rel_times_end - self_times_end,
@@ -612,12 +608,12 @@ where
         }
     }
 
-    let (end, end_diff) = if is_times_end_open {
+    let end = if is_times_end_open {
         if end_from_start {
             return Err(DecodeError::Other(Blame::TheirFault));
         }
 
-        (None, 0 /* ignored */)
+        None
     } else {
         let end_diff = if CANONIC {
             cu64_decode_canonic(header, 2, 6, producer)
@@ -664,7 +660,7 @@ where
             }
         }
 
-        (Some(end), end_diff)
+        Some(end)
     };
 
     let times = WillowRange::try_new(Timestamp::from(start), end.map(Timestamp::from))
@@ -715,7 +711,7 @@ where
     let times = if reference.times().includes_willow_range(&times_candidate) {
         times_candidate
     } else {
-        reference.times().clone()
+        *reference.times()
     };
 
     Ok(Area {

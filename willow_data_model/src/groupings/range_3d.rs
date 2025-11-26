@@ -16,6 +16,7 @@ use crate::prelude::*;
 /// ```
 /// use willow_data_model::prelude::*;
 ///
+/// # #[cfg(feature = "dev")] {
 /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
 ///     SubspaceRange::new_open(Betty),
 ///     PathRange::full(),
@@ -38,6 +39,7 @@ use crate::prelude::*;
 ///         TimeRange::new_closed(15.into(), 17.into()),
 ///     )),
 /// );
+/// # }
 /// ```
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
@@ -83,6 +85,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
     ///     SubspaceRange::new_open(Betty),
     ///     PathRange::full(),
@@ -91,6 +94,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     ///
     /// assert!(r.wdm_includes(&(Gemma, Path::new(), Timestamp::from(9))));
     /// assert_eq!(r.subspaces(), &SubspaceRange::new_open(Betty));
+    /// # }
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
@@ -110,12 +114,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
     ///     SubspaceRange::new_open(Betty),
     ///     PathRange::full(),
     ///     TimeRange::new_closed(0.into(), 17.into())
     /// );
     /// assert_eq!(r.subspaces(), &SubspaceRange::new_open(Betty));
+    /// # }
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
@@ -127,13 +133,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     ///
     /// ```
     /// use willow_data_model::prelude::*;
-    ///
+    /// # #[cfg(feature = "dev")] {
     /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
     ///     SubspaceRange::new_open(Betty),
     ///     PathRange::full(),
     ///     TimeRange::new_closed(0.into(), 17.into())
     /// );
     /// assert_eq!(r.paths(), &PathRange::full());
+    /// # }
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangePath).
@@ -146,12 +153,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, S> Range3d<MCL, MCC, 
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// let r = Range3d::<4, 4, 4, TestSubspace>::new(
     ///     SubspaceRange::new_open(Betty),
     ///     PathRange::full(),
     ///     TimeRange::new_closed(0.into(), 17.into())
     /// );
     /// assert_eq!(r.times(), &TimeRange::new_closed(0.into(), 17.into()));
+    /// # }
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
@@ -228,7 +237,7 @@ where
             && cmp_paths == Ordering::Equal
             && cmp_times == Ordering::Equal
         {
-            return Some(Ordering::Equal);
+            Some(Ordering::Equal)
         } else if cmp_subspaces.is_le() && cmp_paths.is_le() && cmp_times.is_le() {
             return Some(Ordering::Less);
         } else if cmp_subspaces.is_ge() && cmp_paths.is_ge() && cmp_times.is_ge() {
@@ -269,7 +278,7 @@ where
             None => WillowRange::new_open(value.path().clone()),
         };
 
-        Self::new(subspaces, paths, value.times().clone())
+        Self::new(subspaces, paths, *value.times())
     }
 }
 
@@ -322,12 +331,14 @@ where
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// assert!(Range3d::<4, 4, 4, TestSubspace>::full().is_full());
     /// assert!(!Range3d::<4, 4, 4, TestSubspace>::new(
     ///     SubspaceRange::new_open(Betty),
     ///     PathRange::full(),
     ///     TimeRange::new_closed(0.into(), 17.into()),
     /// ).is_full());
+    /// # }
     /// ```
     pub fn is_full(&self) -> bool {
         self.is_greatest()

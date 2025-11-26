@@ -7,7 +7,7 @@ use core::ops::{Bound, RangeBounds};
 use arbitrary::{Arbitrary, size_hint};
 
 use order_theory::{
-    GreatestElement, LeastElement, PredecessorExceptForLeast, SuccessorExceptForGreatest,
+    GreatestElement, LeastElement, SuccessorExceptForGreatest,
 };
 
 use crate::prelude::EmptyGrouping;
@@ -331,7 +331,7 @@ impl<T> RangeBounds<T> for WillowRange<T> {
     fn start_bound(&self) -> Bound<&T> {
         match self {
             Self::Closed(inner) => inner.start_bound(),
-            Self::Open(start) => Bound::Included(&start),
+            Self::Open(start) => Bound::Included(start),
         }
     }
 
@@ -398,7 +398,7 @@ impl<T> WillowRange<T> {
     pub fn start(&self) -> &T {
         match self {
             Self::Closed(inner) => inner.start(),
-            Self::Open(start) => &start,
+            Self::Open(start) => start,
         }
     }
 

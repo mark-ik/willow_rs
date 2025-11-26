@@ -43,6 +43,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {///
     /// assert!(
     ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_coordinate_eq(&(Alfie, Path::<4, 4, 4>::new(), 25.into()))
@@ -51,6 +52,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     ///     !(Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_coordinate_eq(&(Betty, Path::<4, 4, 4>::new(), 25.into()))
     /// );
+    /// # }
     /// ```
     fn wdm_coordinate_eq<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
     where
@@ -67,6 +69,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// assert!(
     ///     !(Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_coordinate_ne(&(Alfie, Path::<4, 4, 4>::new(), 25.into()))
@@ -75,6 +78,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_coordinate_ne(&(Betty, Path::<4, 4, 4>::new(), 25.into()))
     /// );
+    /// # }
     /// ```
     fn wdm_coordinate_ne<OtherCoordinate>(&self, other: &OtherCoordinate) -> bool
     where
@@ -89,6 +93,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// assert!(
     ///     (Alfie, Path::<4, 4, 4>::new(), 8.into())
     ///     .wdm_is_in(
@@ -109,6 +114,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     ///         )
     ///     )
     /// );
+    /// # }
     /// ```
     fn wdm_is_in<G>(&self, grouping: &G) -> bool
     where
@@ -122,6 +128,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     /// ```
     /// use willow_data_model::prelude::*;
     ///
+    /// # #[cfg(feature = "dev")] {
     /// assert!(
     ///     (Alfie, Path::<4, 4, 4>::new(), 25.into())
     ///     .wdm_is_in_intersection(
@@ -137,6 +144,7 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
     ///         ),
     ///     )
     /// );
+    /// # }
     /// ```
     fn wdm_is_in_intersection<G>(&self, grouping1: &G, grouping2: &G) -> bool
     where

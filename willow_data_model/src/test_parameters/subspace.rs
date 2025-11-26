@@ -168,7 +168,7 @@ impl Keypair for TestSubspaceSecret {
     }
 }
 
-/// A "signature" issued by a [`TestSubspacespaceSecret`]. Implements [`AuthorisationToken`].
+/// A "signature" issued by a [`TestSubspaceSecret`]. Implements [`AuthorisationToken`].
 ///
 /// The signing process ignores the actual details of the payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
@@ -209,13 +209,13 @@ impl AuthorisationToken<4, 4, 4, TestNamespace, TestSubspace, TestDigest>
     where
         E: Entrylike<4, 4, 4, TestNamespace, TestSubspace, TestDigest> + ?Sized,
     {
-        match (entry.wdm_subspace_id(), self) {
-            (Alfie, AlfieSignature) => true,
-            (Betty, BettySignature) => true,
-            (Gemma, GemmaSignature) => true,
-            (Dalton, DaltonSignature) => true,
-            _ => false,
-        }
+        matches!(
+            (entry.wdm_subspace_id(), self),
+            (Alfie, AlfieSignature)
+                | (Betty, BettySignature)
+                | (Gemma, GemmaSignature)
+                | (Dalton, DaltonSignature)
+        )
     }
 }
 
