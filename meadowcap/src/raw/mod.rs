@@ -150,9 +150,9 @@ where
             }) => {
                 let data_to_sign = owned_genesis_data_to_sign(*access_mode, user_key);
 
-                return namespace_key
+                namespace_key
                     .verify(&data_to_sign[..], initial_authorisation)
-                    .is_ok();
+                    .is_ok()
             }
         }
     }
@@ -438,15 +438,15 @@ where
             return false;
         }
 
-        match self.delegations.get(0) {
-            None => return true,
+        match self.delegations.first() {
+            None => true,
             Some(first_delegation) => {
                 if !self.genesis.includes_area(&first_delegation.area) {
                     return false;
                 }
 
                 match self.validate_first_delegation(first_delegation) {
-                    Err(InvalidCapability) => return false,
+                    Err(InvalidCapability) => false,
                     Ok((mut prev_area, mut prev_signature, mut prev_receiver)) => {
                         for delegation in self.delegations[1..].iter() {
                             if !prev_area.wdm_includes_grouping(&delegation.area.as_ref_subspace())
@@ -457,8 +457,8 @@ where
                             match Self::validate_non_first_delegation(
                                 delegation,
                                 &prev_area,
-                                &prev_signature,
-                                &prev_receiver,
+                                prev_signature,
+                                prev_receiver,
                             ) {
                                 Ok((new_area, new_signature, new_receiver)) => {
                                     prev_area = new_area;
@@ -469,7 +469,7 @@ where
                             }
                         }
 
-                        return true;
+                        true
                     }
                 }
             }
@@ -679,9 +679,9 @@ where
             .verify(&handover, &delegation.signature)
             .is_ok()
         {
-            return Ok((current_area, &delegation.signature, &delegation.user));
+            Ok((current_area, &delegation.signature, &delegation.user))
         } else {
-            return Err(InvalidCapability);
+            Err(InvalidCapability)
         }
     }
 }
@@ -840,7 +840,7 @@ where
             prev_area = current_area;
         }
 
-        return len;
+        len
     }
 }
 

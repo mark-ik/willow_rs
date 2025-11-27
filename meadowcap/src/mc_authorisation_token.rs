@@ -309,7 +309,7 @@ where
 
             Ok(Self::new(ingredients.cap.clone(), signature))
         } else {
-            return Err(DoesNotAuthorise);
+            Err(DoesNotAuthorise)
         }
     }
 
