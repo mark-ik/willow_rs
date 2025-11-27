@@ -14,7 +14,7 @@ while true; do
       cargo fuzz run "$target" -- -max_total_time="$FUZZ_TIME"
     fi
   done
-  if ! [ "$2" = "infinite" ]; then
+  if ! [ "$3" = "infinite" ]; then
     echo "Finished, to run indefinitely, do: $0 $FUZZ_TIME $PREFIX infinite"
     break
   fi

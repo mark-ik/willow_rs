@@ -1,6 +1,9 @@
 use core::cmp::Ordering;
 use core::fmt::Debug;
 
+use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
+use ufotofu::codec_prelude::*;
+
 use crate::prelude::*;
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
@@ -418,6 +421,40 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
                 authorisation_token,
             }
             .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+    }
+
+    /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    async fn wdm_encode_entry<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+        N: Encodable,
+        S: Encodable,
+        PD: Encodable,
+    {
+        consumer.consume_encoded(self.wdm_namespace_id()).await?;
+        consumer.consume_encoded(self.wdm_subspace_id()).await?;
+        consumer.consume_encoded(self.wdm_path()).await?;
+        cu64_encode_standalone(u64::from(self.wdm_timestamp()), consumer).await?;
+        cu64_encode_standalone(self.wdm_payload_length(), consumer).await?;
+        consumer.consume_encoded(self.wdm_payload_digest()).await?;
+        Ok(())
+    }
+
+    /// Computes the length of the encoding of `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    fn wdm_length_of_entry_encoding(&self) -> usize
+    where
+        N: EncodableKnownLength,
+        S: EncodableKnownLength,
+        PD: EncodableKnownLength,
+    {
+        self.wdm_namespace_id().len_of_encoding()
+            + self.wdm_subspace_id().len_of_encoding()
+            + self.wdm_path().len_of_encoding()
+            + 1
+            + cu64_len_of_encoding(8, u64::from(self.wdm_timestamp()))
+            + 1
+            + cu64_len_of_encoding(8, self.wdm_payload_length())
+            + self.wdm_payload_digest().len_of_encoding()
     }
 }
 

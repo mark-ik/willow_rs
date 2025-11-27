@@ -118,6 +118,23 @@ where
 impl<NamespacePublicKey, NamespaceSignature, UserPublicKey>
     Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>
 where
+    UserPublicKey: PartialEq,
+{
+    /// Returns whether the given area is contained in the [granted area](PossiblyValidWriteCapability::granted_area_ref) of this genesis.
+    pub fn includes_area<const MCL: usize, const MCC: usize, const MPL: usize>(
+        &self,
+        area: &Area<MCL, MCC, MPL, UserPublicKey>,
+    ) -> bool {
+        match &self {
+            Genesis::Communal(comcap) => Some(&comcap.user_key) == area.subspace(),
+            Genesis::Owned(_) => true,
+        }
+    }
+}
+
+impl<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+    Genesis<NamespacePublicKey, NamespaceSignature, UserPublicKey>
+where
     NamespacePublicKey: Verifier<NamespaceSignature>,
     UserPublicKey: EncodableKnownLength,
 {
@@ -323,10 +340,7 @@ where
     pub fn includes_area(&self, area: &Area<MCL, MCC, MPL, UserPublicKey>) -> bool {
         match self.granted_area_ref() {
             Some(granted_area) => granted_area.wdm_includes_grouping(area),
-            None => match &self.genesis {
-                Genesis::Communal(comcap) => Some(&comcap.user_key) == area.subspace(),
-                Genesis::Owned(_) => true,
-            },
+            None => self.genesis.includes_area(area),
         }
     }
 
@@ -426,28 +440,39 @@ where
 
         match self.delegations.get(0) {
             None => return true,
-            Some(first_delegation) => match self.validate_first_delegation(first_delegation) {
-                Err(InvalidCapability) => return false,
-                Ok((mut prev_area, mut prev_signature, mut prev_receiver)) => {
-                    for delegation in self.delegations[1..].iter() {
-                        match Self::validate_non_first_delegation(
-                            delegation,
-                            &prev_area,
-                            &prev_signature,
-                            &prev_receiver,
-                        ) {
-                            Ok((new_area, new_signature, new_receiver)) => {
-                                prev_area = new_area;
-                                prev_signature = new_signature;
-                                prev_receiver = new_receiver;
-                            }
-                            Err(InvalidCapability) => return false,
-                        }
-                    }
-
-                    return true;
+            Some(first_delegation) => {
+                if !self.genesis.includes_area(&first_delegation.area) {
+                    return false;
                 }
-            },
+
+                match self.validate_first_delegation(first_delegation) {
+                    Err(InvalidCapability) => return false,
+                    Ok((mut prev_area, mut prev_signature, mut prev_receiver)) => {
+                        for delegation in self.delegations[1..].iter() {
+                            if !prev_area.wdm_includes_grouping(&delegation.area.as_ref_subspace())
+                            {
+                                return false;
+                            }
+
+                            match Self::validate_non_first_delegation(
+                                delegation,
+                                &prev_area,
+                                &prev_signature,
+                                &prev_receiver,
+                            ) {
+                                Ok((new_area, new_signature, new_receiver)) => {
+                                    prev_area = new_area;
+                                    prev_signature = new_signature;
+                                    prev_receiver = new_receiver;
+                                }
+                                Err(InvalidCapability) => return false,
+                            }
+                        }
+
+                        return true;
+                    }
+                }
+            }
         }
     }
 
@@ -482,8 +507,9 @@ where
         &self,
         new_area: &Area<MCL, MCC, MPL, UserPublicKey>,
         new_receiver: &UserPublicKey,
+        last_delegation: Option<&Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>>,
     ) -> Box<[u8]> {
-        match self.delegations.last() {
+        match last_delegation {
             None => match self.genesis() {
                 Genesis::Communal(CommunalGenesis {
                     access_mode,
@@ -492,13 +518,12 @@ where
                 }) => {
                     let initial_area = Area::new_subspace_area(user_key);
 
-                    let delegation_area = new_area;
+                    let delegation_area = new_area.as_ref_subspace();
 
                     let mut handover = vec![
                         0;
                         1 + namespace_key.len_of_encoding()
                             + delegation_area
-                                .as_ref_subspace()
                                 .len_of_relative_encoding(&initial_area)
                             + new_receiver.len_of_encoding()
                     ];
@@ -513,12 +538,9 @@ where
                         let mut con = (&mut handover[1..]).into_consumer();
 
                         con.consume_encoded(namespace_key).await.unwrap();
-                        con.consume_relative_encoded(
-                            &delegation_area.as_ref_subspace(),
-                            &initial_area,
-                        )
-                        .await
-                        .unwrap();
+                        con.consume_relative_encoded(&delegation_area, &initial_area)
+                            .await
+                            .unwrap();
                         con.consume_encoded(new_receiver).await.unwrap();
                     });
 
@@ -586,16 +608,15 @@ where
     > {
         Ok(match self.genesis() {
             Genesis::Communal(CommunalGenesis { user_key, .. }) => {
-                let delegation_area = first_delegation.area.as_ref_subspace();
-
-                let handover = self.create_handover(&first_delegation.area, &first_delegation.user);
+                let handover =
+                    self.create_handover(&first_delegation.area, &first_delegation.user, None);
 
                 if user_key
                     .verify(&handover, &first_delegation.signature)
                     .is_ok()
                 {
                     (
-                        delegation_area,
+                        first_delegation.area.as_ref_subspace(),
                         &first_delegation.signature,
                         &first_delegation.user,
                     )
@@ -604,7 +625,8 @@ where
                 }
             }
             Genesis::Owned(OwnedGenesis { user_key, .. }) => {
-                let handover = self.create_handover(&first_delegation.area, &first_delegation.user);
+                let handover =
+                    self.create_handover(&first_delegation.area, &first_delegation.user, None);
 
                 if user_key
                     .verify(&handover, &first_delegation.signature)
