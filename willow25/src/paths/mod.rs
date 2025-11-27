@@ -34,6 +34,9 @@ pub use builder::PathBuilder;
 mod component;
 pub use component::*;
 
+mod codec;
+pub use codec::*;
+
 use crate::prelude::*;
 
 pub use crate::component;

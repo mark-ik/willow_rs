@@ -2,6 +2,8 @@
 
 #### Breaking
 
+Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+
 Add a new `Namespaced` trait, and make `Entrylike` depend on it.
 
 #### Non-Breaking

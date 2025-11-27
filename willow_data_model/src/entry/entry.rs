@@ -284,9 +284,9 @@ where
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Decodable
     for Entry<MCL, MCC, MPL, N, S, PD>
 where
-    N: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
-    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
-    PD: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    N: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    PD: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
 
@@ -298,8 +298,14 @@ where
         Self: Sized,
     {
         Ok(Self {
-            namespace_id: producer.produce_decoded_canonic().await?,
-            subspace_id: producer.produce_decoded_canonic().await?,
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
             path: producer.produce_decoded().await?,
             timestamp: cu64_decode_standalone(producer)
                 .await
@@ -308,7 +314,10 @@ where
             payload_length: cu64_decode_standalone(producer)
                 .await
                 .map_err(|err| err.map_other(|_| unreachable!()))?,
-            payload_digest: producer.produce_decoded_canonic().await?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
         })
     }
 }
@@ -317,9 +326,9 @@ where
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> DecodableCanonic
     for Entry<MCL, MCC, MPL, N, S, PD>
 where
-    N: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
-    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
-    PD: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    N: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    PD: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;
 
@@ -331,8 +340,14 @@ where
         Self: Sized,
     {
         Ok(Self {
-            namespace_id: producer.produce_decoded_canonic().await?,
-            subspace_id: producer.produce_decoded_canonic().await?,
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
             path: producer.produce_decoded_canonic().await?,
             timestamp: cu64_decode_canonic_standalone(producer)
                 .await
@@ -341,7 +356,10 @@ where
             payload_length: cu64_decode_canonic_standalone(producer)
                 .await
                 .map_err(|err| err.map_other(|_| unreachable!()))?,
-            payload_digest: producer.produce_decoded_canonic().await?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
         })
     }
 }

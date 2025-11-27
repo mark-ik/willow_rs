@@ -19,6 +19,9 @@ use willow_data_model::groupings::arbitrary_area_in_area;
 mod possibly_valid_write_capability;
 pub use possibly_valid_write_capability::*;
 
+mod possibly_valid_read_capability;
+pub use possibly_valid_read_capability::*;
+
 /// The [access mode](https://willowprotocol.org/specs/meadowcap/index.html#cap_mode) of a capability.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]

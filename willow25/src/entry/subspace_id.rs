@@ -3,6 +3,8 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use ufotofu::codec_prelude::*;
+
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
@@ -87,3 +89,51 @@ impl TrySuccessor for SubspaceId {
 impl PredecessorExceptForLeast for SubspaceId {}
 
 impl SuccessorExceptForGreatest for SubspaceId {}
+
+impl Encodable for SubspaceId {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer
+            .consume_full_slice(&self.0)
+            .await
+            .map_err(|err| err.into_reason())
+    }
+}
+
+impl EncodableKnownLength for SubspaceId {
+    fn len_of_encoding(&self) -> usize {
+        SUBSPACE_ID_WIDTH
+    }
+}
+
+impl Decodable for SubspaceId {
+    type ErrorReason = Infallible;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let mut buf = [0; SUBSPACE_ID_WIDTH];
+        producer.overwrite_full_slice(&mut buf).await?;
+        Ok(Self(buf))
+    }
+}
+
+impl DecodableCanonic for SubspaceId {
+    type ErrorCanonic = Infallible;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}

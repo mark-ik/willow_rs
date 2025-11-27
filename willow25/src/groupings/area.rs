@@ -1,11 +1,12 @@
-use core::cmp::Ordering;
 use core::ops::RangeBounds;
 use core::{fmt, ops::Bound};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{GreatestElement, LeastElement, LowerSemilattice, UpperSemilattice};
+use ufotofu::codec_prelude::*;
+
+use order_theory::GreatestElement;
 
 use willow_data_model::prelude as wdm;
 
@@ -54,6 +55,13 @@ impl Grouping for Area {
     {
         wdm::Grouping::wdm_includes(&self.0, coord)
     }
+
+    fn intersection(
+        &self,
+        other: &Self,
+    ) -> Result<Self, willow_data_model::prelude::EmptyGrouping> {
+        wdm::Grouping::wdm_intersection(&self.0, &other.0).map(Into::into)
+    }
 }
 
 impl RangeBounds<SubspaceId> for Area {
@@ -93,10 +101,7 @@ impl Area {
     /// assert!(a.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), None);
     /// ```
-    pub fn new<TR>(subspace: Option<SubspaceId>, path: Path, times: TR) -> Self
-    where
-        TR: Into<TimeRange>,
-    {
+    pub fn new(subspace: Option<SubspaceId>, path: Path, times: TimeRange) -> Self {
         wdm::Area::new(subspace, path.into(), times).into()
     }
 
@@ -168,14 +173,14 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new_subspace([17; 32].into());
+    /// let a = Area::new_subspace_area([17; 32].into());
     ///
     /// assert!(a.includes(&([17; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert!(!a.includes(&([18; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), Some(&[17; 32].into()));
     /// ```
-    pub fn new_subspace(subspace_id: SubspaceId) -> Self {
-        wdm::Area::new_subspace(subspace_id).into()
+    pub fn new_subspace_area(subspace_id: SubspaceId) -> Self {
+        wdm::Area::new_subspace_area(subspace_id).into()
     }
 
     /// Returns whether an [`Entry`] of the given [coordinate](Coordinatelike) could possibly cause [prefix pruning](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) in this area.
@@ -222,26 +227,82 @@ impl Area {
     }
 }
 
-impl LeastElement for Area {
-    fn least() -> Self {
-        wdm::Area::least().into()
-    }
-}
-
 impl GreatestElement for Area {
     fn greatest() -> Self {
         wdm::Area::greatest().into()
     }
 }
 
-impl LowerSemilattice for Area {
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        self.0.greatest_lower_bound(other.into()).into()
+///////////////////////
+// Codec Stuff Below //
+///////////////////////
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl RelativeEncodable<Area> for Area {
+    async fn relative_encode<C>(&self, rel: &Area, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.0.relative_encode(rel.into(), consumer).await
+    }
+
+    /// Returns `true` iff `rel` includes `self`.
+    fn can_be_encoded_relative_to(&self, rel: &Area) -> bool {
+        self.0.can_be_encoded_relative_to(rel.into())
     }
 }
 
-impl UpperSemilattice for Area {
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        self.0.least_upper_bound(other.into()).into()
+/// Implements [EncodeAreaInArea](https://willowprotocol.org/specs/encodings/index.html#EncodeAreaInArea).
+impl RelativeDecodable<Area> for Area {
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &Area,
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+    {
+        wdm::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode(rel.into(), producer)
+            .await
+            .map(Into::into)
     }
+}
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl RelativeDecodableCanonic<Area> for Area {
+    type ErrorCanonic = Blame;
+
+    async fn relative_decode_canonic<P>(
+        rel: &Area,
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        wdm::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode_canonic(rel.into(), producer)
+            .await
+            .map(Into::into)
+    }
+}
+
+/// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
+impl RelativeEncodableKnownLength<Area> for Area {
+    fn len_of_relative_encoding(&self, rel: &Area) -> usize {
+        self.0.len_of_relative_encoding(rel.into())
+    }
+}
+
+/// Returns an [`Arbitrary`] area which is guaranteed to be included in the reference area.
+#[cfg(feature = "dev")]
+pub fn arbitrary_area_in_area<'a>(
+    reference: &Area,
+    u: &mut arbitrary::Unstructured<'a>,
+) -> arbitrary::Result<Area> {
+    willow_data_model::groupings::arbitrary_area_in_area::<MCL, MCC, MPL, SubspaceId>(
+        reference.into(),
+        u,
+    )
+    .map(Into::into)
 }

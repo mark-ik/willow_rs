@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "ufotofu"
-version = "0.8.5"
+version = "0.8.6"
 dependencies = [
  "arbitrary",
  "derive_builder",

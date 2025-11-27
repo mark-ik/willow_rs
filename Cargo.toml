@@ -9,6 +9,7 @@ type_complexity = "allow"
 
 [workspace.lints.rust]
 missing_docs = "warn"
+async_fn_in_trait = "allow"
 
 [patch.crates-io]
 ufotofu = { path = "../ufotofu/ufotofu" }

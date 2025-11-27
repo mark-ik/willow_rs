@@ -1,5 +1,7 @@
 use core::fmt;
 
+use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -121,6 +123,39 @@ impl PathBuilder {
         self.0.append_slice(component)
     }
 
+    /// Appends data for a component of known length by reading data from a [`BulkProducer`] of bytes. Panics if `component_length > MCL`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(component_length)` time (assuming the producer takes `O(1)` time per byte). Performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    /// use ufotofu::{codec_prelude::*, producer::clone_from_slice};
+    ///
+    /// # pollster::block_on(async {
+    /// let mut builder = PathBuilder::new(4, 2)?;
+    /// builder.append_component_from_bulk_producer(2, &mut clone_from_slice(b"hi")).await.unwrap();
+    /// builder.append_component_from_bulk_producer(2, &mut clone_from_slice(b"ho")).await.unwrap();
+    /// assert_eq!(builder.build(), Path::from_slices(&[b"hi", b"ho"])?);
+    /// # Ok::<(), PathError>(())
+    /// # });
+    /// ```
+    pub async fn append_component_from_bulk_producer<P>(
+        &mut self,
+        component_length: usize,
+        p: &mut P,
+    ) -> Result<(), DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+    {
+        self.0
+            .append_component_from_bulk_producer(component_length, p)
+            .await
+    }
+
     /// Turns this builder into an immutable [`Path`].
     ///
     /// Panics if the number of [`Component`]s or the total length does not match what was claimed in [`PathBuilder::new`].
@@ -141,5 +176,43 @@ impl PathBuilder {
     /// ```
     pub fn build(self) -> Path {
         self.0.build().into()
+    }
+
+    /// Returns the total length of all components added to the builder so far.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let mut builder = PathBuilder::new(4, 2)?;
+    /// assert_eq!(builder.total_length(), 0);
+    ///
+    /// builder.append_component(Component::new(b"hi")?);
+    /// assert_eq!(builder.total_length(), 2);
+    ///
+    /// builder.append_slice(b"ho")?;
+    /// assert_eq!(builder.total_length(), 4);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn total_length(&self) -> usize {
+        self.0.total_length()
+    }
+
+    /// Returns the number of components added to the builder so far.
+    ///
+    /// ```
+    /// use willow_data_model::prelude::*;
+    ///
+    /// let mut builder = PathBuilder::new(4, 2)?;
+    /// assert_eq!(builder.component_count(), 0);
+    ///
+    /// builder.append_component(Component::new(b"hi")?);
+    /// assert_eq!(builder.component_count(), 1);
+    ///
+    /// builder.append_slice(b"ho")?;
+    /// assert_eq!(builder.component_count(), 2);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn component_count(&self) -> usize {
+        self.0.component_count()
     }
 }
