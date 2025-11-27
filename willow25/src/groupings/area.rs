@@ -20,19 +20,19 @@ wrapper! {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a1 = Area::new(None, Path::new(), ..Timestamp::from(17));
+    /// let a1 = Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     ///
     /// assert!(a1.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a1.subspace(), None);
     ///
-    /// let a2 = Area::new(Some([42; 32].into()), Path::new(), Timestamp::from(15)..);
+    /// let a2 = Area::new(Some([42; 32].into()), Path::new(), TimeRange::new_open(15.into()));
     /// assert_eq!(
     ///     a1.intersection(&a2),
-    ///     Area::new(
+    ///     Ok(Area::new(
     ///         Some([42; 32].into()),
     ///         Path::new(),
-    ///         Timestamp::from(15)..Timestamp::from(17),
-    ///     ),
+    ///         TimeRange::new_closed(15.into(), 17.into()),
+    ///     )),
     /// );
     /// ```
     ///
@@ -96,7 +96,7 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(None, Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     ///
     /// assert!(a.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert_eq!(a.subspace(), None);
@@ -110,10 +110,14 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a1 = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
+    /// let a1 = Area::new(
+    ///     Some([17; 32].into()),
+    ///     Path::new(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     /// assert_eq!(a1.subspace(), Some(&[17; 32].into()));
     ///
-    /// let a2 = Area::new(None, Path::new(), ..Timestamp::from(17));
+    /// let a2 = Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
     /// assert_eq!(a2.subspace(), None);
     /// ```
     ///
@@ -127,7 +131,11 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(
+    ///     Some([17; 32].into()),
+    ///     Path::new(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     /// assert_eq!(a.path(), &Path::new());
     /// ```
     ///
@@ -141,8 +149,12 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
-    /// assert_eq!(a.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// let a = Area::new(
+    ///     Some([17; 32].into()),
+    ///     Path::new(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// assert_eq!(a.times(), &WillowRange::from(TimeRange::new_closed(0.into(), 17.into())));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/#AreaTime).
@@ -188,7 +200,11 @@ impl Area {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let a = Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17));
+    /// let a = Area::new(
+    ///     Some([17; 32].into()),
+    ///     Path::new(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     ///
     /// assert!(a.admits_pruning_by(&([17; 32].into(), Path::new(), Timestamp::from(9))));
     /// assert!(!a.admits_pruning_by(&([18; 32].into(), Path::new(), Timestamp::from(9))));
@@ -220,7 +236,11 @@ impl Area {
     /// use willow25::prelude::*;
     ///
     /// assert!(Area::full().is_full());
-    /// assert!(!Area::new(Some([17; 32].into()), Path::new(), ..Timestamp::from(17)).is_full());
+    /// assert!(!Area::new(
+    ///     Some([17; 32].into()),
+    ///     Path::new(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// ).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.0.is_full()

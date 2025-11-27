@@ -1,4 +1,4 @@
-use core::{fmt, num::NonZeroU64};
+use core::fmt;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -9,6 +9,8 @@ use willow_data_model::prelude::{self as wdm, EmptyGrouping};
 
 use crate::prelude::*;
 
+pub use core::num::NonZeroU64;
+
 wrapper! {
     /// An [`AreaOfInterest`](https://willowprotocol.org/specs/grouping-entries/#Area) is an [`Area`] together with a maximum number of entries it may include, and a maximum sum of total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) for the included entries.
     ///
@@ -17,10 +19,17 @@ wrapper! {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let aoi = AreaOfInterest::new(Area::new(None, Path::new(), ..Timestamp::from(17)), 5, 400);
+    /// let aoi = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
+    ///     400,
+    /// );
     ///
-    /// assert_eq!(aoi.area(), &Area::new(None, Path::new(), ..Timestamp::from(17)));
-    /// assert_eq!(aoi.max_count(), 5);
+    /// assert_eq!(
+    ///     aoi.area(),
+    ///     &Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    /// );
+    /// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
     /// assert_eq!(aoi.max_size(), 400);
     /// ```
     ///
@@ -44,10 +53,17 @@ impl AreaOfInterest {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let aoi = AreaOfInterest::new(Area::new(None, Path::new(), ..Timestamp::from(17)), 5, 400);
+    /// let aoi = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
+    ///     400,
+    /// );;
     ///
-    /// assert_eq!(aoi.area(), &Area::new(None, Path::new(), ..Timestamp::from(17)));
-    /// assert_eq!(aoi.max_count(), 5);
+    /// assert_eq!(
+    ///     aoi.area(),
+    ///     &Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    /// );
+    /// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
     /// assert_eq!(aoi.max_size(), 400);
     /// ```
     pub fn new(area: Area, max_count: NonZeroU64, max_size: u64) -> Self {
@@ -60,8 +76,15 @@ impl AreaOfInterest {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let aoi = AreaOfInterest::new(Area::new(None, Path::new(), ..Timestamp::from(17)), 5, 400);    ///
-    /// assert_eq!(aoi.area(), &Area::new(None, Path::new(), ..Timestamp::from(17)));
+    /// let aoi = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
+    ///     400,
+    /// );;
+    /// assert_eq!(
+    ///     aoi.area(),
+    ///     &Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    /// );
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/#aoi_area).
@@ -76,8 +99,12 @@ impl AreaOfInterest {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let aoi = AreaOfInterest::new(Area::new(None, Path::new(), ..Timestamp::from(17)), 5, 400);
-    /// assert_eq!(aoi.max_count(), 5);
+    /// let aoi = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
+    ///     400,
+    /// );;
+    /// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/#AreaPath).
@@ -92,7 +119,11 @@ impl AreaOfInterest {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let aoi = AreaOfInterest::new(Area::new(None, Path::new(), ..Timestamp::from(17)), 5, 400);
+    /// let aoi = AreaOfInterest::new(
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
+    ///     400,
+    /// );;
     /// assert_eq!(aoi.max_size(), 400);
     /// ```
     ///
@@ -128,27 +159,27 @@ impl AreaOfInterest {
     /// use willow25::prelude::*;
     ///
     /// let aoi1 = AreaOfInterest::new(
-    ///     Area::new(None, Path::new(), ..Timestamp::from(17)),
-    ///     5,
+    ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
+    ///     NonZeroU64::new(5).unwrap(),
     ///     400,
     /// );
     /// let aoi2 = AreaOfInterest::new(
-    ///     Area::new(None, Path::new(), Timestamp::from(14)..),
-    ///     12,
+    ///     Area::new(None, Path::new(), TimeRange::new_open(14.into())),
+    ///     NonZeroU64::new(12).unwrap(),
     ///     32,
     /// );
     ///
     /// assert_eq!(
     ///     aoi1.intersection(&aoi2),
-    ///     AreaOfInterest::new(
+    ///     Ok(AreaOfInterest::new(
     ///         Area::new(
     ///             None,
     ///             Path::new(),
-    ///             Timestamp::from(14)..Timestamp::from(17),
+    ///             TimeRange::new_closed(14.into(), 17.into())
     ///         ),
-    ///         5,
+    ///         NonZeroU64::new(5).unwrap(),
     ///         32,
-    ///     ),
+    ///     )),
     /// );
     /// ```
     pub fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {

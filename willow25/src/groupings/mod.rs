@@ -22,7 +22,6 @@
 //!     .build().unwrap();
 //!
 //! assert!(entry.is_in(&Range3d::full()));
-//! assert!(!entry.is_in(&Area::empty()));
 //! ```
 
 use core::ops::RangeBounds;

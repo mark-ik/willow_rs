@@ -18,15 +18,27 @@ wrapper! {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(.., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     ///
     /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from(..));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::full());
     ///
-    /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
+    /// let r2 = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_open(15.into()),
+    /// );
     /// assert_eq!(
     ///     r.intersection(&r2),
-    ///     Range3d::new(.., .., Timestamp::from(15)..Timestamp::from(17)),
+    ///     Ok(Range3d::new(
+    ///         SubspaceRange::full(),
+    ///         PathRange::full(),
+    ///         TimeRange::new_closed(15.into(), 17.into()),
+    ///     )),
     /// );
     /// ```
     ///
@@ -94,10 +106,14 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     ///
     /// assert!(r.includes(&([6; 32].into(), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from([5; 32].into()..));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open([5; 32].into()));
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
@@ -118,8 +134,12 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
-    /// assert_eq!(r.subspaces(), &SubspaceRange::from([5; 32].into()..));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open([5; 32].into()));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
@@ -132,7 +152,11 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     /// assert_eq!(r.paths(), &WillowRange::full());
     /// ```
     ///
@@ -146,8 +170,12 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
-    /// assert_eq!(r.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// assert_eq!(r.times(), &TimeRange::new_closed(0.into(), 17.into()));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
@@ -216,7 +244,11 @@ impl Range3d {
     /// use willow25::prelude::*;
     ///
     /// assert!(Range3d::full().is_full());
-    /// assert!(!Range3d::new(.., .., ..Timestamp::from(17)).is_full());
+    /// assert!(!Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// ).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.0.is_full()

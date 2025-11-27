@@ -132,7 +132,7 @@ impl PathBuilder {
     /// #### Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     /// use ufotofu::{codec_prelude::*, producer::clone_from_slice};
     ///
     /// # pollster::block_on(async {
@@ -181,7 +181,7 @@ impl PathBuilder {
     /// Returns the total length of all components added to the builder so far.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let mut builder = PathBuilder::new(4, 2)?;
     /// assert_eq!(builder.total_length(), 0);
@@ -200,7 +200,7 @@ impl PathBuilder {
     /// Returns the number of components added to the builder so far.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let mut builder = PathBuilder::new(4, 2)?;
     /// assert_eq!(builder.component_count(), 0);

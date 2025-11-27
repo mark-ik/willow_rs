@@ -200,10 +200,6 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
     ///         .is_in(&Range3d::full())
     /// );
-    /// assert!(
-    ///     !(SubspaceId::from([5; 32]), Path::new(), Timestamp::from(9))
-    ///         .is_in(&Range3d::empty())
-    /// );
     /// ```
     fn is_in<G>(&self, grouping: &G) -> bool
     where
@@ -217,8 +213,16 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r1 = Range3d::new(.., .., ..Timestamp::from(17));
-    /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
+    /// let r1 = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// let r2 = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_open(15.into()),
+    /// );
     ///
     /// assert!(
     ///     (SubspaceId::from([5; 32]), Path::new(), Timestamp::from(16))
