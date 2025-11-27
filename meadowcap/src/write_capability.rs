@@ -593,7 +593,7 @@ where
         keypair: &UserKeypair,
         new_area: Area<MCL, MCC, MPL, UserPublicKey>,
         new_receiver: UserPublicKey,
-    ) -> ()
+    )
     where
         UserKeypair: Signer<UserSignature> + Keypair<VerifyingKey = UserPublicKey>,
     {
@@ -714,7 +714,7 @@ where
         > = producer.produce_decoded().await?;
 
         if decoded.is_valid() {
-            return Ok(Self { inner: decoded });
+            Ok(Self { inner: decoded })
         } else {
             Err(DecodeError::Other(Blame::TheirFault))
         }
@@ -772,7 +772,7 @@ where
         > = producer.produce_decoded_canonic().await?;
 
         if decoded.is_valid() {
-            return Ok(Self { inner: decoded });
+            Ok(Self { inner: decoded })
         } else {
             Err(DecodeError::Other(Blame::TheirFault))
         }
@@ -818,9 +818,9 @@ where
         > = Arbitrary::arbitrary(u)?;
 
         if inner_cap.is_valid() {
-            return Ok(Self { inner: inner_cap });
+            Ok(Self { inner: inner_cap })
         } else {
-            return Err(arbitrary::Error::IncorrectFormat);
+            Err(arbitrary::Error::IncorrectFormat)
         }
     }
 }

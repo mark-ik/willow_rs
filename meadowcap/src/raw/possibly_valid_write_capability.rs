@@ -994,7 +994,7 @@ where
         > = producer.produce_decoded().await?;
 
         if decoded.access_mode() == AccessMode::Write {
-            return Ok(Self { inner: decoded });
+            Ok(Self { inner: decoded })
         } else {
             Err(DecodeError::Other(Blame::TheirFault))
         }
@@ -1046,7 +1046,7 @@ where
         > = producer.produce_decoded_canonic().await?;
 
         if decoded.access_mode() == AccessMode::Write {
-            return Ok(Self { inner: decoded });
+            Ok(Self { inner: decoded })
         } else {
             Err(DecodeError::Other(Blame::TheirFault))
         }
@@ -1090,14 +1090,14 @@ where
             UserSignature,
         > = Arbitrary::arbitrary(u)?;
 
-        match &mut raw_cap.genesis {
-            &mut Genesis::Communal(super::CommunalGenesis {
+        match raw_cap.genesis {
+            Genesis::Communal(super::CommunalGenesis {
                 ref mut access_mode,
                 ..
             }) => {
                 *access_mode = AccessMode::Write;
             }
-            &mut Genesis::Owned(super::OwnedGenesis {
+            Genesis::Owned(super::OwnedGenesis {
                 ref mut access_mode,
                 ..
             }) => {
@@ -1105,7 +1105,7 @@ where
             }
         }
 
-        return Ok(Self { inner: raw_cap });
+        Ok(Self { inner: raw_cap })
     }
 }
 
