@@ -796,7 +796,7 @@ where
     /// ```
     pub fn includes<T>(&self, t: &T) -> bool
     where
-        T: Namespaced<NamespacePublicKey> + Coordinatelike<MCL, MCC, MPL, UserPublicKey>,
+        T: Namespaced<NamespacePublicKey> + Coordinatelike<MCL, MCC, MPL, UserPublicKey> + ?Sized,
     {
         self.inner.includes(t)
     }
