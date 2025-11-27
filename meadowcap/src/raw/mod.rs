@@ -402,7 +402,7 @@ where
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
     pub fn includes<T>(&self, t: &T) -> bool
     where
-        T: Namespaced<NamespacePublicKey> + Coordinatelike<MCL, MCC, MPL, UserPublicKey>,
+        T: Namespaced<NamespacePublicKey> + Coordinatelike<MCL, MCC, MPL, UserPublicKey> + ?Sized,
     {
         if t.wdm_namespace_id() == self.granted_namespace() {
             match self.granted_area_ref() {

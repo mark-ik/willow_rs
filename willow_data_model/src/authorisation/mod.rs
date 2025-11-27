@@ -6,7 +6,7 @@
 use arbitrary::Arbitrary;
 
 use crate::{
-    entry::{Entry, Entrylike},
+    entry::{Entry, Entrylike, EntrylikeExt},
     prelude::{Coordinatelike, Keylike, Namespaced},
 };
 
@@ -28,12 +28,12 @@ pub trait AuthorisationToken<const MCL: usize, const MCC: usize, const MPL: usiz
         ingredients: &Self::Ingredients,
     ) -> Result<Self, Self::CreationError>
     where
-        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized;
+        E: EntrylikeExt<MCL, MCC, MPL, N, S, PD> + ?Sized;
 
     /// Determines whether `self` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the given entry.
     fn does_authorise<E>(&self, entry: &E) -> bool
     where
-        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized;
+        E: EntrylikeExt<MCL, MCC, MPL, N, S, PD> + ?Sized;
 }
 
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
