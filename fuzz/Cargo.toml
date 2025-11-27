@@ -17,6 +17,14 @@ arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
 ufotofu = { version = "0.8.5", features = ["dev"] }
+signature = "2.2.0"
+
+[[bin]]
+name = "entry_codec"
+path = "fuzz_targets/entry/codec.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "entry_payload_sync_eq_async"
@@ -70,6 +78,13 @@ bench = false
 [[bin]]
 name = "meadowcap_write_capability_codec"
 path = "fuzz_targets/meadowcap/write_capability_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meadowcap_write_capability_try_delegate"
+path = "fuzz_targets/meadowcap/write_capability_try_delegate.rs"
 test = false
 doc = false
 bench = false

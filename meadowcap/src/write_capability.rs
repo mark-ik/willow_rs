@@ -1,7 +1,9 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use signature::{Signer, Verifier};
+use signature::{Keypair, Signer, Verifier};
 
 use ufotofu::codec_prelude::*;
 
@@ -12,7 +14,7 @@ use crate::raw::{
     owned_genesis_data_to_sign,
 };
 
-/// A write capability [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
+/// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
 ///
 /// ```
 /// # #[cfg(feature = "dev")]
@@ -35,7 +37,7 @@ use crate::raw::{
 /// assert_eq!(cap.receiver(), &Betty);
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct WriteCapability<
     const MCL: usize,
     const MCC: usize,
@@ -54,6 +56,38 @@ pub struct WriteCapability<
         UserPublicKey,
         UserSignature,
     >,
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> core::fmt::Debug
+    for WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: fmt::Debug,
+    NamespaceSignature: fmt::Debug,
+    UserPublicKey: fmt::Debug,
+    UserSignature: fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WriteCapability")
+            .field("genesis", &self.inner.inner.genesis)
+            .field("delegations", &self.inner.inner.delegations)
+            .finish()
+    }
 }
 
 impl<
@@ -194,7 +228,7 @@ impl<
     ///     TestNamespaceSignature,
     ///     TestSubspace,
     ///     TestSubspaceSignature,
-    /// >::new_owned(Family, &FamilySecret, Alfie);
+    /// >::new_owned(&FamilySecret, Alfie);
     ///
     /// assert!(owncap.is_owned());
     ///
@@ -289,6 +323,7 @@ impl<
         UserSignature,
     >
 where
+    NamespacePublicKey: Clone,
     UserPublicKey: EncodableKnownLength,
 {
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
@@ -305,7 +340,7 @@ where
     ///     TestNamespaceSignature,
     ///     TestSubspace,
     ///     TestSubspaceSignature,
-    /// >::new_owned(Family, &FamilySecret, Alfie);
+    /// >::new_owned(&FamilySecret, Alfie);
     ///
     /// assert!(cap.is_owned());
     /// assert_eq!(cap.receiver(), &Alfie);
@@ -314,21 +349,17 @@ where
     /// assert!(cap.delegations().is_empty());
     /// # }
     /// ```
-    pub fn new_owned<SK>(
-        namespace_key: NamespacePublicKey,
-        signing_key: &SK,
-        user_key: UserPublicKey,
-    ) -> Self
+    pub fn new_owned<NamespaceKeypair>(keypair: &NamespaceKeypair, user_key: UserPublicKey) -> Self
     where
-        SK: Signer<NamespaceSignature>,
+        NamespaceKeypair: Signer<NamespaceSignature> + Keypair<VerifyingKey = NamespacePublicKey>,
     {
         let data_to_sign = owned_genesis_data_to_sign(AccessMode::Write, &user_key);
 
-        let initial_authorisation = signing_key.sign(&data_to_sign[..]);
+        let initial_authorisation = keypair.sign(&data_to_sign[..]);
 
         Self {
             inner: PossiblyValidWriteCapability::new_owned(
-                namespace_key,
+                keypair.verifying_key(),
                 user_key,
                 initial_authorisation,
             ),
@@ -495,6 +526,7 @@ where
         self.inner.includes(t)
     }
 }
+
 impl<
     const MCL: usize,
     const MCC: usize,
@@ -516,22 +548,32 @@ impl<
 where
     NamespacePublicKey: Verifier<NamespaceSignature> + EncodableKnownLength,
     NamespaceSignature: EncodableKnownLength,
-    UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserPublicKey: Verifier<UserSignature> + EncodableKnownLength + PartialEq + Clone,
     UserSignature: EncodableKnownLength,
 {
-    /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area.
-    pub fn try_delegate<SK>(
+    /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
+    pub fn try_delegate<UserKeypair>(
         &mut self,
-        signing_key: &SK,
+        keypair: &UserKeypair,
         new_area: Area<MCL, MCC, MPL, UserPublicKey>,
         new_receiver: UserPublicKey,
     ) -> Result<(), InvalidCapability>
     where
-        SK: Signer<UserSignature>,
+        UserKeypair: Signer<UserSignature> + Keypair<VerifyingKey = UserPublicKey>,
     {
-        let handover = self.inner.inner.create_handover(&new_area, &new_receiver);
+        if !self.granted_area().wdm_includes_grouping(&new_area) {
+            return Err(InvalidCapability);
+        }
 
-        let signature = signing_key.sign(&handover);
+        let handover = self.inner.inner.create_handover(&new_area, &new_receiver, self.delegations().last());
+
+        let prev_receiver = self.receiver();
+
+        if prev_receiver != &keypair.verifying_key() {
+            return Err(InvalidCapability);
+        }
+
+        let signature = keypair.sign(&handover);
 
         let delegation = Delegation {
             area: new_area,
@@ -539,24 +581,23 @@ where
             signature,
         };
 
-        // This checks the area but not the signature, exactly what we need, since we know the signature to be valid already.
-        self.inner.try_append_delegation(delegation)?;
+        // We already performed all required checks, so we append directly to the vec of delegations.
+        self.inner.inner.delegations.push(delegation);
 
         Ok(())
     }
 
-    /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area.
-    pub fn delegate<SK>(
+    /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
+    pub fn delegate<UserKeypair>(
         &mut self,
-        signing_key: &SK,
+        keypair: &UserKeypair,
         new_area: Area<MCL, MCC, MPL, UserPublicKey>,
         new_receiver: UserPublicKey,
     ) -> ()
     where
-        SK: Signer<UserSignature>,
+        UserKeypair: Signer<UserSignature> + Keypair<VerifyingKey = UserPublicKey>,
     {
-        self.try_delegate(signing_key, new_area, new_receiver)
-            .unwrap()
+        self.try_delegate(keypair, new_area, new_receiver).unwrap()
     }
 }
 

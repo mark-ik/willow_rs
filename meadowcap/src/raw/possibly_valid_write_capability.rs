@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -45,7 +47,7 @@ use super::RawCapability;
 /// assert_eq!(cap.receiver(), &Betty);
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct PossiblyValidWriteCapability<
     const MCL: usize,
     const MCC: usize,
@@ -64,6 +66,38 @@ pub struct PossiblyValidWriteCapability<
         UserPublicKey,
         UserSignature,
     >,
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+> core::fmt::Debug
+    for PossiblyValidWriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: fmt::Debug,
+    NamespaceSignature: fmt::Debug,
+    UserPublicKey: fmt::Debug,
+    UserSignature: fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PossiblyValidWriteCapability")
+            .field("genesis", &self.inner.genesis)
+            .field("delegations", &self.inner.delegations)
+            .finish()
+    }
 }
 
 impl<
@@ -562,11 +596,18 @@ where
     /// };
     ///
     /// assert!(cap.try_append_delegation_checking_validity(contained_delegation).is_ok());
+    /// 
+    /// // Once more, delegating to Gemma now.
+    /// assert!(cap.try_append_delegation_checking_validity(Delegation {
+    ///     area: Area::new_subspace_area(Alfie),
+    ///     user: Gemma,
+    ///     signature: BettySignature,
+    /// }).is_ok());
     ///
     /// let invalid_delegation = Delegation {
     ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Gemma,
-    ///     signature: GemmaSignature, // Invalid signature, Betty should have signed this.
+    ///     user: Dalton,
+    ///     signature: DaltonSignature, // Invalid signature, Betty should have signed this.
     /// };
     ///
     /// assert!(cap.try_append_delegation_checking_validity(invalid_delegation).is_err());

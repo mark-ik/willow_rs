@@ -319,8 +319,8 @@ impl<T: Debug> Debug for WillowRange<T> {
         match self {
             Self::Closed(closed) => closed.fmt(f),
             Self::Open(start) => {
-                write!(f, "..")?;
                 start.fmt(f)?;
+                write!(f, "..")?;
                 Ok(())
             }
         }

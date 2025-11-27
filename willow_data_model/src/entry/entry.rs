@@ -3,6 +3,9 @@ use core::fmt::Debug;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
+use ufotofu::codec_prelude::*;
+
 use crate::{groupings::Coordinatelike, prelude::*};
 
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
@@ -245,5 +248,100 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
 
     fn wdm_payload_digest(&self) -> &PD {
         &self.payload_digest
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Encodable
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: Encodable,
+    S: Encodable,
+    PD: Encodable,
+{
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.wdm_encode_entry(consumer).await
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> EncodableKnownLength
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: EncodableKnownLength,
+    S: EncodableKnownLength,
+    PD: EncodableKnownLength,
+{
+    fn len_of_encoding(&self) -> usize {
+        self.wdm_length_of_entry_encoding()
+    }
+}
+
+/// Implements [EncodeEntry](https://willowprotocol.org/specs/encodings/index.html#EncodeEntry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Decodable
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    PD: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+{
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Ok(Self {
+            namespace_id: producer.produce_decoded_canonic().await?,
+            subspace_id: producer.produce_decoded_canonic().await?,
+            path: producer.produce_decoded().await?,
+            timestamp: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer.produce_decoded_canonic().await?,
+        })
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> DecodableCanonic
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+    PD: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>,
+{
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Ok(Self {
+            namespace_id: producer.produce_decoded_canonic().await?,
+            subspace_id: producer.produce_decoded_canonic().await?,
+            path: producer.produce_decoded_canonic().await?,
+            timestamp: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer.produce_decoded_canonic().await?,
+        })
     }
 }
