@@ -105,7 +105,7 @@ impl Grouping for WillowRange<SubspaceId> {
     }
 
     fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
-        Ok(self.intersection_willow_range(other)?.into())
+        self.intersection_willow_range(other)
     }
 }
 
@@ -118,7 +118,7 @@ impl Grouping for WillowRange<Path> {
     }
 
     fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
-        Ok(self.intersection_willow_range(other)?.into())
+        self.intersection_willow_range(other)
     }
 }
 
@@ -131,6 +131,6 @@ impl Grouping for WillowRange<Timestamp> {
     }
 
     fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
-        Ok(self.intersection_willow_range(other)?.into())
+        self.intersection_willow_range(other)
     }
 }
