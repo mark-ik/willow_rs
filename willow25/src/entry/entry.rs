@@ -128,7 +128,7 @@ impl Entry {
         wdm::Entry::prefilled_builder(source).into()
     }
 
-    /// Creates an [`Entry`] with [equal data](EntrylikeExt::wdm_entry_eq) to that of the given [`Entrylike`].
+    /// Creates an [`Entry`] with [equal data](EntrylikeExt::entry_eq) to that of the given [`Entrylike`].
     ///
     /// ```
     /// # #[cfg(feature = "dev")] {
