@@ -23,7 +23,7 @@ bytes = { version = "1.10.1", default-features = false }
 anyhash = "0.1.3"
 order_theory = "0.1.6"
 hifitime = { version = "4.2.2", default-features = false }
-ufotofu = "0.8.4"
+ufotofu = "0.8.6"
 compact_u64 = "0.3.0"
 
 # Dependencies when enabling the `dev` feature:

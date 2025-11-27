@@ -1,5 +1,7 @@
 use core::cmp::Ordering;
 
+use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -364,6 +366,21 @@ pub trait EntrylikeExt:
         Self: Sized,
     {
         self.wdm_is_pruned_by(other)
+    }
+
+    // TODO wdm_authorised
+
+    /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    async fn encode_entry<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.wdm_encode_entry(consumer).await
+    }
+
+    /// Computes the length of the encoding of `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    fn length_of_entry_encoding(&self) -> usize {
+        self.wdm_length_of_entry_encoding()
     }
 }
 

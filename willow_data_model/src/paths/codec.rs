@@ -288,9 +288,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> EncodableKnownLength
 impl<const MCL: usize, const MCC: usize, const MPL: usize> RelativeEncodable<Path<MCL, MCC, MPL>>
     for Path<MCL, MCC, MPL>
 {
-    /// Encodes this [`Path`] relative to a reference [`Path`].
-    ///
-    /// [Definition](https://willowprotocol.org/specs/encodings/index.html#enc_path_relative)
     async fn relative_encode<Consumer>(
         &self,
         rel: &Path<MCL, MCC, MPL>,

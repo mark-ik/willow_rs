@@ -3,6 +3,8 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use ufotofu::codec_prelude::*;
+
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
@@ -101,5 +103,53 @@ impl<const N: usize> fmt::Debug for NamespaceIdHexFormatter<N> {
         let mut buffer = const_hex::Buffer::<N>::new();
         let printed = buffer.format(&self.0);
         f.write_str(printed)
+    }
+}
+
+impl Encodable for NamespaceId {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer
+            .consume_full_slice(&self.0)
+            .await
+            .map_err(|err| err.into_reason())
+    }
+}
+
+impl EncodableKnownLength for NamespaceId {
+    fn len_of_encoding(&self) -> usize {
+        NAMESPACE_ID_WIDTH
+    }
+}
+
+impl Decodable for NamespaceId {
+    type ErrorReason = Infallible;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let mut buf = [0; NAMESPACE_ID_WIDTH];
+        producer.overwrite_full_slice(&mut buf).await?;
+        Ok(Self(buf))
+    }
+}
+
+impl DecodableCanonic for NamespaceId {
+    type ErrorCanonic = Infallible;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
     }
 }

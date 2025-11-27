@@ -421,7 +421,7 @@ where
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
     RelativeDecodable<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
 where
-    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
 {
     type ErrorReason = Blame;
 
@@ -440,7 +440,7 @@ where
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S>
     RelativeDecodableCanonic<Area<MCL, MCC, MPL, S>> for Area<MCL, MCC, MPL, S>
 where
-    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
 {
     type ErrorCanonic = Blame;
 
@@ -519,7 +519,7 @@ async fn relative_decode_maybe_canonic<
 ) -> Result<Area<MCL, MCC, MPL, S>, DecodeError<P::Final, P::Error, Blame>>
 where
     P: BulkProducer<Item = u8> + ?Sized,
-    S: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
 {
     let header = producer.produce_item().await?;
 
@@ -543,7 +543,10 @@ where
     // ===============================================
 
     let subspace = if is_subspace_encoded {
-        let subspace_id = producer.produce_decoded_canonic().await?;
+        let subspace_id = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
 
         if let Some(rel_subspace_id) = rel.subspace() {
             if &subspace_id != rel_subspace_id {

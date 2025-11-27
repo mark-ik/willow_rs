@@ -1,17 +1,17 @@
+use core::fmt;
 use core::ops::RangeBounds;
-use core::{cmp::Ordering, fmt};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{GreatestElement, LeastElement, LowerSemilattice, UpperSemilattice};
+use order_theory::GreatestElement;
 
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
 
 wrapper! {
-    /// An arbitrary box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
+    /// An arbitrary non-empty box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
     ///
     /// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
     ///
@@ -48,6 +48,13 @@ impl Grouping for Range3d {
         Coord: Coordinatelike + ?Sized,
     {
         wdm::Grouping::wdm_includes(&self.0, coord)
+    }
+
+    fn intersection(
+        &self,
+        other: &Self,
+    ) -> Result<Self, willow_data_model::prelude::EmptyGrouping> {
+        wdm::Grouping::wdm_intersection(&self.0, &other.0).map(Into::into)
     }
 }
 
@@ -216,26 +223,8 @@ impl Range3d {
     }
 }
 
-impl LeastElement for Range3d {
-    fn least() -> Self {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::least().into()
-    }
-}
-
 impl GreatestElement for Range3d {
     fn greatest() -> Self {
         wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::greatest().into()
-    }
-}
-
-impl LowerSemilattice for Range3d {
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        self.0.greatest_lower_bound(other.into()).into()
-    }
-}
-
-impl UpperSemilattice for Range3d {
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        self.0.least_upper_bound(other.into()).into()
     }
 }
