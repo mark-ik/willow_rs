@@ -199,7 +199,7 @@ pub mod prelude {
     // pub use super::ordering::{Maximum, Minimum, Successor};
     pub use super::entry::*;
     pub use super::groupings::*;
-    pub use super::paths::*;
+    pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
     pub use willow_data_model::prelude::{

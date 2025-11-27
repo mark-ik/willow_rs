@@ -1,4 +1,12 @@
-## 0.2.2
+# 0.3.0
+
+#### Breaking
+
+Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+
+Add a new `Namespaced` trait, and make `Entrylike` depend on it.
+
+#### Non-Breaking
 
 Add entry builder payload_digest and payload_size setting from a `BulkProducer`
 of the payload bytes.

@@ -12,9 +12,10 @@
 //! ```
 //! use willow_data_model::prelude::*;
 //!
+//! # #[cfg(feature = "dev")] {
 //! let entry = Entry::builder()
-//!     .namespace_id("family")
-//!     .subspace_id([5; 32])
+//!     .namespace_id(Family)
+//!     .subspace_id(Betty)
 //!     .path(Path::<4, 4, 4>::new())
 //!     .timestamp(12345)
 //!     .payload_digest("some_hash")
@@ -22,13 +23,17 @@
 //!     .build().unwrap();
 //!
 //! assert!(entry.wdm_is_in(&Range3d::full()));
-//! assert!(!entry.wdm_is_in(&Area::wdm_empty()));
+//! # }
 //! ```
+
+use core::fmt;
+
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
 
 use crate::prelude::*;
 
 mod willow_range;
-use order_theory::BoundedLowerSemilattice;
 pub use willow_range::*;
 
 mod range_3d;
@@ -46,16 +51,15 @@ pub use keylike::*;
 mod coordinatelike;
 pub use coordinatelike::*;
 
+mod namespaced;
+pub use namespaced::*;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
-///
-/// [TODO example]
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)
 pub type SubspaceRange<S> = WillowRange<S>;
 
 /// A [`WillowRange`] of [Paths](https://willowprotocol.org/specs/data-model/index.html#Path).
-///
-/// [TODO example]
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#PathRange)
 pub type PathRange<const MCL: usize, const MCC: usize, const MPL: usize> =
@@ -63,16 +67,30 @@ pub type PathRange<const MCL: usize, const MCC: usize, const MPL: usize> =
 
 /// A [`WillowRange`] of [Timestamps](https://willowprotocol.org/specs/data-model/index.html#Timestamp).
 ///
-/// [TODO example]
-///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#TimeRange)
 pub type TimeRange = WillowRange<Timestamp>;
 
+/// An error returned whenever an operation would result in an empty grouping.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub struct EmptyGrouping;
+
+impl fmt::Display for EmptyGrouping {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "An operation would have resulted in an empty grouping of Willow entries."
+        )
+    }
+}
+
+impl core::error::Error for EmptyGrouping {}
+
 /// A grouping of entries.
 ///
-/// A grouping describes a set of [`Coordinatelike`] values, with [`Grouping::wdm_includes`] providing the membership test. Groupings must form a [`BoundedLowerSemilattice`], with the least element including no values at all, and the partial order corresponding to the subset relation of included values.
+/// A grouping describes a non-empty set of [`Coordinatelike`] values, with [`Grouping::wdm_includes`] providing the membership test. Groupings must implement [`PartialOrd`] as the subset relation.
 pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
-    BoundedLowerSemilattice
+    PartialOrd + Sized
 {
     /// Returns `true` iff the given [`Coordinatelike`] value is included in this grouping.
     fn wdm_includes<Coord>(&self, coord: &Coord) -> bool
@@ -89,26 +107,16 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
         self > other
     }
 
-    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::wdm_includes) in the [intersection](Grouping::wdm_intersection) of `self` and `other`.
+    /// Returns a grouping which [includes](Grouping::wdm_includes) exactly those values [included](Grouping::wdm_includes) by both `self` and `other`. If that set would be empty, returns an [`EmptyGrouping`] error instead.
+    fn wdm_intersection(&self, other: &Self) -> Result<Self, EmptyGrouping>
+    where
+        S: Clone;
+
+    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::wdm_includes) in both `self` and `other`.
     fn wdm_includes_in_intersection<Coord>(&self, other: &Self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
     {
         self.wdm_includes(coord) && other.wdm_includes(coord)
-    }
-
-    /// Returns `true` iff `self` [includes](Grouping::wdm_includes) no values.
-    fn wdm_is_empty(&self) -> bool {
-        self.is_least()
-    }
-
-    /// Returns a grouping which [includes](Grouping::wdm_includes) no values.
-    fn wdm_empty() -> Self {
-        Self::least()
-    }
-
-    /// Returns a grouping which [includes](Grouping::wdm_includes) exactly those values [included](Grouping::wdm_includes) by both `self` and `other`.
-    fn wdm_intersection(&self, other: &Self) -> Self {
-        self.greatest_lower_bound(other)
     }
 }

@@ -1,4 +1,8 @@
 use core::cmp::Ordering;
+use core::fmt::Debug;
+
+use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
+use ufotofu::codec_prelude::*;
 
 use crate::prelude::*;
 
@@ -15,11 +19,8 @@ use crate::prelude::*;
 ///
 /// This trait can be implemented by all types which provide at least this information. We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>:
-    Coordinatelike<MCL, MCC, MPL, S>
+    Coordinatelike<MCL, MCC, MPL, S> + Namespaced<N>
 {
-    /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
-    fn wdm_namespace_id(&self) -> &N;
-
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn wdm_payload_length(&self) -> u64;
 
@@ -380,6 +381,80 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
         Self: Sized,
     {
         other.wdm_prunes(self)
+    }
+
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let authed = entry.wdm_authorise::<TestSubspaceSignature>(&AlfieSecret).unwrap();
+    /// assert_eq!(authed.as_entry(), &entry);
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// # }
+    /// ```
+    fn wdm_authorise<AT>(
+        &self,
+        ingredients: &AT::Ingredients,
+    ) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, AT::CreationError>
+    where
+        AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD> + Debug,
+        N: Clone + Debug,
+        S: Clone + Debug,
+        PD: Clone + Debug,
+    {
+        let authorisation_token = AuthorisationToken::new_for_entry(self, ingredients)?;
+
+        Ok(PossiblyAuthorisedEntry {
+                entry: Entry::from_entrylike(self),
+                authorisation_token,
+            }
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+    }
+
+    /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    async fn wdm_encode_entry<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+        N: Encodable,
+        S: Encodable,
+        PD: Encodable,
+    {
+        consumer.consume_encoded(self.wdm_namespace_id()).await?;
+        consumer.consume_encoded(self.wdm_subspace_id()).await?;
+        consumer.consume_encoded(self.wdm_path()).await?;
+        cu64_encode_standalone(u64::from(self.wdm_timestamp()), consumer).await?;
+        cu64_encode_standalone(self.wdm_payload_length(), consumer).await?;
+        consumer.consume_encoded(self.wdm_payload_digest()).await?;
+        Ok(())
+    }
+
+    /// Computes the length of the encoding of `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    fn wdm_length_of_entry_encoding(&self) -> usize
+    where
+        N: EncodableKnownLength,
+        S: EncodableKnownLength,
+        PD: EncodableKnownLength,
+    {
+        self.wdm_namespace_id().len_of_encoding()
+            + self.wdm_subspace_id().len_of_encoding()
+            + self.wdm_path().len_of_encoding()
+            + 1
+            + cu64_len_of_encoding(8, u64::from(self.wdm_timestamp()))
+            + 1
+            + cu64_len_of_encoding(8, self.wdm_payload_length())
+            + self.wdm_payload_digest().len_of_encoding()
     }
 }
 

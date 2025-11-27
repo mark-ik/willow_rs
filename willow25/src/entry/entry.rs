@@ -3,6 +3,8 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -121,10 +123,39 @@ impl Entry {
     /// ```
     pub fn prefilled_builder<E>(source: &E) -> EntryBuilder
     where
-        E: Entrylike,
+        E: Entrylike + ?Sized,
     {
         wdm::Entry::prefilled_builder(source).into()
     }
+
+    /// Creates an [`Entry`] with [equal data](EntrylikeExt::entry_eq) to that of the given [`Entrylike`].
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry1 = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let entry2 = Entry::from_entrylike(&entry1);
+    /// assert_eq!(entry1, entry2);
+    /// # }
+    /// ```
+    pub fn from_entrylike<E>(entrylike_to_clone: &E) -> Self
+    where
+        E: Entrylike + ?Sized,
+    {
+        Self::prefilled_builder(entrylike_to_clone).build().unwrap()
+    }
+
+    // TODO into_authorised_entry
 }
 
 impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for Entry {
@@ -143,16 +174,71 @@ impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for Entry {
     }
 }
 
-impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
+impl wdm::Namespaced<NamespaceId> for Entry {
     fn wdm_namespace_id(&self) -> &NamespaceId {
         self.0.wdm_namespace_id()
     }
+}
 
+impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
     fn wdm_payload_length(&self) -> u64 {
         self.0.wdm_payload_length()
     }
 
     fn wdm_payload_digest(&self) -> &PayloadDigest {
         self.0.wdm_payload_digest()
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl Encodable for Entry {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.0.encode(consumer).await
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl EncodableKnownLength for Entry {
+    fn len_of_encoding(&self) -> usize {
+        self.0.len_of_encoding()
+    }
+}
+
+/// Implements [EncodeEntry](https://willowprotocol.org/specs/encodings/index.html#EncodeEntry).
+impl Decodable for Entry {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        wdm::Entry::<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>::decode(producer)
+            .await
+            .map(Into::into)
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl DecodableCanonic for Entry {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        wdm::Entry::<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>::decode_canonic(
+            producer,
+        )
+        .await
+        .map(Into::into)
     }
 }

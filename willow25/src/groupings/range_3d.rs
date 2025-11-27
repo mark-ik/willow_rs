@@ -4,29 +4,41 @@ use core::ops::RangeBounds;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use order_theory::{GreatestElement, LeastElement, LowerSemilattice, UpperSemilattice};
+use order_theory::GreatestElement;
 
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
 
 wrapper! {
-    /// An arbitrary box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
+    /// An arbitrary non-empty box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
     ///
     /// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
     ///
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new(.., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     ///
     /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from(..));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::full());
     ///
-    /// let r2 = Range3d::new(.., .., Timestamp::from(15)..);
+    /// let r2 = Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_open(15.into()),
+    /// );
     /// assert_eq!(
     ///     r.intersection(&r2),
-    ///     Range3d::new(.., .., Timestamp::from(15)..Timestamp::from(17)),
+    ///     Ok(Range3d::new(
+    ///         SubspaceRange::full(),
+    ///         PathRange::full(),
+    ///         TimeRange::new_closed(15.into(), 17.into()),
+    ///     )),
     /// );
     /// ```
     ///
@@ -48,6 +60,13 @@ impl Grouping for Range3d {
         Coord: Coordinatelike + ?Sized,
     {
         wdm::Grouping::wdm_includes(&self.0, coord)
+    }
+
+    fn intersection(
+        &self,
+        other: &Self,
+    ) -> Result<Self, willow_data_model::prelude::EmptyGrouping> {
+        wdm::Grouping::wdm_intersection(&self.0, &other.0).map(Into::into)
     }
 }
 
@@ -87,10 +106,14 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     ///
     /// assert!(r.includes(&([6; 32].into(), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &WillowRange::from([5; 32].into()..));
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open([5; 32].into()));
     /// ```
     pub fn new<SR, PR, TR>(subspaces: SR, paths: PR, times: TR) -> Self
     where
@@ -111,8 +134,12 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
-    /// assert_eq!(r.subspaces(), &SubspaceRange::from([5; 32].into()..));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// assert_eq!(r.subspaces(), &SubspaceRange::new_open([5; 32].into()));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
@@ -125,7 +152,11 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
     /// assert_eq!(r.paths(), &WillowRange::full());
     /// ```
     ///
@@ -139,8 +170,12 @@ impl Range3d {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let r = Range3d::new([5; 32].into().., .., ..Timestamp::from(17));
-    /// assert_eq!(r.times(), &WillowRange::from(..Timestamp::from(17)));
+    /// let r = Range3d::new(
+    ///     SubspaceRange::new_open([5; 32].into()),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// );
+    /// assert_eq!(r.times(), &TimeRange::new_closed(0.into(), 17.into()));
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
@@ -209,33 +244,19 @@ impl Range3d {
     /// use willow25::prelude::*;
     ///
     /// assert!(Range3d::full().is_full());
-    /// assert!(!Range3d::new(.., .., ..Timestamp::from(17)).is_full());
+    /// assert!(!Range3d::new(
+    ///     SubspaceRange::full(),
+    ///     PathRange::full(),
+    ///     TimeRange::new_closed(0.into(), 17.into()),
+    /// ).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
         self.0.is_full()
     }
 }
 
-impl LeastElement for Range3d {
-    fn least() -> Self {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::least().into()
-    }
-}
-
 impl GreatestElement for Range3d {
     fn greatest() -> Self {
         wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::greatest().into()
-    }
-}
-
-impl LowerSemilattice for Range3d {
-    fn greatest_lower_bound(&self, other: &Self) -> Self {
-        self.0.greatest_lower_bound(other.into()).into()
-    }
-}
-
-impl UpperSemilattice for Range3d {
-    fn least_upper_bound(&self, other: &Self) -> Self {
-        self.0.least_upper_bound(other.into()).into()
     }
 }

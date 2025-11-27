@@ -1,5 +1,6 @@
 #![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
+#![allow(async_fn_in_trait)]
 
 //! # Willow Data Model
 //!
@@ -18,6 +19,11 @@ pub use timestamp::Timestamp;
 
 pub mod groupings;
 
+pub mod authorisation;
+
+#[cfg(feature = "dev")]
+pub mod test_parameters;
+
 /// A “prelude” for crates using the `willow_data_model` crate.
 ///
 /// This prelude is similar to the standard library’s prelude in that you’ll almost always want to import its entire contents, but unlike the standard library’s prelude you’ll have to do so manually:
@@ -26,9 +32,16 @@ pub mod groupings;
 ///
 /// The prelude may grow over time.
 pub mod prelude {
+    pub use super::authorisation::*;
     pub use super::entry::{Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt};
     pub use super::groupings::*;
-    pub use super::paths::*;
+    pub use super::paths::{
+        Component, InvalidComponentError, OwnedComponent, Path, PathBuilder, PathError,
+        PathFromComponentsError,
+    };
     pub use super::timestamp::Timestamp;
     pub use hifitime::prelude::*;
+
+    #[cfg(feature = "dev")]
+    pub use super::test_parameters::*;
 }

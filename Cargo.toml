@@ -1,11 +1,15 @@
 [workspace]
 
-members = ["fuzz", "willow_data_model", "willow25_macros", "willow25"]
+members = ["fuzz", "willow_data_model", "willow25_macros", "willow25", "meadowcap"]
 
 resolver = "2"
 
 [workspace.lints.clippy]
 type_complexity = "allow"
 
-# [patch.crates-io]
-# order_theory = { path = "../order_theory" }
+[workspace.lints.rust]
+missing_docs = "warn"
+async_fn_in_trait = "allow"
+
+[patch.crates-io]
+ufotofu = { path = "../ufotofu/ufotofu" }

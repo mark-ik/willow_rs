@@ -10,12 +10,140 @@ cargo-fuzz = true
 
 [dependencies]
 willow-data-model = { path = "../willow_data_model", features = ["dev"] }
+meadowcap = { path = "../meadowcap", features = ["dev"] }
 willow25 = { path = "../willow25", features = ["dev"] }
 pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
-ufotofu = { version = "0.8.0", features = ["dev"] }
+ufotofu = { version = "0.8.5", features = ["dev"] }
+signature = "2.2.0"
+
+[[bin]]
+name = "entry_codec"
+path = "fuzz_targets/entry/codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "entry_payload_sync_eq_async"
+path = "fuzz_targets/entry/payload_sync_eq_async.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area"
+path = "fuzz_targets/groupings/area.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area_codec_relative"
+path = "fuzz_targets/groupings/area_codec_relative.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_area_of_interest"
+path = "fuzz_targets/groupings/area_of_interest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_range"
+path = "fuzz_targets/groupings/range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "groupings_range_3d"
+path = "fuzz_targets/groupings/range_3d.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meadowcap_possibly_valid_write_capability_codec"
+path = "fuzz_targets/meadowcap/possibly_valid_write_capability_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meadowcap_write_capability_codec"
+path = "fuzz_targets/meadowcap/write_capability_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meadowcap_write_capability_try_delegate"
+path = "fuzz_targets/meadowcap/write_capability_try_delegate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec_path_extends_path"
+path = "fuzz_targets/path/codec_path_extends_path.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec"
+path = "fuzz_targets/path/codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_codec_relative"
+path = "fuzz_targets/path/codec_relative.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_component_index_mut"
+path = "fuzz_targets/path/component_index_mut.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_component_indexing"
+path = "fuzz_targets/path/component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_component_indexing_range"
+path = "fuzz_targets/path/component_indexing_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_owned_component_indexing"
+path = "fuzz_targets/path/owned_component_indexing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "path_owned_component_indexing_range"
+path = "fuzz_targets/path/owned_component_indexing_range.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "path"
@@ -81,21 +209,21 @@ doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix"
+name = "path_successor_of_prefix"
 path = "fuzz_targets/path/successor_of_prefix.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix_more"
+name = "path_successor_of_prefix_more"
 path = "fuzz_targets/path/successor_of_prefix_more.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "successor_of_prefix_even_more"
+name = "path_successor_of_prefix_even_more"
 path = "fuzz_targets/path/successor_of_prefix_even_more.rs"
 test = false
 doc = false
@@ -109,73 +237,43 @@ doc = false
 bench = false
 
 [[bin]]
-name = "groupings_range"
-path = "fuzz_targets/groupings/range.rs"
+name = "test_parameters_test_digest_codec"
+path = "fuzz_targets/test_parameters/test_digest_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "groupings_range_3d"
-path = "fuzz_targets/groupings/range_3d.rs"
-test = false
-doc = false
-bench = false
-
-
-[[bin]]
-name = "groupings_area"
-path = "fuzz_targets/groupings/area.rs"
+name = "test_parameters_test_namespace_codec"
+path = "fuzz_targets/test_parameters/test_namespace_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "groupings_area_of_interest"
-path = "fuzz_targets/groupings/area_of_interest.rs"
+name = "test_parameters_test_namespace_order"
+path = "fuzz_targets/test_parameters/test_namespace_order.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "component_index_mut"
-path = "fuzz_targets/path/component_index_mut.rs"
-test = false
-doc = false
-bench = false
-
-
-[[bin]]
-name = "component_indexing"
-path = "fuzz_targets/path/component_indexing.rs"
+name = "test_parameters_test_subspace_codec"
+path = "fuzz_targets/test_parameters/test_subspace_codec.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "component_indexing_range"
-path = "fuzz_targets/path/component_indexing_range.rs"
+name = "test_parameters_test_subspace_order"
+path = "fuzz_targets/test_parameters/test_subspace_order.rs"
 test = false
 doc = false
 bench = false
 
 [[bin]]
-name = "owned_component_indexing"
-path = "fuzz_targets/path/owned_component_indexing.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "owned_component_indexing_range"
-path = "fuzz_targets/path/owned_component_indexing_range.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "payload_sync_eq_async"
-path = "fuzz_targets/entry/payload_sync_eq_async.rs"
+name = "test_parameters_test_subspace_signature_codec"
+path = "fuzz_targets/test_parameters/test_subspace_signature_codec.rs"
 test = false
 doc = false
 bench = false

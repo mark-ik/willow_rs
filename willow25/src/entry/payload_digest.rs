@@ -5,6 +5,8 @@ use anyhash::{Hasher, HasherWrite};
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use ufotofu::codec_prelude::*;
+
 use bab_rs::{William3Digest, William3Hasher};
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
@@ -125,3 +127,51 @@ impl TrySuccessor for PayloadDigest {
 impl PredecessorExceptForLeast for PayloadDigest {}
 
 impl SuccessorExceptForGreatest for PayloadDigest {}
+
+impl Encodable for PayloadDigest {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer
+            .consume_full_slice(self.0.as_bytes())
+            .await
+            .map_err(|err| err.into_reason())
+    }
+}
+
+impl EncodableKnownLength for PayloadDigest {
+    fn len_of_encoding(&self) -> usize {
+        PAYLOAD_DIGEST_WIDTH
+    }
+}
+
+impl Decodable for PayloadDigest {
+    type ErrorReason = Infallible;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let mut buf = [0; PAYLOAD_DIGEST_WIDTH];
+        producer.overwrite_full_slice(&mut buf).await?;
+        Ok(Self(buf.into()))
+    }
+}
+
+impl DecodableCanonic for PayloadDigest {
+    type ErrorCanonic = Infallible;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
+    }
+}

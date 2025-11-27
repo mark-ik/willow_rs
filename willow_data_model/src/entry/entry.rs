@@ -1,5 +1,10 @@
+use core::fmt::Debug;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
+
+use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
+use ufotofu::codec_prelude::*;
 
 use crate::{groupings::Coordinatelike, prelude::*};
 
@@ -118,7 +123,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// ```
     pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<MCL, MCC, MPL, N, S, PD>
     where
-        E: Entrylike<MCL, MCC, MPL, N, S, PD>,
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
         N: Clone,
         S: Clone,
         PD: Clone,
@@ -134,6 +139,75 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
             .payload_length(source.wdm_payload_length());
 
         builder
+    }
+
+    /// Creates an [`Entry`] with [equal data](EntrylikeExt::wdm_entry_eq) to that of the given [`Entrylike`].
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry1 = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let entry2 = Entry::from_entrylike(&entry1);
+    /// assert_eq!(entry1, entry2);
+    /// # }
+    /// ```
+    pub fn from_entrylike<E>(entrylike_to_clone: &E) -> Self
+    where
+        E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
+        N: Clone,
+        S: Clone,
+        PD: Clone,
+    {
+        Self::prefilled_builder(entrylike_to_clone).build().unwrap()
+    }
+
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// ```
+    /// # #[cfg(feature = "dev")] {
+    /// use willow_data_model::prelude::*;
+    /// use willow_data_model::test_parameters::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(Family)
+    ///     .subspace_id(Alfie)
+    ///     .path(Path::<4, 4, 4>::new())
+    ///     .timestamp(12345)
+    ///     .payload_digest(Spades)
+    ///     .payload_length(2)
+    ///     .build().unwrap();
+    ///
+    /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
+    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// # }
+    /// ```
+    pub fn into_authorised_entry<AT>(
+        self,
+        ingredients: &AT::Ingredients,
+    ) -> Result<AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>, AT::CreationError>
+    where
+        AT: AuthorisationToken<MCL, MCC, MPL, N, S, PD> + Debug,
+        N: Clone + Debug,
+        S: Clone + Debug,
+        PD: Clone + Debug,
+    {
+        let authorisation_token = AuthorisationToken::new_for_entry(&self, ingredients)?;
+
+        Ok(PossiblyAuthorisedEntry {
+                entry: self,
+                authorisation_token,
+            }
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
     }
 }
 
@@ -157,18 +231,135 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
-    Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Namespaced<N>
+    for Entry<MCL, MCC, MPL, N, S, PD>
 {
     fn wdm_namespace_id(&self) -> &N {
         &self.namespace_id
     }
+}
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
+    Entrylike<MCL, MCC, MPL, N, S, PD> for Entry<MCL, MCC, MPL, N, S, PD>
+{
     fn wdm_payload_length(&self) -> u64 {
         self.payload_length
     }
 
     fn wdm_payload_digest(&self) -> &PD {
         &self.payload_digest
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Encodable
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: Encodable,
+    S: Encodable,
+    PD: Encodable,
+{
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.wdm_encode_entry(consumer).await
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> EncodableKnownLength
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: EncodableKnownLength,
+    S: EncodableKnownLength,
+    PD: EncodableKnownLength,
+{
+    fn len_of_encoding(&self) -> usize {
+        self.wdm_length_of_entry_encoding()
+    }
+}
+
+/// Implements [EncodeEntry](https://willowprotocol.org/specs/encodings/index.html#EncodeEntry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> Decodable
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    PD: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+{
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Ok(Self {
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            path: producer.produce_decoded().await?,
+            timestamp: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+        })
+    }
+}
+
+/// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> DecodableCanonic
+    for Entry<MCL, MCC, MPL, N, S, PD>
+where
+    N: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    S: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+    PD: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>,
+{
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Ok(Self {
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            path: producer.produce_decoded_canonic().await?,
+            timestamp: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+        })
     }
 }

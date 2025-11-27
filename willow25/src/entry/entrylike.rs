@@ -1,5 +1,7 @@
 use core::cmp::Ordering;
 
+use ufotofu::codec_prelude::*;
+
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -17,11 +19,8 @@ use crate::prelude::*;
 ///
 /// We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
 pub trait Entrylike:
-    Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+    Coordinatelike + Namespaced + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
 {
-    /// Returns the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of `self`.
-    fn namespace_id(&self) -> &NamespaceId;
-
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn payload_length(&self) -> u64;
 
@@ -31,12 +30,10 @@ pub trait Entrylike:
 
 impl<T> Entrylike for T
 where
-    T: Coordinatelike + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
+    T: Coordinatelike
+        + Namespaced
+        + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
 {
-    fn namespace_id(&self) -> &NamespaceId {
-        self.wdm_namespace_id()
-    }
-
     fn payload_length(&self) -> u64 {
         self.wdm_payload_length()
     }
@@ -369,6 +366,21 @@ pub trait EntrylikeExt:
         Self: Sized,
     {
         self.wdm_is_pruned_by(other)
+    }
+
+    // TODO wdm_authorised
+
+    /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    async fn encode_entry<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.wdm_encode_entry(consumer).await
+    }
+
+    /// Computes the length of the encoding of `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
+    fn length_of_entry_encoding(&self) -> usize {
+        self.wdm_length_of_entry_encoding()
     }
 }
 

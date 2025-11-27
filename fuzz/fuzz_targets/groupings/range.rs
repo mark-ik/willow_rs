@@ -12,15 +12,8 @@ fuzz_target!(
     |data: (TimeRange, TimeRange, TimeRange, Timestamp, Timestamp)| {
         let (t1, t2, t3, val1, val2) = data;
 
-        assert_bounded_lattice(&t1, &t2, &t3);
+        assert_greatest_element(&t1, &t2, &t3);
         assert_hash(&t1, &t2, &t3);
-
-        assert_eq!(t1.intersection(&t2), t1.greatest_lower_bound(&t2));
-
-        assert_eq!(t1.is_empty(), t1.is_least());
-        if t1.is_empty() {
-            assert!(!t1.contains(&val1));
-        }
 
         assert_eq!(TimeRange::singleton(val1).contains(&val2), val1 == val2);
 
@@ -29,13 +22,20 @@ fuzz_target!(
 
         assert_eq!(t1.is_full(), t1.is_greatest());
 
-        assert_eq!(t1.includes_range(&t2), t1 >= t2);
+        assert_eq!(t1.includes_willow_range(&t2), t1 >= t2, "t1 {:?} t2 {:?}, t1.partial_cmp(t2) {:?}", t1, t2, t1.partial_cmp(&t2));
 
-        assert_eq!(t1.strictly_includes_range(&t2), t1 > t2);
+        assert_eq!(t1.strictly_includes_willow_range(&t2), t1 > t2);
 
-        assert_eq!(
-            t1.does_intersection_include_value(&t2, &val1),
-            t1.intersection(&t2).contains(&val1)
-        );
+        match t1.intersection_willow_range(&t2) {
+            Ok(intersection) => {
+                assert_eq!(
+                    t1.includes_value_in_intersection(&t2, &val1),
+                    intersection.contains(&val1)
+                );
+            }
+            Err(_) => {
+                assert!(!t1.includes_value_in_intersection(&t2, &val1));
+            }
+        }
     }
 );
