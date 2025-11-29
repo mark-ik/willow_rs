@@ -616,23 +616,31 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
 
         for (i, component) in self.components().enumerate().rev() {
             // If it is possible to append a zero byte to a component, then doing so yields its successor.
-            if component.len() < MCL
-                && Representation::sum_of_lengths_for_component(
-                    self.data.as_ref(),
-                    i + self.first_component,
-                ) < MPL
-            {
+
+            let prefix_length = Representation::sum_of_lengths_for_component(
+                self.data.as_ref(),
+                i + self.first_component,
+            ) - match self.first_component {
+                // TODO: Fix the crash that happens at this subtraction!
+                0 => 0,
+                offset => {
+                    Representation::sum_of_lengths_for_component(self.data.as_ref(), offset - 1)
+                }
+            };
+
+            if component.len() < MCL && prefix_length < MPL {
                 let mut buf = clone_prefix_and_lengthen_final_component(
                     &self.data,
-                    i + self.first_component,
+                    i,
                     1,
+                    self.first_component,
                 );
                 buf.put_u8(0);
 
                 return Some(Path {
                     data: buf.freeze(),
                     component_count: i + 1,
-                    first_component: self.first_component,
+                    first_component: 0,
                 });
             }
 
@@ -650,24 +658,22 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
 
                 let mut buf = clone_prefix_and_lengthen_final_component(
                     &self.data,
-                    i + self.first_component,
+                    i,
                     0,
+                    self.first_component,
                 );
-                let length_of_prefix =
-                    Representation::sum_of_lengths_for_component(&buf, i + self.first_component);
+                let length_of_prefix = Representation::sum_of_lengths_for_component(&buf, i);
 
                 // Update the length of the final component.
                 buf_set_final_component_length(
                     buf.as_mut(),
-                    i + self.first_component,
+                    i,
                     length_of_prefix - (component.len() - next_component_length),
                 );
 
                 // Increment the byte at position `next_component_length` of the final component.
-                let offset = Representation::start_offset_of_component(
-                    buf.as_ref(),
-                    i + self.first_component,
-                ) + next_component_length
+                let offset = Representation::start_offset_of_component(buf.as_ref(), i)
+                    + next_component_length
                     - 1;
                 let byte = buf.as_ref()[offset]; // guaranteed < 255...
                 buf.as_mut()[offset] = byte + 1; // ... hence no overflow here.
@@ -675,7 +681,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
                 return Some(Path {
                     data: buf.freeze(),
                     component_count: i + 1,
-                    first_component: self.first_component,
+                    first_component: 0,
                 });
             }
         }
@@ -762,8 +768,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn total_length_of_prefix(&self, i: usize) -> usize {
-        Representation::total_length(&self.data, i + self.first_component)
-            - Representation::total_length(&self.data, self.first_component)
+        let size_offset = Representation::total_length(&self.data, self.first_component);
+
+        Representation::total_length(&self.data, i + self.first_component) - size_offset
     }
 
     /// Tests whether `&self` is a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of the given [`Path`].
@@ -959,7 +966,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub unsafe fn owned_component_unchecked(&self, i: usize) -> OwnedComponent<MCL> {
-        let start = Representation::start_offset_of_component(&self.data, i) + self.first_component;
+        let start = Representation::start_offset_of_component(&self.data, i + self.first_component);
         let end = Representation::end_offset_of_component(&self.data, i + self.first_component);
         OwnedComponent(self.data.slice(start..end))
     }
@@ -1234,7 +1241,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// #### Examples
     /// ```
     /// use willow_data_model::prelude::*;
-    /// let p: Path<4,4,4> = Path::from_slices(&[b"hi", b"ho"])?;
+    /// let p: Path<4, 4, 4> = Path::from_slices(&[b"hi", b"ho"])?;
     /// assert_eq!(p.create_slice(0, p.component_count()), Some(p.clone()));
     /// assert_eq!(p.create_slice(1, 2), Some(Path::from_slices(&[b"ho"])?));
     /// assert_eq!(p.create_slice(1, 3), None);
@@ -1243,7 +1250,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
         match (n, m) {
-            (n, m) if n > m || m > self.component_count || n >= self.component_count => None,
+            (n, m) if n > m || m > self.component_count || n > self.component_count => None,
             _ => unsafe {
                 // #### Safety
                 // All conditions under which create_slice_unchecked results in undefined behaviour
@@ -1266,6 +1273,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"a", b"b", b"c", b"d"])?;
     /// assert_eq!(unsafe{p.create_suffix_unchecked(2)}, Path::from_slices(&[b"c", b"d"])?);
+    /// assert_eq!(unsafe{p.create_suffix_unchecked(0)}, Path::new());
     /// # Ok::<(), PathError>(())
     /// ```
     pub unsafe fn create_suffix_unchecked(&self, component_count: usize) -> Self {
@@ -1293,11 +1301,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// #### Examples
     /// ```
     /// use willow_data_model::prelude::*;
+    ///
     /// let p: Path<4,4,4> = Path::from_slices(&[b"hi", b"ho"])?;
     /// assert_eq!(p.create_suffix(0), Some(Path::new()));
     /// assert_eq!(p.create_suffix(1), Some(Path::from_slices(&[b"ho"])?));
     /// assert_eq!(p.create_suffix(2), Some(Path::from_slices(&[b"hi", b"ho"])?));
     /// assert_eq!(p.create_suffix(3), None);
+    //
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn create_suffix(&self, component_count: usize) -> Option<Self> {
@@ -1546,26 +1556,36 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path
             // memory allocations, we write some lower-level but more efficient code.
 
             // If it is possible to append a zero byte to a component, then doing so yields its successor.
+            let mut length_offset = 0;
+            if self.first_component > 0 {
+                length_offset = Representation::sum_of_lengths_for_component(
+                    self.data.as_ref(),
+                    self.first_component - 1,
+                );
+            }
+            let length_offset = length_offset;
             if component.len() < MCL
                 && Representation::sum_of_lengths_for_component(
                     self.data.as_ref(),
                     i + self.first_component,
-                ) < MPL
+                ) - length_offset
+                    < MPL
             {
                 // We now know how to construct the path successor of `self`:
                 // Take the first `i` components (this *excludes* the current `component`),
                 // then append `component` with an additional zero byte at the end.
                 let mut buf = clone_prefix_and_lengthen_final_component(
                     &self.data,
-                    i + self.first_component,
+                    i,
                     1,
+                    self.first_component,
                 );
                 buf.put_u8(0);
 
                 return Some(Path {
                     data: buf.freeze(),
                     component_count: i + 1,
-                    first_component: self.first_component,
+                    first_component: 0,
                 });
             }
 
@@ -1577,34 +1597,26 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> TrySuccessor for Path
             if can_increment {
                 let mut buf = clone_prefix_and_lengthen_final_component(
                     &self.data,
-                    i + self.first_component,
+                    i,
                     0,
+                    self.first_component,
                 );
 
-                let start_component_offset = Representation::start_offset_of_component(
-                    buf.as_ref(),
-                    i + self.first_component,
-                );
-                let end_component_offset =
-                    Representation::end_offset_of_component(buf.as_ref(), i + self.first_component);
+                let start_component_offset =
+                    Representation::start_offset_of_component(buf.as_ref(), i);
+                let end_component_offset = Representation::end_offset_of_component(buf.as_ref(), i);
 
                 let overflows = fixed_width_increment_reporting_overflows(
                     &mut buf.as_mut()[start_component_offset..end_component_offset],
                 );
-                let new_sum_of_lengths = Representation::sum_of_lengths_for_component(
-                    buf.as_ref(),
-                    i + self.first_component,
-                ) - overflows;
-                buf_set_final_component_length(
-                    buf.as_mut(),
-                    i + self.first_component,
-                    new_sum_of_lengths,
-                );
+                let new_sum_of_lengths =
+                    Representation::sum_of_lengths_for_component(buf.as_ref(), i) - overflows;
+                buf_set_final_component_length(buf.as_mut(), i, new_sum_of_lengths);
 
                 return Some(Path {
                     data: buf.freeze(),
                     component_count: i + 1,
-                    first_component: self.first_component,
+                    first_component: 0,
                 });
             }
         }
@@ -1728,9 +1740,25 @@ fn clone_prefix_and_lengthen_final_component(
     representation: &[u8],
     i: usize,
     extra_capacity: usize,
+    first_component_offset: usize,
 ) -> BytesMut {
-    let successor_path_length =
-        Representation::sum_of_lengths_for_component(representation, i) + extra_capacity;
+    let mut successor_path_length =
+        Representation::sum_of_lengths_for_component(representation, i + first_component_offset)
+            + extra_capacity;
+
+    let mut size_offset = 0;
+
+    if first_component_offset > 0 {
+        size_offset = Representation::sum_of_lengths_for_component(
+            representation,
+            first_component_offset - 1,
+        ); // offset - 1 ?
+        successor_path_length -= size_offset;
+    }
+
+    let size_offset = size_offset;
+    let successor_path_length = successor_path_length;
+
     let buf_capacity = size_of::<usize>() * (i + 2) + successor_path_length;
     let mut buf = BytesMut::with_capacity(buf_capacity);
 
@@ -1738,15 +1766,27 @@ fn clone_prefix_and_lengthen_final_component(
     buf.extend_from_slice(&(i + 1).to_ne_bytes());
 
     // Next, copy the total path lengths for the first i prefixes.
-    buf.extend_from_slice(&representation[size_of::<usize>()..size_of::<usize>() * (i + 2)]);
+    for component_offset in first_component_offset..first_component_offset + i + 1 {
+        buf.extend_from_slice(
+            &(Representation::sum_of_lengths_for_component(representation, component_offset)
+                - size_offset)
+                .to_ne_bytes(),
+        );
+    }
 
     // Now, write the length of the final component, which is one greater than before.
     buf_set_final_component_length(buf.as_mut(), i, successor_path_length);
 
     // Finally, copy the raw bytes of the first i+1 components.
     buf.extend_from_slice(
-        &representation[Representation::start_offset_of_component(representation, 0)
-            ..Representation::start_offset_of_component(representation, i + 1)],
+        &representation[Representation::start_offset_of_component(
+            representation,
+            first_component_offset,
+        )
+            ..Representation::start_offset_of_component(
+                representation,
+                first_component_offset + i + 1,
+            )],
     );
 
     buf
