@@ -524,6 +524,28 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         // There was no component; return None.
         return None;
     }
+
+    pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
+        if n > self.component_count() || m > self.component_count() || m < n {
+            None
+        } else {
+            Some(PathRc::new().append_components(&self.0[n..m]).unwrap())
+        }
+    }
+
+    pub fn create_suffix(&self, n: usize) -> Option<Self> {
+        if n > self.component_count() {
+            None
+        } else {
+            Some(
+                PathRc::new()
+                    .append_components(
+                        &self.0[(self.component_count() - n)..self.component_count()],
+                    )
+                    .unwrap(),
+            )
+        }
+    }
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> Ord for PathRc<MCL, MCC, MPL> {
@@ -583,6 +605,8 @@ pub enum CreatePath {
     Successor(Box<CreatePath>),
     Predecessor(Box<CreatePath>),
     CreatePrefix(Box<CreatePath>, usize),
+    CreateSlice(Box<CreatePath>, usize, usize),
+    CreateSuffix(Box<CreatePath>, usize),
 }
 
 // When a construction is invalid for reasons other than a PathError, simply return `Err(PathError::PathTooLong)`.
@@ -695,6 +719,22 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
                 Ok(base.create_prefix(*len).unwrap())
             }
         }
+        CreatePath::CreateSlice(rec, from, to) => {
+            let base = create_path_rc(rec)?;
+            if *from > base.component_count() || *to > base.component_count() || to < from {
+                Err(PathError::PathTooLong)
+            } else {
+                Ok(base.create_slice(*from, *to).unwrap())
+            }
+        }
+        CreatePath::CreateSuffix(rec, len) => {
+            let base = create_path_rc(rec)?;
+            if *len > base.component_count() {
+                Err(PathError::PathTooLong)
+            } else {
+                Ok(base.create_suffix(*len).unwrap())
+            }
+        }
     }
 }
 
@@ -803,6 +843,24 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
                 Err(PathError::PathTooLong)
             } else {
                 Ok(base.create_prefix(*len).unwrap())
+            }
+        }
+        CreatePath::CreateSlice(rec, from, to) => {
+            let base = create_path(rec)?;
+
+            if *from > base.component_count() || *to > base.component_count() || from > to {
+                Err(PathError::PathTooLong)
+            } else {
+                Ok(base.create_slice(*from, *to).unwrap())
+            }
+        }
+        CreatePath::CreateSuffix(rec, len) => {
+            let base = create_path(rec)?;
+
+            if *len > base.component_count() {
+                Err(PathError::PathTooLong)
+            } else {
+                Ok(base.create_suffix(*len).unwrap())
             }
         }
     }
