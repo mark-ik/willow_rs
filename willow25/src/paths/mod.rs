@@ -872,6 +872,100 @@ impl Path {
     pub fn longest_common_prefix(&self, other: &Self) -> Self {
         Self(self.0.longest_common_prefix(other.into()))
     }
+
+    /// Creates a [`Path`] whose [`Component`]s are the `n`-th up to (and excluding) the `m`-th components of `&self`, without checking that `n` through `m` components of `&self` exist.
+    ///
+    /// #### Safety
+    ///
+    /// Undefined behaviour if either `n` or `m` are greater than `self.component_count()`, or if `n > m`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(unsafe{p.create_slice_unchecked(0, p.component_count())}, p);
+    /// assert_eq!(unsafe{p.create_slice_unchecked(0, 1)}, path!("/hi"));
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1, 2)}, path!("/ho"));
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1, 1)}, Path::new());
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub unsafe fn create_slice_unchecked(&self, n: usize, m: usize) -> Self {
+        unsafe { Self(self.0.create_slice_unchecked(n, m)) }
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are the `n`-th up to (and excluding) the `m`-th components of `&self`.
+    /// Returns [`None`] if either `m` or `n` are greater than `&self.component_count()` or if `m < n`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(p.create_slice(0, p.component_count()), Some(p.clone()));
+    /// assert_eq!(p.create_slice(1, 2), Some(path!("/ho")));
+    /// assert_eq!(p.create_slice(1, 3), None);
+    /// assert_eq!(p.create_slice(2, 1), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
+        self.0.create_slice(n, m).map(Self)
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`, without checking that `&self` has at least `component_count` components.
+    ///
+    /// #### Safety
+    ///
+    /// Undefined behaviour if `component_count > self.component_count`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/a/b/c/d");
+    /// assert_eq!(unsafe{p.create_suffix_unchecked(2)}, path!("/c/d"));
+    /// assert_eq!(unsafe{p.create_suffix_unchecked(0)}, Path::new());
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub unsafe fn create_suffix_unchecked(&self, component_count: usize) -> Self {
+        unsafe { Self(self.0.create_suffix_unchecked(component_count)) }
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`.
+    /// Returns [`None`] if `&self` does not have at least `component_count` components.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(p.create_suffix(0), Some(Path::new()));
+    /// assert_eq!(p.create_suffix(1), Some(path!("/ho")));
+    /// assert_eq!(p.create_suffix(2), Some(path!("/hi/ho")));
+    /// assert_eq!(p.create_suffix(3), None);
+    ///
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn create_suffix(&self, component_count: usize) -> Option<Self> {
+        self.0.create_suffix(component_count).map(Self)
+    }
 }
 
 /// Compares paths lexicographically, since that is the path ordering that the Willow spec always uses.
