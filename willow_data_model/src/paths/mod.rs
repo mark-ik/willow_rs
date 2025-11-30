@@ -1768,7 +1768,7 @@ fn clone_prefix_and_lengthen_final_component(
         size_offset = Representation::sum_of_lengths_for_component(
             representation,
             first_component_offset - 1,
-        ); // offset - 1 ?
+        );
         successor_path_length -= size_offset;
     }
 
