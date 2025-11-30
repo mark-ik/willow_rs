@@ -621,7 +621,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
                 self.data.as_ref(),
                 i + self.first_component,
             ) - match self.first_component {
-                // TODO: Fix the crash that happens at this subtraction!
                 0 => 0,
                 offset => {
                     Representation::sum_of_lengths_for_component(self.data.as_ref(), offset - 1)
@@ -1317,7 +1316,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// assert_eq!(p.create_suffix(1), Some(Path::from_slices(&[b"ho"])?));
     /// assert_eq!(p.create_suffix(2), Some(Path::from_slices(&[b"hi", b"ho"])?));
     /// assert_eq!(p.create_suffix(3), None);
-    //
+    ///
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn create_suffix(&self, component_count: usize) -> Option<Self> {
@@ -1776,7 +1775,7 @@ fn clone_prefix_and_lengthen_final_component(
     buf.extend_from_slice(&(i + 1).to_ne_bytes());
 
     // Next, copy the total path lengths for the first i prefixes.
-    if size_offset > 0 {
+    if first_component_offset > 0 {
         // We have to adjust each path length if we are working with an offset first component
         for component_offset in first_component_offset..first_component_offset + i + 1 {
             buf.extend_from_slice(
