@@ -125,15 +125,17 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
                         );
                 } else {
                     // ...otherwise we need to adjust each element of the cumulative path length when we copy it across.
+
+                    let mut start_of_component_length =
+                        Representation::start_offset_of_sum_of_lengths_for_component(0);
                     for i in 0..prefix_component_count {
-                        let start_of_component_length =
-                            Representation::start_offset_of_sum_of_lengths_for_component(i);
                         let end_of_component_length =
-                            Representation::start_offset_of_sum_of_lengths_for_component(i + 1);
+                            start_of_component_length + size_of::<usize>();
                         builder.bytes.as_mut()[start_of_component_length..end_of_component_length]
                             .copy_from_slice(
                                 &reference.total_length_of_prefix(i + 1).to_ne_bytes(),
                             );
+                        start_of_component_length = end_of_component_length;
                     }
                 }
 
