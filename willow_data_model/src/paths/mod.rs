@@ -1197,12 +1197,15 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// Creates a [`Path`] whose [`Component`]s are the `n`-th up to (and excluding) the `m`-th components of `&self`, without checking that `n` through `m` components of `&self` exist.
     ///
     /// #### Safety
+    ///
     /// Undefined behaviour if either `n` or `m` are greater than `self.component_count()`, or if `n > m`.
     ///
     /// #### Complexity
+    ///
     /// Runs in `O(1)` and performs no allocations.
     ///
     /// #### Examples
+    ///
     /// ```
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"hi", b"ho"])?;
@@ -1236,9 +1239,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// Returns [`None`] if either `m` or `n` are greater than `&self.component_count()` or if `m < n`.
     ///
     /// #### Complexity
+    ///
     /// Runs in `O(1)` and performs no allocations.
     ///
     /// #### Examples
+    ///
     /// ```
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"hi", b"ho"])?;
@@ -1249,26 +1254,29 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
-        match (n, m) {
-            (n, m) if n > m || m > self.component_count || n > self.component_count => None,
-            _ => unsafe {
-                // #### Safety
-                // All conditions under which create_slice_unchecked results in undefined behaviour
-                // are caught by the preceding match arm.
-                Some(self.create_slice_unchecked(n, m))
-            },
+        if n > m || m > self.component_count || n > self.component_count {
+            return None;
+        };
+        unsafe {
+            // #### Safety
+            //
+            // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding check.
+            Some(self.create_slice_unchecked(n, m))
         }
     }
 
     /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`, without checking that `&self` has at least `component_count` components.
     ///
     /// #### Safety
+    ///
     /// Undefined behaviour if `component_count > self.component_count`.
     ///
     /// #### Complexity
+    ///
     /// Runs in `O(1)` and performs no allocations.
     ///
     /// #### Examples
+    ///
     /// ```
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"a", b"b", b"c", b"d"])?;
@@ -1296,9 +1304,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// Returns [`None`] if `&self` does not have at least `component_count` components.
     ///
     /// #### Complexity
+    ///
     /// Runs in `O(1)` and performs no allocations.
     ///
     /// #### Examples
+    ///
     /// ```
     /// use willow_data_model::prelude::*;
     ///
@@ -1766,11 +1776,20 @@ fn clone_prefix_and_lengthen_final_component(
     buf.extend_from_slice(&(i + 1).to_ne_bytes());
 
     // Next, copy the total path lengths for the first i prefixes.
-    for component_offset in first_component_offset..first_component_offset + i + 1 {
+    if size_offset > 0 {
+        // We have to adjust each path length if we are working with an offset first component
+        for component_offset in first_component_offset..first_component_offset + i + 1 {
+            buf.extend_from_slice(
+                &(Representation::sum_of_lengths_for_component(representation, component_offset)
+                    - size_offset)
+                    .to_ne_bytes(),
+            );
+        }
+    } else {
+        // Otherwise we can copy all the path length bytes more cheaply
         buf.extend_from_slice(
-            &(Representation::sum_of_lengths_for_component(representation, component_offset)
-                - size_offset)
-                .to_ne_bytes(),
+            &representation[Representation::start_offset_of_sum_of_lengths_for_component(0)
+                ..Representation::start_offset_of_sum_of_lengths_for_component(i + 1)],
         );
     }
 
