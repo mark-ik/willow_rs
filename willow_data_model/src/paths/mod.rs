@@ -965,6 +965,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub unsafe fn owned_component_unchecked(&self, i: usize) -> OwnedComponent<MCL> {
+        debug_assert!(
+            i < self.component_count(),
+            "Component index {} is out of range for path {} with {} components",
+            i,
+            self,
+            self.component_count()
+        );
         let start = Representation::start_offset_of_component(&self.data, i + self.first_component);
         let end = Representation::end_offset_of_component(&self.data, i + self.first_component);
         OwnedComponent(self.data.slice(start..end))
