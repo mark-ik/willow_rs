@@ -1137,11 +1137,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// # Ok::<(), PathError>(())
     /// ```
     pub unsafe fn create_prefix_unchecked(&self, component_count: usize) -> Self {
-        Self {
-            data: self.data.clone(),
-            component_count,
-            first_component: self.first_component,
-        }
+        // #### Safety
+        //
+        // Safety guarantees for RangeTo for create_slice_unchecked are the same as those for component_count to create_prefix_unchecked
+        unsafe { self.create_slice_unchecked(..component_count) }
     }
 
     /// Creates an iterator over all [prefixes](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of `&self` (including the empty [`Path`] and `&self` itself).
@@ -1294,12 +1293,15 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         if n > m || m > self.component_count || n > self.component_count {
             return None;
         };
-        unsafe {
-            // #### Safety
-            //
-            // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding check.
-            Some(self.create_slice_unchecked(range))
-        }
+
+        // #### Safety
+        //
+        // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding check.
+        Some(Path {
+            data: self.data.clone(),
+            first_component: n + self.first_component,
+            component_count: m - n,
+        })
     }
 
     /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`, without checking that `&self` has at least `component_count` components.
@@ -1329,11 +1331,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
             self,
             self.component_count()
         );
-        unsafe {
-            self.create_slice_unchecked(
-                self.component_count() - component_count..self.component_count(),
-            )
-        }
+
+        // #### Safety
+        //
+        // Safety guarantees for RangeFrom argument to create_slice_unchecked are the same as those for component_count in create_suffix_unchecked
+        unsafe { self.create_slice_unchecked(self.component_count() - component_count..) }
     }
 
     /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`.
