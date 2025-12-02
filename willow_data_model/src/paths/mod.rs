@@ -32,6 +32,7 @@ use core::cmp::Ordering;
 use core::fmt::Debug;
 use core::hash::Hash;
 use core::mem::size_of;
+use core::ops::RangeBounds;
 use core::{convert::AsRef, fmt};
 
 use bytes::{BufMut, Bytes, BytesMut};
@@ -1200,11 +1201,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         self.create_prefix(lcp_len).unwrap() // zip ensures that lcp_len <= self.component_count()
     }
 
-    /// Creates a [`Path`] whose [`Component`]s are the `n`-th up to (and excluding) the `m`-th components of `&self`, without checking that `n` through `m` components of `&self` exist.
+    /// Creates a [`Path`] whose [`Component`]s are those of `&self` indexed by the given `range`, without checking that those components exist.
     ///
     /// #### Safety
     ///
-    /// Undefined behaviour if either `n` or `m` are greater than `self.component_count()`, or if `n > m`.
+    /// Undefined behaviour if either the start or the end of `range` are explicitly greater than `self.component_count()`, or if `range` is decreasing.
     ///
     /// #### Complexity
     ///
@@ -1215,13 +1216,28 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"hi", b"ho"])?;
-    /// assert_eq!(unsafe{p.create_slice_unchecked(0, p.component_count())}, p);
-    /// assert_eq!(unsafe{p.create_slice_unchecked(0, 1)}, Path::from_slices(&[b"hi"])?);
-    /// assert_eq!(unsafe{p.create_slice_unchecked(1, 2)}, Path::from_slices(&[b"ho"])?);
-    /// assert_eq!(unsafe{p.create_slice_unchecked(1, 1)}, Path::new());
+    /// assert_eq!(unsafe{p.create_slice_unchecked(..)}, p);
+    /// assert_eq!(unsafe{p.create_slice_unchecked(..1)}, Path::from_slices(&[b"hi"])?);
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1..)}, Path::from_slices(&[b"ho"])?);
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1..1)}, Path::new());
     /// # Ok::<(), PathError>(())
     /// ```
-    pub unsafe fn create_slice_unchecked(&self, n: usize, m: usize) -> Self {
+    pub unsafe fn create_slice_unchecked<R>(&self, range: R) -> Self
+    where
+        R: RangeBounds<usize>,
+    {
+        let n = match range.start_bound() {
+            core::ops::Bound::Included(&n) => n,
+            core::ops::Bound::Excluded(&n) => n + 1,
+            core::ops::Bound::Unbounded => 0,
+        };
+
+        let m = match range.end_bound() {
+            core::ops::Bound::Included(&m) => m + 1,
+            core::ops::Bound::Excluded(&m) => m,
+            core::ops::Bound::Unbounded => self.component_count(),
+        };
+
         debug_assert!(
             m.max(n) <= self.component_count,
             "Path slice end index {} is out of range for path {}",
@@ -1241,8 +1257,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         }
     }
 
-    /// Creates a [`Path`] whose [`Component`]s are the `n`-th up to (and excluding) the `m`-th components of `&self`.
-    /// Returns [`None`] if either `m` or `n` are greater than `&self.component_count()` or if `m < n`.
+    /// Creates a [`Path`] whose [`Component`]s are those of `&self` indexed by the given `range`.
+    /// Returns [`None`] if either the start or end of `range` are explicitly greater than `&self.component_count()` or if `range` is decreasing.
     ///
     /// #### Complexity
     ///
@@ -1253,13 +1269,28 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     /// use willow_data_model::prelude::*;
     /// let p: Path<4, 4, 4> = Path::from_slices(&[b"hi", b"ho"])?;
-    /// assert_eq!(p.create_slice(0, p.component_count()), Some(p.clone()));
-    /// assert_eq!(p.create_slice(1, 2), Some(Path::from_slices(&[b"ho"])?));
-    /// assert_eq!(p.create_slice(1, 3), None);
-    /// assert_eq!(p.create_slice(2, 1), None);
+    /// assert_eq!(p.create_slice(..), Some(p.clone()));
+    /// assert_eq!(p.create_slice(1..2), Some(Path::from_slices(&[b"ho"])?));
+    /// assert_eq!(p.create_slice(1..3), None);
+    /// assert_eq!(p.create_slice(2..1), None);
     /// # Ok::<(), PathError>(())
     /// ```
-    pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
+    pub fn create_slice<R>(&self, range: R) -> Option<Self>
+    where
+        R: RangeBounds<usize>,
+    {
+        let n = match range.start_bound() {
+            core::ops::Bound::Included(&n) => n,
+            core::ops::Bound::Excluded(&n) => n + 1,
+            core::ops::Bound::Unbounded => 0,
+        };
+
+        let m = match range.end_bound() {
+            core::ops::Bound::Included(&m) => m + 1,
+            core::ops::Bound::Excluded(&m) => m,
+            core::ops::Bound::Unbounded => self.component_count,
+        };
+
         if n > m || m > self.component_count || n > self.component_count {
             return None;
         };
@@ -1267,7 +1298,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
             // #### Safety
             //
             // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding check.
-            Some(self.create_slice_unchecked(n, m))
+            Some(self.create_slice_unchecked(range))
         }
     }
 
@@ -1275,7 +1306,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     ///
     /// #### Safety
     ///
-    /// Undefined behaviour if `component_count > self.component_count`.
+    /// Undefined behaviour if `component_count > self.component_count()`.
     ///
     /// #### Complexity
     ///
@@ -1300,8 +1331,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         );
         unsafe {
             self.create_slice_unchecked(
-                self.component_count() - component_count,
-                self.component_count(),
+                self.component_count() - component_count..self.component_count(),
             )
         }
     }

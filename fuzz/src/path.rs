@@ -851,7 +851,7 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
             if *from > base.component_count() || *to > base.component_count() || from > to {
                 Err(PathError::PathTooLong)
             } else {
-                Ok(base.create_slice(*from, *to).unwrap())
+                Ok(base.create_slice(*from..*to).unwrap())
             }
         }
         CreatePath::CreateSuffix(rec, len) => {
