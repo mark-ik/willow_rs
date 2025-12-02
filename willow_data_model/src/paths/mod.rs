@@ -1279,24 +1279,28 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         R: RangeBounds<usize>,
     {
         let n = match range.start_bound() {
-            core::ops::Bound::Included(&n) => n,
-            core::ops::Bound::Excluded(&n) => n + 1,
-            core::ops::Bound::Unbounded => 0,
+            core::ops::Bound::Included(&n) => Some(n),
+            core::ops::Bound::Excluded(&n) => n.checked_add(1),
+            core::ops::Bound::Unbounded => Some(0),
         };
 
         let m = match range.end_bound() {
-            core::ops::Bound::Included(&m) => m + 1,
-            core::ops::Bound::Excluded(&m) => m,
-            core::ops::Bound::Unbounded => self.component_count,
+            core::ops::Bound::Included(&m) => m.checked_add(1),
+            core::ops::Bound::Excluded(&m) => Some(m),
+            core::ops::Bound::Unbounded => Some(self.component_count),
         };
 
-        if n > m || m > self.component_count || n > self.component_count {
-            return None;
+        let (n, m) = match (n, m) {
+            (Some(n), Some(m)) if n > m || m > self.component_count || n > self.component_count => {
+                return None;
+            }
+            (Some(n), Some(m)) => (n, m),
+            _ => return None,
         };
 
         // #### Safety
         //
-        // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding check.
+        // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding match.
         Some(Path {
             data: self.data.clone(),
             first_component: n + self.first_component,
