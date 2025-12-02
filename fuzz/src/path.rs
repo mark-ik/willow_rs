@@ -1,4 +1,5 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::{Bound, RangeBounds};
 use std::rc::Rc;
 
 use order_theory::{TryPredecessor, TrySuccessor};
@@ -525,11 +526,29 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         return None;
     }
 
-    pub fn create_slice(&self, n: usize, m: usize) -> Option<Self> {
-        if n > self.component_count() || m > self.component_count() || m < n {
-            None
-        } else {
-            Some(PathRc::new().append_components(&self.0[n..m]).unwrap())
+    pub fn create_slice<R>(&self, range: R) -> Option<Self>
+    where
+        R: RangeBounds<usize>,
+    {
+        let n = match range.start_bound() {
+            Bound::Included(&n) => Some(n),
+            Bound::Excluded(&n) => n.checked_add(1),
+            Bound::Unbounded => Some(0),
+        };
+        let m = match range.end_bound() {
+            Bound::Included(&m) => m.checked_add(1),
+            Bound::Excluded(&m) => Some(m),
+            Bound::Unbounded => Some(self.component_count()),
+        };
+        match (n, m) {
+            (Some(n), Some(m)) => {
+                if n > self.component_count() || m > self.component_count() || m < n {
+                    None
+                } else {
+                    Some(PathRc::new().append_components(&self.0[n..m]).unwrap())
+                }
+            }
+            _ => None,
         }
     }
 
@@ -605,7 +624,7 @@ pub enum CreatePath {
     Successor(Box<CreatePath>),
     Predecessor(Box<CreatePath>),
     CreatePrefix(Box<CreatePath>, usize),
-    CreateSlice(Box<CreatePath>, usize, usize),
+    CreateSlice(Box<CreatePath>, Bound<usize>, Bound<usize>),
     CreateSuffix(Box<CreatePath>, usize),
 }
 
@@ -721,10 +740,9 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
         }
         CreatePath::CreateSlice(rec, from, to) => {
             let base = create_path_rc(rec)?;
-            if *from > base.component_count() || *to > base.component_count() || to < from {
-                Err(PathError::PathTooLong)
-            } else {
-                Ok(base.create_slice(*from, *to).unwrap())
+            match base.create_slice((*from, *to)) {
+                Some(path) => Ok(path),
+                None => Err(PathError::PathTooLong),
             }
         }
         CreatePath::CreateSuffix(rec, len) => {
@@ -848,10 +866,9 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
         CreatePath::CreateSlice(rec, from, to) => {
             let base = create_path(rec)?;
 
-            if *from > base.component_count() || *to > base.component_count() || from > to {
-                Err(PathError::PathTooLong)
-            } else {
-                Ok(base.create_slice(*from..*to).unwrap())
+            match base.create_slice((*from, *to)) {
+                Some(path) => Ok(path),
+                None => Err(PathError::PathTooLong),
             }
         }
         CreatePath::CreateSuffix(rec, len) => {
