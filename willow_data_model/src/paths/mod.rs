@@ -1298,9 +1298,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
             _ => return None,
         };
 
-        // #### Safety
-        //
-        // All conditions under which create_slice_unchecked results in undefined behaviour are caught by the preceding match.
         Some(Path {
             data: self.data.clone(),
             first_component: n + self.first_component,
