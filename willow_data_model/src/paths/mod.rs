@@ -1239,9 +1239,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
 
         debug_assert!(
             m.max(n) <= self.component_count,
-            "Path slice end index {} is out of range for path {}",
+            "Path slice indexes component {}, which is out of range for path {} with {} components",
             m.max(n),
-            self
+            self,
+            self.component_count()
         );
         debug_assert!(
             m >= n,
