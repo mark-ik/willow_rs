@@ -267,7 +267,7 @@ impl Verifier<NamespaceSignature> for NamespaceId {
     fn verify(&self, msg: &[u8], signature: &NamespaceSignature) -> Result<(), signature::Error> {
         match self.0 {
             VerifyingKeyOrDummy::Dummy(_) => Err(signature::Error::new()),
-            VerifyingKeyOrDummy::Key(sk) => sk.verify(msg, signature.into()).map(Into::into),
+            VerifyingKeyOrDummy::Key(sk) => sk.verify_strict(msg, signature.into()).map(Into::into),
         }
     }
 }
