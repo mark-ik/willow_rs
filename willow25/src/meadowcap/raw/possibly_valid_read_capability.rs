@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -16,33 +18,32 @@ use crate::{
 wrapper! {
     /// A read capability that has not been checked for [validity](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
-    /// This is a low-level type. If possible, you should prefer using [`ReadCapability`](crate::ReadCapability).
+    /// This is a low-level type. If possible, you should prefer using [`ReadCapability`](super::ReadCapability).
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.receiver(), &Alfie);
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// assert_eq!(cap.receiver(), &subspace_id);
+    ///
+    /// let delegated_user = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// let delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id),
+    ///     delegated_user.clone(),
+    ///     SubspaceSignature::from([19; 64]),
+    /// );
     ///
     /// cap.append_delegation(delegation.clone());
     ///
-    /// assert_eq!(cap.receiver(), &Betty);
+    /// assert_eq!(cap.receiver(), &delegated_user);
     /// # }
     /// ```
     #[derive(PartialEq, Eq, Clone)]
@@ -50,88 +51,79 @@ wrapper! {
     PossiblyValidReadCapability; meadowcap::raw::PossiblyValidReadCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
 }
 
+impl fmt::Debug for PossiblyValidReadCapability {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl PossiblyValidReadCapability {
-    /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability (assuming it is valid).
-    ///
-    /// [TODO]
+    /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability (and simply assumes the capability is valid).
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.receiver(), &Alfie);
+    /// let cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
+    ///
+    /// assert_eq!(cap.receiver(), &subspace_id);
     /// # }
     /// ```
     pub fn receiver(&self) -> &SubspaceId {
         self.0.receiver()
     }
 
-    /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace) (assuming this capability is valid).
-    ///
-    /// [TODO]
+    /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace) (and simply assumes the capability is valid).
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// let cap = PossiblyValidReadCapability::new_communal(namespace_id.clone(), subspace_id);
+    ///
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
     /// # }
     /// ```
     pub fn granted_namespace(&self) -> &NamespaceId {
         self.0.granted_namespace()
     }
 
-    /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (assuming this capability is valid), or `None` if there is no delegation step which restricts the initial area.
+    /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (and simply assumes the capability is valid), or `None` if there is no delegation step which restricts the initial area.
     ///
     /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](PossiblyValidReadCapability::granted_area).
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
     ///
     /// assert_eq!(cap.granted_area_ref(), None);
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// let delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]),
+    /// );
     ///
     /// cap.append_delegation(delegation.clone());
     ///
-    /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(Alfie)));
+    /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(subspace_id)));
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
@@ -140,30 +132,22 @@ impl PossiblyValidReadCapability {
 
     /// Returns the [`Genesis`] of this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(
-    ///     cap.genesis(),
-    ///     &Genesis::Communal(CommunalGenesis {
-    ///         access_mode: AccessMode::Read,
-    ///         namespace_key: Family,
-    ///         user_key: Alfie,
-    ///     }),
-    /// );
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    ///
+    /// let genesis = cap.genesis();
+    ///
+    /// assert_eq!(genesis.access_mode(), AccessMode::Read);
+    /// assert_eq!(genesis.namespace_key(), &namespace_id);
+    /// assert_eq!(genesis.user_key(), &subspace_id);
     /// # }
     /// ```
     pub fn genesis(&self) -> &Genesis {
@@ -172,31 +156,27 @@ impl PossiblyValidReadCapability {
 
     /// Returns `true` if and only if this is a capability for an owned namespace.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let owncap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_owned(Family, Alfie, FamilySignature);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut owncap = PossiblyValidReadCapability::new_owned(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    ///     NamespaceSignature::from([18; 64]),
+    /// );
     ///
     /// assert!(owncap.is_owned());
     ///
-    /// let comcap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let mut comcap = PossiblyValidReadCapability::new_communal(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    /// );
     ///
     /// assert!(!comcap.is_owned());
     /// # }
@@ -207,29 +187,24 @@ impl PossiblyValidReadCapability {
 
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
     ///
     /// assert!(cap.delegations().is_empty());
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// let delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]),
+    /// );
     ///
     /// cap.append_delegation(delegation.clone());
     ///
@@ -246,26 +221,24 @@ impl PossiblyValidReadCapability {
 
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) read capability with no delegations.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = PossiblyValidReadCapability::new_communal(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    /// );
     ///
     /// assert!(!cap.is_owned());
-    /// assert_eq!(cap.receiver(), &Alfie);
-    /// assert_eq!(cap.granted_namespace(), &Family);
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// assert_eq!(cap.receiver(), &subspace_id);
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// assert!(cap.delegations().is_empty());
     /// # }
     /// ```
@@ -278,25 +251,24 @@ impl PossiblyValidReadCapability {
 
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) read capability with no delegations.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_owned(Family, Alfie, FamilySignature);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = PossiblyValidReadCapability::new_owned(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    ///     NamespaceSignature::from([18; 64]),
+    /// );
     ///
     /// assert!(cap.is_owned());
-    /// assert_eq!(cap.receiver(), &Alfie);
-    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// assert_eq!(cap.receiver(), &subspace_id);
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
     /// assert_eq!(cap.granted_area(), Area::full());
     /// assert!(cap.delegations().is_empty());
     /// # }
@@ -315,28 +287,7 @@ impl PossiblyValidReadCapability {
 
     /// Converts `self` into a [`ReadCapability`] **without enforcing [validity](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid)**.
     ///
-    /// [TODO]
-    ///
     /// See [`into_read_capability`](PossiblyValidReadCapability::into_read_capability) for the safe (but less performant) version of this.
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// // Safe to do:
-    /// let read_cap = unsafe { cap.into_read_capability_unchecked() };
-    /// # }
-    /// ```
     ///
     /// #### Safety
     ///
@@ -348,23 +299,21 @@ impl PossiblyValidReadCapability {
 
     /// Returns whether the given area is contained in the [granted area](PossiblyValidReadCapability::granted_area_ref) of this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert!(cap.includes_area(&Area::new_subspace_area(Alfie)));
+    /// let mut cap = PossiblyValidReadCapability::new_communal(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// assert!(cap.includes_area(&Area::new_subspace_area(subspace_id)));
     /// assert!(!cap.includes_area(&Area::full()));
     /// # }
     /// ```
@@ -374,35 +323,30 @@ impl PossiblyValidReadCapability {
 
     /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
-    /// };
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
+    ///
+    /// let contained_delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]), // Invalid signature, but this is not checked.
+    /// );
     ///
     /// assert!(cap.try_append_delegation(contained_delegation).is_ok());
     ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::full(), // Greater area than the granted area of `cap`.
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// let invalid_delegation = Delegation::new(
+    ///     Area::full(), // Greater than the granted area of `cap`.
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]), // Invalid signature, but this is not checked.
+    /// );
     ///
     /// assert!(cap.try_append_delegation(invalid_delegation).is_err());
     /// # }
@@ -416,27 +360,22 @@ impl PossiblyValidReadCapability {
 
     /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: GemmaSignature, // Signature is invalid, but this is not checked.
-    /// };
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
+    ///
+    /// let contained_delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]), // Invalid signature, but this is not checked.
+    /// );
     ///
     /// // Does not panic.
     /// cap.append_delegation(contained_delegation);
@@ -445,23 +384,20 @@ impl PossiblyValidReadCapability {
     ///
     /// ```should_panic
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::full(), // Greater area than the granted area of `cap`.
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id, subspace_id.clone());
+    ///
+    /// let invalid_delegation = Delegation::new(
+    ///     Area::full(), // Greater than the granted area of `cap`.
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]), // Invalid signature, but this is not checked.
+    /// );
     ///
     /// // Panics.
     /// cap.append_delegation(invalid_delegation)
@@ -473,47 +409,6 @@ impl PossiblyValidReadCapability {
     }
 
     /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area or if the signature is invalid.
-    ///
-    /// [TODO]
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// assert!(cap.try_append_delegation_checking_validity(contained_delegation).is_ok());
-    ///
-    /// // Once more, delegating to Gemma now.
-    /// assert!(cap.try_append_delegation_checking_validity(Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Gemma,
-    ///     signature: BettySignature,
-    /// }).is_ok());
-    ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Dalton,
-    ///     signature: DaltonSignature, // Invalid signature, Betty should have signed this.
-    /// };
-    ///
-    /// assert!(cap.try_append_delegation_checking_validity(invalid_delegation).is_err());
-    /// # }
-    /// ```
     pub fn try_append_delegation_checking_validity(
         &mut self,
         delegation: Delegation,
@@ -523,95 +418,41 @@ impl PossiblyValidReadCapability {
     }
 
     /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area or if the signature is invalid.
-    ///
-    /// [TODO]
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let contained_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
-    ///
-    /// // Does not panic.
-    /// cap.append_delegation_checking_validity(contained_delegation);
-    /// # }
-    /// ```
-    ///
-    /// ```should_panic
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// let invalid_delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: BettySignature, // Invalid signature, Alfie should have signed this.
-    /// };
-    ///
-    /// // Panics.
-    /// cap.append_delegation_checking_validity(invalid_delegation)
-    /// # }
-    /// # #[cfg(not(feature = "dev"))] {panic!()}
-    /// ```
     pub fn append_delegation_checking_validity(&mut self, delegation: Delegation) {
         self.0
             .append_delegation_checking_validity(delegation.into());
     }
 
-    /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (assuming this capability is valid).
-    ///
-    /// [TODO]
+    /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area) (and simply assumes the capability is valid).
     ///
     /// Prefer using [`includes`](PossiblyValidReadCapability::includes), [`includes_area`](PossiblyValidReadCapability::includes_area) or [`granted_area_ref`](PossiblyValidReadCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    ///  # #[cfg(feature = "dev")]
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// let mut cap = PossiblyValidReadCapability::new_owned(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    ///     NamespaceSignature::from([18; 64]),
+    /// );
     ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: AlfieSignature,
-    /// };
+    /// assert_eq!(cap.granted_area(), Area::full());
+    ///
+    /// let delegation = Delegation::new(
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     SubspaceId::from_bytes(&[18; 32]),
+    ///     SubspaceSignature::from([19; 64]),
+    /// );
     ///
     /// cap.append_delegation(delegation.clone());
     ///
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// # }
     /// ```
     pub fn granted_area(&self) -> Area {
@@ -620,37 +461,31 @@ impl PossiblyValidReadCapability {
 
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
     /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let alfies_entry = Entry::builder()
-    ///     .namespace_id(Family)
-    ///     .subspace_id(Alfie)
-    ///     .path(Path::<4, 4, 4>::new())
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = PossiblyValidReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    ///
+    /// let included_entry = Entry::builder()
+    ///     .namespace_id(namespace_id.clone())
+    ///     .subspace_id(subspace_id.clone())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest(Spades)
-    ///     .payload_length(2)
+    ///     .payload(b"hi")
     ///     .build().unwrap();
     ///
-    /// let bettys_entry = Entry::prefilled_builder(&alfies_entry)
-    ///     .subspace_id(Betty)
+    /// let outer_entry = Entry::prefilled_builder(&included_entry)
+    ///     .subspace_id(SubspaceId::from_bytes(&[18; 32]))
     ///     .build().unwrap();
     ///
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// assert!(cap.includes(&alfies_entry));
-    /// assert!(!cap.includes(&bettys_entry));
+    /// assert!(cap.includes(&included_entry));
+    /// assert!(!cap.includes(&outer_entry));
     /// # }
     /// ```
     pub fn includes<T>(&self, t: &T) -> bool
@@ -661,45 +496,13 @@ impl PossiblyValidReadCapability {
     }
 
     /// Returns whether this capability is [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
-    ///
-    /// [TODO]
     pub fn is_valid(&self) -> bool {
         self.0.is_valid()
     }
 
     /// Converts `self` into a [`ReadCapability`], or returning `Err(self)` if `self` is not [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
-    /// [TODO]
-    ///
-    /// See [`into_read_capability_unchecked`](PossiblyValidReadCapability::into_read_capability_unchecked) for the unsafesafe (but more efficient) version of this.
-    ///
-    /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::raw::*;
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut cap = PossiblyValidReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// assert!(cap.clone().into_read_capability().is_ok());
-    ///
-    /// let delegation = Delegation {
-    ///     area: Area::new_subspace_area(Alfie),
-    ///     user: Betty,
-    ///     signature: BettySignature, // Invalid signature
-    /// };
-    ///
-    /// cap.append_delegation(delegation.clone());
-    ///
-    /// assert!(cap.into_read_capability().is_err());
-    /// # }
-    /// ```
+    /// See [`into_read_capability_unchecked`](PossiblyValidReadCapability::into_read_capability_unchecked) for the unsafe (but more efficient) version of this.
     pub fn into_read_capability(self) -> Result<ReadCapability, Self> {
         match self.0.into_read_capability() {
             Ok(yay) => Ok(yay.into()),

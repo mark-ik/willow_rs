@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -13,6 +15,18 @@ wrapper! {
     /// Chances are you never need to interact with this type directly, the [`meadowcap`] module should handle all authentication needs for you.
     #[derive(PartialEq, Eq, Clone)]
     SubspaceSignature; Signature
+}
+
+impl fmt::Debug for SubspaceSignature {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl From<[u8; Signature::BYTE_SIZE]> for SubspaceSignature {
+    fn from(value: [u8; Signature::BYTE_SIZE]) -> Self {
+        Self(Signature::from(value))
+    }
 }
 
 #[cfg(feature = "dev")]

@@ -833,7 +833,7 @@ where
 
     /// Converts `self` into a [`WriteCapability`], or returning `Err(self)` if `self` is not [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
-    /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafesafe (but more efficient) version of this.
+    /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafe (but more efficient) version of this.
     ///
     /// ```
     /// # #[cfg(feature = "dev")]

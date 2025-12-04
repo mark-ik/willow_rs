@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -28,6 +30,12 @@ wrapper! {
     /// ```
     #[derive(PartialEq, Eq, Clone)]
     NamespaceSecret; SigningKey
+}
+
+impl fmt::Debug for NamespaceSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
 }
 
 impl NamespaceSecret {

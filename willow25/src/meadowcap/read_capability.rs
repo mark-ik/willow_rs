@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -40,6 +42,12 @@ wrapper! {
     #[derive(PartialEq, Eq, Clone)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]
     ReadCapability; meadowcap::ReadCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
+}
+
+impl fmt::Debug for ReadCapability {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
 }
 
 impl ReadCapability {

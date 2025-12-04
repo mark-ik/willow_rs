@@ -1,3 +1,5 @@
+use core::fmt;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -24,6 +26,12 @@ wrapper! {
     /// ```
     #[derive(PartialEq, Eq, Clone)]
     SubspaceSecret; SigningKey
+}
+
+impl fmt::Debug for SubspaceSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
 }
 
 impl SubspaceSecret {
