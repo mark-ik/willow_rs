@@ -9,8 +9,8 @@ use arbitrary::Arbitrary;
 
 use crate::prelude::*;
 
-// mod possibly_valid_write_capability;
-// pub use possibly_valid_write_capability::*;
+mod possibly_valid_write_capability;
+pub use possibly_valid_write_capability::*;
 
 mod possibly_valid_read_capability;
 pub use possibly_valid_read_capability::*;

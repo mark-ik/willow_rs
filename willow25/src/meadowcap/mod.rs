@@ -1,7 +1,7 @@
 pub mod raw;
 
-// mod write_capability;
-// pub use write_capability::*;
+mod write_capability;
+pub use write_capability::*;
 
 mod read_capability;
 pub use read_capability::*;

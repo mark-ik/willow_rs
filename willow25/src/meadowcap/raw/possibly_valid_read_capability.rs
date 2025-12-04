@@ -21,7 +21,6 @@ wrapper! {
     /// This is a low-level type. If possible, you should prefer using [`ReadCapability`](super::ReadCapability).
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -61,7 +60,6 @@ impl PossiblyValidReadCapability {
     /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability (and simply assumes the capability is valid).
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -81,7 +79,6 @@ impl PossiblyValidReadCapability {
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace) (and simply assumes the capability is valid).
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -103,7 +100,6 @@ impl PossiblyValidReadCapability {
     /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](PossiblyValidReadCapability::granted_area).
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -133,7 +129,6 @@ impl PossiblyValidReadCapability {
     /// Returns the [`Genesis`] of this capability.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -157,7 +152,6 @@ impl PossiblyValidReadCapability {
     /// Returns `true` if and only if this is a capability for an owned namespace.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -188,7 +182,6 @@ impl PossiblyValidReadCapability {
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -222,7 +215,6 @@ impl PossiblyValidReadCapability {
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) read capability with no delegations.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -252,7 +244,6 @@ impl PossiblyValidReadCapability {
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) read capability with no delegations.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -300,7 +291,6 @@ impl PossiblyValidReadCapability {
     /// Returns whether the given area is contained in the [granted area](PossiblyValidReadCapability::granted_area_ref) of this capability.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -324,7 +314,6 @@ impl PossiblyValidReadCapability {
     /// Appends a new [`Delegation`] to this capability, returning an error if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -361,7 +350,6 @@ impl PossiblyValidReadCapability {
     /// Appends a new [`Delegation`] to this capability, panicking if the resulting granted area would not be included in the previous granted area. **Does not verify any signatures.**
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -383,7 +371,6 @@ impl PossiblyValidReadCapability {
     /// ```
     ///
     /// ```should_panic
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -428,7 +415,6 @@ impl PossiblyValidReadCapability {
     /// Prefer using [`includes`](PossiblyValidReadCapability::includes), [`includes_area`](PossiblyValidReadCapability::includes_area) or [`granted_area_ref`](PossiblyValidReadCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
     /// ```
-    ///  # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///
@@ -462,7 +448,6 @@ impl PossiblyValidReadCapability {
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
     /// use willow25::prelude::*;
     /// use willow25::meadowcap::raw::*;
     ///

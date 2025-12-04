@@ -16,27 +16,27 @@ use crate::{
 wrapper! {
     /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) read capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.receiver(), &Alfie);
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
     ///
-    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
+    /// assert_eq!(cap.receiver(), &subspace_id);
     ///
-    /// assert_eq!(cap.receiver(), &Betty);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// cap.delegate(&secret, Area::new_subspace_area(subspace_id), new_receiver.clone());
+    ///
+    /// assert_eq!(cap.receiver(), &new_receiver);
     /// # }
     /// ```
     #[derive(PartialEq, Eq, Clone)]
@@ -53,23 +53,16 @@ impl fmt::Debug for ReadCapability {
 impl ReadCapability {
     /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.receiver(), &Alfie);
+    /// let cap = ReadCapability::new_communal(namespace_id, subspace_id.clone());
+    ///
+    /// assert_eq!(cap.receiver(), &subspace_id);
     /// # }
     /// ```
     pub fn receiver(&self) -> &SubspaceId {
@@ -78,23 +71,16 @@ impl ReadCapability {
 
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace).
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id);
+    ///
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
     /// # }
     /// ```
     pub fn granted_namespace(&self) -> &NamespaceId {
@@ -103,29 +89,29 @@ impl ReadCapability {
 
     /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area), or `None` if there is no delegation step which restricts the initial area.
     ///
-    /// [TODO]
-    ///
     /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](ReadCapability::granted_area).
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::{*, raw::Delegation};
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
     ///
     /// assert_eq!(cap.granted_area_ref(), None);
     ///
-    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     ///
-    /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(Alfie)));
+    /// cap.delegate(&secret, Area::new_subspace_area(subspace_id.clone()), new_receiver.clone());
+    ///
+    /// assert_eq!(cap.granted_area_ref(), Some(&Area::new_subspace_area(subspace_id)));
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
@@ -134,30 +120,20 @@ impl ReadCapability {
 
     /// Returns the [`Genesis`] of this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::{*, raw::*};
+    /// use willow25::{prelude::*, meadowcap::*, meadowcap::raw::AccessMode};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert_eq!(
-    ///     cap.genesis(),
-    ///     &Genesis::Communal(CommunalGenesis {
-    ///         access_mode: AccessMode::Read,
-    ///         namespace_key: Family,
-    ///         user_key: Alfie,
-    ///     }),
-    /// );
+    /// let mut cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    ///
+    /// let genesis = cap.genesis();
+    ///
+    /// assert_eq!(genesis.access_mode(), AccessMode::Read);
+    /// assert_eq!(genesis.namespace_key(), &namespace_id);
+    /// assert_eq!(genesis.user_key(), &subspace_id);
     /// # }
     /// ```
     pub fn genesis(&self) -> &Genesis {
@@ -166,31 +142,23 @@ impl ReadCapability {
 
     /// Returns `true` if and only if this is an owned capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let owncap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_owned(&FamilySecret, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
+    /// let mut owncap = ReadCapability::new_owned(
+    ///     &secret,
+    ///     subspace_id.clone(),
+    /// );
+    /// 
     /// assert!(owncap.is_owned());
-    ///
-    /// let comcap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// 
+    /// let comcap = ReadCapability::new_communal(namespace_id.clone(), subspace_id);
     ///
     /// assert!(!comcap.is_owned());
     /// # }
@@ -201,25 +169,24 @@ impl ReadCapability {
 
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::{*, raw::Delegation};
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
     ///
     /// assert!(cap.delegations().is_empty());
     ///
-    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    /// cap.delegate(&secret, Area::new_subspace_area(subspace_id.clone()), new_receiver.clone());
     ///
     /// assert_eq!(cap.delegations().len(), 1);
     /// # }
@@ -234,26 +201,19 @@ impl ReadCapability {
 
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) read capability with no delegations.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
     ///
     /// assert!(!cap.is_owned());
-    /// assert_eq!(cap.receiver(), &Alfie);
-    /// assert_eq!(cap.granted_namespace(), &Family);
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// assert_eq!(cap.receiver(), &subspace_id);
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// assert!(cap.delegations().is_empty());
     /// # }
     /// ```
@@ -266,25 +226,23 @@ impl ReadCapability {
 
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) read capability with no delegations.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_owned(&FamilySecret, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
+    /// let mut cap = ReadCapability::new_owned(
+    ///     &secret,
+    ///     subspace_id.clone(),
+    /// );
+    /// 
     /// assert!(cap.is_owned());
-    /// assert_eq!(cap.receiver(), &Alfie);
-    /// assert_eq!(cap.granted_namespace(), &Family);
+    /// assert_eq!(cap.receiver(), &subspace_id);
+    /// assert_eq!(cap.granted_namespace(), &namespace_id);
     /// assert_eq!(cap.granted_area(), Area::full());
     /// assert!(cap.delegations().is_empty());
     /// # }
@@ -298,23 +256,16 @@ impl ReadCapability {
 
     /// Returns whether the given area is contained in the [granted area](ReadCapability::granted_area_ref) of this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// assert!(cap.includes_area(&Area::new_subspace_area(Alfie)));
+    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    ///
+    /// assert!(cap.includes_area(&Area::new_subspace_area(subspace_id)));
     /// assert!(!cap.includes_area(&Area::full()));
     /// # }
     /// ```
@@ -324,29 +275,28 @@ impl ReadCapability {
 
     /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area).
     ///
-    /// [TODO]
-    ///
     /// Prefer using [`includes`](ReadCapability::includes), [`includes_area`](ReadCapability::includes_area) or [`granted_area_ref`](ReadCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::{*, raw::Delegation};
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
+    /// let mut csprng = OsRng;
+    /// let (namespace_id, namespace_secret) = randomly_generate_namespace(&mut csprng);
+    /// let (subspace_id, subspace_secret) = randomly_generate_subspace(&mut csprng);
     ///
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// let mut cap = ReadCapability::new_owned(
+    ///     &namespace_secret,
+    ///     subspace_id.clone(),
+    /// );
     ///
-    /// cap.delegate(&AlfieSecret, Area::new_subspace_area(Alfie), Betty);
+    /// assert_eq!(cap.granted_area(), Area::full());
     ///
-    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(Alfie));
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    /// cap.delegate(&subspace_secret, Area::new_subspace_area(subspace_id.clone()), new_receiver.clone());
+    /// 
+    /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// # }
     /// ```
     pub fn granted_area(&self) -> Area {
@@ -355,37 +305,30 @@ impl ReadCapability {
 
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
     ///
-    /// [TODO]
-    ///
     /// ```
-    /// # #[cfg(feature = "dev")]
-    /// use willow_data_model::{prelude::*, test_parameters::*};
-    /// use meadowcap::*;
+    /// use willow25::prelude::*;
+    /// use willow25::meadowcap::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let alfies_entry = Entry::builder()
-    ///     .namespace_id(Family)
-    ///     .subspace_id(Alfie)
-    ///     .path(Path::<4, 4, 4>::new())
+    /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
+    /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    ///
+    /// let included_entry = Entry::builder()
+    ///     .namespace_id(namespace_id.clone())
+    ///     .subspace_id(subspace_id.clone())
+    ///     .path(path!(""))
     ///     .timestamp(12345)
-    ///     .payload_digest(Spades)
-    ///     .payload_length(2)
+    ///     .payload(b"hi")
     ///     .build().unwrap();
     ///
-    /// let bettys_entry = Entry::prefilled_builder(&alfies_entry)
-    ///     .subspace_id(Betty)
+    /// let outer_entry = Entry::prefilled_builder(&included_entry)
+    ///     .subspace_id(SubspaceId::from_bytes(&[18; 32]))
     ///     .build().unwrap();
     ///
-    /// let mut cap = ReadCapability::<
-    ///     4, 4, 4,
-    ///     TestNamespace,
-    ///     TestNamespaceSignature,
-    ///     TestSubspace,
-    ///     TestSubspaceSignature,
-    /// >::new_communal(Family, Alfie);
-    ///
-    /// assert!(cap.includes(&alfies_entry));
-    /// assert!(!cap.includes(&bettys_entry));
+    /// assert!(cap.includes(&included_entry));
+    /// assert!(!cap.includes(&outer_entry));
     /// # }
     /// ```
     pub fn includes<T>(&self, t: &T) -> bool
@@ -397,7 +340,50 @@ impl ReadCapability {
 
     /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
     ///
-    /// [TODO]
+    /// ```
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let (_subspace_id2, secret2) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// // Trying to delegate with an invalid secret fails.
+    /// assert!(
+    ///     cap.try_delegate(
+    ///         &secret2,
+    ///         Area::new_subspace_area(subspace_id.clone()),
+    ///         new_receiver.clone(),
+    ///     ).is_err()
+    /// );
+    /// 
+    /// // Trying to delegate to a greater area fails.
+    /// assert!(
+    ///     cap.try_delegate(
+    ///         &secret,
+    ///         Area::full(),
+    ///         new_receiver.clone(),
+    ///     ).is_err()
+    /// );
+    ///
+    /// // Delegating with the correct secret and to a contained area succeeds.
+    /// assert!(
+    ///     cap.try_delegate(
+    ///         &secret,
+    ///         Area::new_subspace_area(subspace_id.clone()),
+    ///         new_receiver.clone(),
+    ///     ).is_ok()
+    /// );
+    /// # }
+    /// ```
     pub fn try_delegate<UserKeypair>(
         &mut self,
         keypair: &UserKeypair,
@@ -412,7 +398,78 @@ impl ReadCapability {
 
     /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
     ///
-    /// [TODO]
+    /// ```
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// // This works =)
+    /// cap.delegate(
+    ///     &secret,
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     new_receiver.clone(),
+    /// );
+    /// # }
+    /// ```
+    /// 
+    /// ```should_panic
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let (_subspace_id2, secret2) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// // Delegating with an invalid secret panics.
+    /// cap.delegate(
+    ///     &secret2,
+    ///     Area::new_subspace_area(subspace_id.clone()),
+    ///     new_receiver.clone(),
+    /// );
+    /// # }
+    /// ```
+    /// 
+    /// ```should_panic
+    /// use rand::rngs::OsRng;
+    /// use willow25::{prelude::*, meadowcap::*};
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+    ///
+    /// let mut cap = ReadCapability::new_communal(
+    ///     namespace_id,
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// // Delegating to a greater area panics.
+    /// cap.delegate(
+    ///     &secret,
+    ///     Area::full(),
+    ///     new_receiver.clone(),
+    /// );
+    /// # }
+    /// ```
     pub fn delegate<UserKeypair>(
         &mut self,
         keypair: &UserKeypair,
