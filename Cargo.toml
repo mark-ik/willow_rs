@@ -11,5 +11,5 @@ type_complexity = "allow"
 missing_docs = "warn"
 async_fn_in_trait = "allow"
 
-[patch.crates-io]
-ufotofu = { path = "../ufotofu/ufotofu" }
+# [patch.crates-io]
+# ufotofu = { path = "../ufotofu/ufotofu" }

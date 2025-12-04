@@ -3,6 +3,8 @@ use arbitrary::Arbitrary;
 
 use ed25519_dalek::Signature;
 
+use ufotofu::codec_prelude::*;
+
 wrapper! {
     /// A secure digital signature, issued by a [`SubspaceSecret`](crate::prelude::SubspaceSecret) and verifiable with the corresponding [`SubspaceId`](crate::prelude::SubspaceId).
     ///
@@ -17,5 +19,57 @@ wrapper! {
 impl<'a> Arbitrary<'a> for SubspaceSignature {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(Self(Signature::from_bytes(&Arbitrary::arbitrary(u)?)))
+    }
+}
+
+/// Implements the identity function (an ed25519 signature is already a byte string).
+impl Encodable for SubspaceSignature {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer
+            .consume_full_slice(&self.0.to_bytes())
+            .await
+            .map_err(|err| err.reason)
+    }
+}
+
+/// Implements the identity function (an ed25519 signature is already a byte string).
+impl EncodableKnownLength for SubspaceSignature {
+    fn len_of_encoding(&self) -> usize {
+        Signature::BYTE_SIZE
+    }
+}
+
+/// Implements the identity function (an ed25519 signature is already a byte string).
+impl Decodable for SubspaceSignature {
+    type ErrorReason = Infallible;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let mut buf = [0; Signature::BYTE_SIZE];
+        producer.overwrite_full_slice(&mut buf).await?;
+        Ok(Self(Signature::from_bytes(&buf)))
+    }
+}
+
+/// Implements the identity function (an ed25519 signature is already a byte string).
+impl DecodableCanonic for SubspaceSignature {
+    type ErrorCanonic = Infallible;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        Self::decode(producer).await
     }
 }

@@ -541,7 +541,7 @@ checksum = "f9fbbcab51052fe104eb5e5d351cf728d30a5be1fe14d9be8a3b097481fb97de"
 
 [[package]]
 name = "meadowcap"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "arbitrary",
  "compact_u64",
@@ -549,21 +549,7 @@ dependencies = [
  "pollster",
  "signature",
  "ufotofu",
- "willow-data-model 0.5.0",
-]
-
-[[package]]
-name = "meadowcap"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "46e5637b2d6490f7331c6c5cddc407918392621f19c4836352a6dad2ce1be058"
-dependencies = [
- "compact_u64",
- "order_theory",
- "pollster",
- "signature",
- "ufotofu",
- "willow-data-model 0.5.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "willow-data-model",
 ]
 
 [[package]]
@@ -880,6 +866,8 @@ checksum = "562d481066bde0658276a35467c4af00bdc6ee726305698a55b86e61d7ad82bb"
 [[package]]
 name = "ufotofu"
 version = "0.8.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fed40645b38c1233b2fa12f4c892951e1708f58e17ea7ec8bbaf1291600dc7d"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -893,6 +881,8 @@ dependencies = [
 [[package]]
 name = "ufotofu_macros"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c60b81b4e85f519940c10d8745e05bb210a141538c8204ac08fa3a3c80a83fb5"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -1009,21 +999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "willow-data-model"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cf780378751af79221de82104019c3748e9d08df997a79cd1c0e0e0937f9791"
-dependencies = [
- "anyhash",
- "bytes",
- "compact_u64",
- "either",
- "hifitime",
- "order_theory",
- "ufotofu",
-]
-
-[[package]]
 name = "willow25"
 version = "0.3.0"
 dependencies = [
@@ -1034,14 +1009,14 @@ dependencies = [
  "constant_time_eq",
  "ed25519-dalek",
  "hifitime",
- "meadowcap 0.3.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "meadowcap",
  "order_theory",
  "pollster",
  "rand",
  "rand_core",
  "signature",
  "ufotofu",
- "willow-data-model 0.5.0",
+ "willow-data-model",
  "willow25-macros",
 ]
 
@@ -1060,12 +1035,12 @@ version = "0.0.0"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
- "meadowcap 0.3.0",
+ "meadowcap",
  "order_theory",
  "pollster",
  "signature",
  "ufotofu",
- "willow-data-model 0.5.0",
+ "willow-data-model",
  "willow25",
 ]
 
