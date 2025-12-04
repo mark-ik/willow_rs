@@ -565,7 +565,10 @@ where
             return Err(InvalidCapability);
         }
 
-        let handover = self.inner.inner.create_handover(&new_area, &new_receiver, self.delegations().last());
+        let handover =
+            self.inner
+                .inner
+                .create_handover(&new_area, &new_receiver, self.delegations().last());
 
         let prev_receiver = self.receiver();
 
@@ -593,8 +596,7 @@ where
         keypair: &UserKeypair,
         new_area: Area<MCL, MCC, MPL, UserPublicKey>,
         new_receiver: UserPublicKey,
-    )
-    where
+    ) where
         UserKeypair: Signer<UserSignature> + Keypair<VerifyingKey = UserPublicKey>,
     {
         self.try_delegate(keypair, new_area, new_receiver).unwrap()
@@ -685,14 +687,14 @@ impl<
 where
     NamespacePublicKey: Verifier<NamespaceSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+        + DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
     UserPublicKey: Verifier<UserSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>
+        + DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>
         + Clone
         + PartialEq,
-    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
 
@@ -743,14 +745,14 @@ impl<
 where
     NamespacePublicKey: Verifier<NamespaceSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+        + DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
     UserPublicKey: Verifier<UserSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>
+        + DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>
         + Clone
         + PartialEq,
-    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;
 

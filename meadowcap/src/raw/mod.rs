@@ -867,10 +867,11 @@ impl<
         UserSignature,
     >
 where
-    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
-    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
 
@@ -891,8 +892,14 @@ where
             AccessMode::Read
         };
 
-        let namespace_key = producer.produce_decoded_canonic().await?;
-        let user_key: UserPublicKey = producer.produce_decoded_canonic().await?;
+        let namespace_key = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
+        let user_key: UserPublicKey = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
 
         let (genesis, initial_area) = if owned {
             (
@@ -900,7 +907,10 @@ where
                     access_mode,
                     namespace_key,
                     user_key,
-                    initial_authorisation: producer.produce_decoded_canonic().await?,
+                    initial_authorisation: producer
+                        .produce_decoded_canonic()
+                        .await
+                        .map_err(|err| err.map_other(Into::into))?,
                 }),
                 Area::full(),
             )
@@ -930,8 +940,14 @@ where
                         .unwrap_or(&initial_area),
                 )
                 .await?;
-            let user = producer.produce_decoded_canonic().await?;
-            let signature = producer.produce_decoded_canonic().await?;
+            let user = producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?;
+            let signature = producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?;
 
             delegations.push(Delegation {
                 area,
@@ -967,10 +983,11 @@ impl<
         UserSignature,
     >
 where
-    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
-    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;
 
@@ -991,8 +1008,14 @@ where
             AccessMode::Read
         };
 
-        let namespace_key = producer.produce_decoded_canonic().await?;
-        let user_key: UserPublicKey = producer.produce_decoded_canonic().await?;
+        let namespace_key = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
+        let user_key: UserPublicKey = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
 
         let (genesis, initial_area) = if owned {
             (
@@ -1000,7 +1023,10 @@ where
                     access_mode,
                     namespace_key,
                     user_key,
-                    initial_authorisation: producer.produce_decoded_canonic().await?,
+                    initial_authorisation: producer
+                        .produce_decoded_canonic()
+                        .await
+                        .map_err(|err| err.map_other(Into::into))?,
                 }),
                 Area::full(),
             )
@@ -1030,8 +1056,14 @@ where
                         .unwrap_or(&initial_area),
                 )
                 .await?;
-            let user = producer.produce_decoded_canonic().await?;
-            let signature = producer.produce_decoded_canonic().await?;
+            let user = producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?;
+            let signature = producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?;
 
             delegations.push(Delegation {
                 area,
