@@ -52,6 +52,8 @@ pub use subspace_id::*;
 mod payload_digest;
 pub use payload_digest::*;
 
+mod ed25519;
+
 struct HexFormatter<const N: usize>([u8; N]);
 
 impl<const N: usize> fmt::Debug for HexFormatter<N> {

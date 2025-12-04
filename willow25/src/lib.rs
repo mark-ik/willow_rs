@@ -17,6 +17,8 @@
 //!
 //! The [`groupings`] module provides functionality around [groupings](https://willowprotocol.org/specs/grouping-entries/).
 //!
+//! The [`meadowcap`] module provides functionality around authentication of entries and read access.
+//!
 //! ## Willow’25 vs Willow
 //!
 //! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
@@ -185,6 +187,7 @@ pub use willow25_macros::path_internal;
 
 pub mod entry;
 pub mod groupings;
+pub mod meadowcap;
 pub mod paths;
 
 /// A “prelude” for crates using the `willow25` crate.

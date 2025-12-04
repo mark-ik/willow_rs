@@ -1,3 +1,13 @@
+# 0.4.0
+
+#### Breaking
+
+Remove `Sucesssor` and `Predecessor` trait impls (and impls for the traits extending them) from `NamespaceId` and `SubspaceId`.
+
+#### Non-Breaking
+
+TODO
+
 # 0.3.0
 
 #### Breaking
