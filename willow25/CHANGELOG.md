@@ -9,7 +9,10 @@ Implement `Entrylike`, `EntrylikeExt` and friends on `?Sized` types.
 
 #### Non-Breaking
 
-TODO
+Add suffix and slice creation to `Path`.
+
+Add the `authorisation` module, providing an implementation of Meadowcap for the
+willow25 parameters.
 
 # 0.3.0
 

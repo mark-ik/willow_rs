@@ -8,6 +8,8 @@ Automatically implement `EntrylikeExt` and friends on `?Sized` types as well.
 
 #### Non-Breaking
 
+Add suffix and slice creation to `Path`.
+
 # 0.5.0
 
 #### Breaking
