@@ -155,9 +155,9 @@ impl ReadCapability {
     ///     &secret,
     ///     subspace_id.clone(),
     /// );
-    /// 
+    ///
     /// assert!(owncap.is_owned());
-    /// 
+    ///
     /// let comcap = ReadCapability::new_communal(namespace_id.clone(), subspace_id);
     ///
     /// assert!(!comcap.is_owned());
@@ -239,7 +239,7 @@ impl ReadCapability {
     ///     &secret,
     ///     subspace_id.clone(),
     /// );
-    /// 
+    ///
     /// assert!(cap.is_owned());
     /// assert_eq!(cap.receiver(), &subspace_id);
     /// assert_eq!(cap.granted_namespace(), &namespace_id);
@@ -295,7 +295,7 @@ impl ReadCapability {
     ///
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     /// cap.delegate(&subspace_secret, Area::new_subspace_area(subspace_id.clone()), new_receiver.clone());
-    /// 
+    ///
     /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// # }
     /// ```
@@ -364,7 +364,7 @@ impl ReadCapability {
     ///         new_receiver.clone(),
     ///     ).is_err()
     /// );
-    /// 
+    ///
     /// // Trying to delegate to a greater area fails.
     /// assert!(
     ///     cap.try_delegate(
@@ -421,11 +421,12 @@ impl ReadCapability {
     /// );
     /// # }
     /// ```
-    /// 
+    ///
     /// ```should_panic
     /// use rand::rngs::OsRng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
@@ -446,11 +447,12 @@ impl ReadCapability {
     /// );
     /// # }
     /// ```
-    /// 
+    ///
     /// ```should_panic
     /// use rand::rngs::OsRng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
@@ -478,7 +480,7 @@ impl ReadCapability {
     ) where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.try_delegate(keypair, new_area, new_receiver).unwrap()
+        self.0.delegate(keypair, new_area.into(), new_receiver)
     }
 }
 

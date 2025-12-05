@@ -426,6 +426,7 @@ impl WriteCapability {
     /// use rand::rngs::OsRng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
@@ -451,6 +452,7 @@ impl WriteCapability {
     /// use rand::rngs::OsRng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
+    /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
@@ -478,7 +480,7 @@ impl WriteCapability {
     ) where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.try_delegate(keypair, new_area, new_receiver).unwrap()
+        self.0.delegate(keypair, new_area.into(), new_receiver)
     }
 }
 
