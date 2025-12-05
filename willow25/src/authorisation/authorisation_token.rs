@@ -134,13 +134,13 @@ impl AuthorisationToken {
 
     /// Returns a reference to the signature.
     pub fn signature(&self) -> &SubspaceSignature {
-        self.0.signature().into()
+        self.0.signature()
     }
 
     /// Takes ownership of the authorisation token and returns its capability and signature by value.
     pub fn into_parts(self) -> (WriteCapability, SubspaceSignature) {
         let (cap, sig) = self.0.into_parts();
-        (cap.into(), sig.into())
+        (cap.into(), sig)
     }
 
     /// Creates an authorisation token for a given entry and capability by computing the correct signature from the given secret.
@@ -192,7 +192,7 @@ impl AuthorisationToken {
                 SubspaceId,
                 PayloadDigest,
             >::new_for_entry(entry, &ingredients),
-            None => return Err(DoesNotAuthorise),
+            None => Err(DoesNotAuthorise),
         }
     }
 
@@ -291,13 +291,13 @@ impl McIngredients {
 
     /// Returns a reference to the keypair.
     pub fn keypair(&self) -> &SubspaceSecret {
-        self.0.keypair().into()
+        self.0.keypair()
     }
 
     /// Takes ownership of the ingredients and returns the capability and keypair by value.
     pub fn into_parts(self) -> (WriteCapability, SubspaceSecret) {
         let (cap, secret) = self.0.into_parts();
-        (cap.into(), secret.into())
+        (cap.into(), secret)
     }
 
     /// Creates new [`McIngredients`], returning `None` if the keypair does not match the receiver of the capability.

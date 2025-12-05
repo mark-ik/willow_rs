@@ -488,6 +488,7 @@ impl PossiblyValidReadCapability {
     /// Converts `self` into a [`ReadCapability`], or returning `Err(self)` if `self` is not [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
     /// See [`into_read_capability_unchecked`](PossiblyValidReadCapability::into_read_capability_unchecked) for the unsafe (but more efficient) version of this.
+    #[allow(clippy::result_large_err)]
     pub fn into_read_capability(self) -> Result<ReadCapability, Self> {
         match self.0.into_read_capability() {
             Ok(yay) => Ok(yay.into()),

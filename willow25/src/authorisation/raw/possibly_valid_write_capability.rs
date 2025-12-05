@@ -488,6 +488,7 @@ impl PossiblyValidWriteCapability {
     /// Converts `self` into a [`WriteCapability`], or returning `Err(self)` if `self` is not [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
     /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafe (but more efficient) version of this.
+    #[allow(clippy::result_large_err)]
     pub fn into_write_capability(self) -> Result<WriteCapability, Self> {
         match self.0.into_write_capability() {
             Ok(yay) => Ok(yay.into()),

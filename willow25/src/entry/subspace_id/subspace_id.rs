@@ -1,3 +1,5 @@
+#![allow(clippy::module_inception)]
+
 use core::fmt;
 
 #[cfg(feature = "dev")]
@@ -46,7 +48,7 @@ pub struct SubspaceId(VerifyingKeyOrDummy);
 /// Implemented lexicographically on the compressed Edwards y coordinate encoding.
 impl PartialOrd for SubspaceId {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.as_bytes().partial_cmp(other.0.as_bytes())
+        Some(self.cmp(other))
     }
 }
 
@@ -212,7 +214,7 @@ impl Verifier<SubspaceSignature> for SubspaceId {
     fn verify(&self, msg: &[u8], signature: &SubspaceSignature) -> Result<(), signature::Error> {
         match self.0 {
             VerifyingKeyOrDummy::Dummy(_) => Err(signature::Error::new()),
-            VerifyingKeyOrDummy::Key(sk) => sk.verify_strict(msg, signature.into()).map(Into::into),
+            VerifyingKeyOrDummy::Key(sk) => sk.verify_strict(msg, signature.into()),
         }
     }
 }

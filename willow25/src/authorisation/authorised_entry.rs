@@ -5,7 +5,7 @@ use arbitrary::Arbitrary;
 
 use willow_data_model::prelude as wdm;
 
-use crate::{authorisation::authorisation_token, prelude::*};
+use crate::prelude::*;
 
 wrapper! {
     /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
@@ -95,7 +95,7 @@ impl PossiblyAuthorisedEntry {
 
     /// Takes ownership of `self` and returns the entry and authorisation token by value.
     pub fn into_parts(self) -> (Entry, AuthorisationToken) {
-        (self.0.entry.into(), self.0.authorisation_token.into())
+        (self.0.entry.into(), self.0.authorisation_token)
     }
 
     /// Checks whether `self.authorisation_token` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
@@ -142,6 +142,7 @@ impl PossiblyAuthorisedEntry {
     /// assert!(pae2.into_authorised_entry().is_err());
     /// # }
     /// ```
+    #[allow(clippy::result_large_err)]
     pub fn into_authorised_entry(self) -> Result<AuthorisedEntry, Self> {
         self.0
             .into_authorised_entry()
@@ -282,7 +283,7 @@ impl AuthorisedEntry {
     /// Consumes self, returning the entry and the authorisation token.
     pub fn into_parts(self) -> (Entry, AuthorisationToken) {
         let (entry, at) = self.0.into_parts();
-        (entry.into(), at.into())
+        (entry.into(), at)
     }
 
     /// Returns a reference to the entry.

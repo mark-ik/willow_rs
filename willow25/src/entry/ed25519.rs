@@ -1,5 +1,7 @@
 //! Internal functionality around ed25519. Wish this module didn't have to exist, but, oh well.
 
+use core::hash::Hash;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -15,7 +17,7 @@ use order_theory::{
 /// Either a proper Verifying Key, or just an array of bytes if those bytes do not properly decode to a curve point.
 ///
 /// Willow25 allows arbitrary byte arrays to be used as namespce ids and subspace ids, yet we want to verify signatures with them. This type is the compromise: upon creation, it checks whether the bytes decode to a proper verifying key. If so, it is stored in the `Key` variant of this enum, and can be used for signature verification. Otherwise, the `Dummy` variant stores the raw bytes, and always fails signature verification.
-#[derive(Clone, Hash, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) enum VerifyingKeyOrDummy {
     Key(VerifyingKey),
     Dummy([u8; 32]),
@@ -41,9 +43,15 @@ impl PartialEq for VerifyingKeyOrDummy {
 
 impl Eq for VerifyingKeyOrDummy {}
 
+impl Hash for VerifyingKeyOrDummy {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.as_bytes().hash(state)
+    }
+}
+
 impl PartialOrd for VerifyingKeyOrDummy {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.as_bytes().partial_cmp(other.as_bytes())
+        Some(self.cmp(other))
     }
 }
 
@@ -56,9 +64,9 @@ impl Ord for VerifyingKeyOrDummy {
 impl VerifyingKeyOrDummy {
     /// Returns a new [`VerifyingKeyOrDummy`] corresponding to the supplied bytes, or `None` if these bytes are [not valid](https://willowprotocol.org/specs/willow25/index.html#willow25_crypto).
     pub fn from_bytes(bytes: &[u8; 32]) -> Self {
-        match VerifyingKey::from_bytes(&bytes) {
+        match VerifyingKey::from_bytes(bytes) {
             Ok(key) => Self::Key(key),
-            Err(_) => Self::Dummy(bytes.clone()),
+            Err(_) => Self::Dummy(*bytes),
         }
     }
 
@@ -77,7 +85,7 @@ impl VerifyingKeyOrDummy {
     /// This type deliberately does not provide implementations of [`Into`], to make it more difficult to leak information accidentally. Apologies if this is inconvenient.
     pub fn to_bytes(&self) -> [u8; 32] {
         match self {
-            VerifyingKeyOrDummy::Dummy(bytes) => bytes.clone(),
+            VerifyingKeyOrDummy::Dummy(bytes) => *bytes,
             VerifyingKeyOrDummy::Key(key) => key.to_bytes(),
         }
     }
