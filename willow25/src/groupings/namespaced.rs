@@ -10,7 +10,7 @@ pub trait Namespaced: wdm::Namespaced<NamespaceId> {
 
 impl<T> Namespaced for T
 where
-    T: wdm::Namespaced<NamespaceId>,
+    T: wdm::Namespaced<NamespaceId> + ?Sized,
 {
     fn namespace_id(&self) -> &NamespaceId {
         self.wdm_namespace_id()

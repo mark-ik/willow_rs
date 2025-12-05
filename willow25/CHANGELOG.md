@@ -1,8 +1,27 @@
+# 0.4.0
+
+#### Breaking
+
+Remove `Sucesssor` and `Predecessor` trait impls (and impls for the traits
+extending them) from `NamespaceId` and `SubspaceId`.
+
+Implement `Entrylike`, `EntrylikeExt` and friends on `?Sized` types.
+
+Rename `into_components` to `into_parts` everywhere for consistency.
+
+#### Non-Breaking
+
+Add suffix and slice creation to `Path`.
+
+Add the `authorisation` module, providing an implementation of Meadowcap for the
+willow25 parameters.
+
 # 0.3.0
 
 #### Breaking
 
-Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+Disallow empty groupings, adjust `Grouping` trait and all implementors
+accordingly.
 
 Add a new `Namespaced` trait, and make `Entrylike` depend on it.
 

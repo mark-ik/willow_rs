@@ -155,7 +155,49 @@ impl Entry {
         Self::prefilled_builder(entrylike_to_clone).build().unwrap()
     }
 
-    // TODO into_authorised_entry
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// ```
+    /// use rand::rngs::OsRng;
+    /// use willow25::prelude::*;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(namespace_id.clone())
+    ///     .subspace_id(subspace_id.clone())
+    ///     .path(path!("/ideas"))
+    ///     .timestamp(12345)
+    ///     .payload(b"chocolate with mustard")
+    ///     .build().unwrap();
+    ///
+    /// let mut cap = WriteCapability::new_communal(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// let authed = entry.into_authorised_entry(&cap, &secret);
+    /// assert!(authed.is_ok());
+    /// # }
+    /// ```
+    pub fn into_authorised_entry(
+        self,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
+        let authorisation_token =
+            AuthorisationToken::new_for_entry(&self, write_capability, secret)?;
+
+        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
+                self,
+                authorisation_token,
+        )
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+    }
 }
 
 impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for Entry {

@@ -17,7 +17,7 @@ pub trait Keylike: wdm::Keylike<MCL, MCC, MPL, SubspaceId> {
 
 impl<T> Keylike for T
 where
-    T: wdm::Keylike<MCL, MCC, MPL, SubspaceId>,
+    T: wdm::Keylike<MCL, MCC, MPL, SubspaceId> + ?Sized,
 {
     fn subspace_id(&self) -> &SubspaceId {
         self.wdm_subspace_id()
@@ -107,4 +107,4 @@ pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
     }
 }
 
-impl<T> KeylikeExt for T where T: Keylike {}
+impl<T> KeylikeExt for T where T: Keylike + ?Sized {}

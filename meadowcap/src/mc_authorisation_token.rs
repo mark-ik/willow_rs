@@ -1,4 +1,6 @@
-use std::marker::PhantomData;
+use core::marker::PhantomData;
+
+use core::fmt;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -78,6 +80,7 @@ use crate::WriteCapability;
 /// assert!(auth_token.does_authorise(&alfies_entry));
 /// # }
 /// ```
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct McAuthorisationToken<
     const MCL: usize,
     const MCC: usize,
@@ -99,6 +102,40 @@ pub struct McAuthorisationToken<
     >,
     signature: UserSignature,
     _phantom: PhantomData<UserKeypair>,
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    UserKeypair,
+> fmt::Debug
+    for McAuthorisationToken<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        UserKeypair,
+    >
+where
+    NamespacePublicKey: fmt::Debug,
+    NamespaceSignature: fmt::Debug,
+    UserPublicKey: fmt::Debug,
+    UserSignature: fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("McAuthorisationToken")
+            .field("capability", &self.capability)
+            .field("signature", &self.signature)
+            .finish()
+    }
 }
 
 #[cfg(feature = "dev")]
@@ -229,7 +266,7 @@ impl<
     }
 
     /// Takes ownership of the authorisation token and returns its capability and signature by value.
-    pub fn into_components(
+    pub fn into_parts(
         self,
     ) -> (
         WriteCapability<
@@ -336,6 +373,7 @@ where
 }
 
 /// Everything you need to authorise entries via Meadowcap: a [`WriteCapability`], and the keypair of its receiver.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct McIngredients<
     const MCL: usize,
     const MCC: usize,
@@ -400,7 +438,7 @@ impl<
     }
 
     /// Takes ownership of the ingredients and returns the capability and keypair by value.
-    pub fn into_components(
+    pub fn into_parts(
         self,
     ) -> (
         WriteCapability<

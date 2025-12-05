@@ -687,14 +687,14 @@ impl<
 where
     NamespacePublicKey: Verifier<NamespaceSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+        + DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
     UserPublicKey: Verifier<UserSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>
+        + DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>
         + Clone
         + PartialEq,
-    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
 
@@ -745,14 +745,14 @@ impl<
 where
     NamespacePublicKey: Verifier<NamespaceSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+        + DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
     UserPublicKey: Verifier<UserSignature>
         + EncodableKnownLength
-        + DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame>
+        + DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>>
         + Clone
         + PartialEq,
-    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic = Blame>,
+    UserSignature: EncodableKnownLength + DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;
 

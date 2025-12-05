@@ -12,7 +12,7 @@ pub trait Coordinatelike: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceI
 
 impl<T> Coordinatelike for T
 where
-    T: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId>,
+    T: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> + ?Sized,
 {
     fn timestamp(&self) -> Timestamp {
         self.wdm_timestamp()
@@ -241,4 +241,4 @@ pub trait CoordinatelikeExt: Coordinatelike + KeylikeExt {
     }
 }
 
-impl<T> CoordinatelikeExt for T where T: Coordinatelike {}
+impl<T> CoordinatelikeExt for T where T: Coordinatelike + ?Sized {}

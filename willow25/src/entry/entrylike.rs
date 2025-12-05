@@ -32,7 +32,8 @@ impl<T> Entrylike for T
 where
     T: Coordinatelike
         + Namespaced
-        + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>,
+        + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+        + ?Sized,
 {
     fn payload_length(&self) -> u64 {
         self.wdm_payload_length()
@@ -368,7 +369,50 @@ pub trait EntrylikeExt:
         self.wdm_is_pruned_by(other)
     }
 
-    // TODO wdm_authorised
+    /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
+    ///
+    /// ```
+    /// use rand::rngs::OsRng;
+    /// use willow25::prelude::*;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
+    ///
+    /// # #[cfg(feature = "dev")] {
+    /// let mut csprng = OsRng;
+    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id(namespace_id.clone())
+    ///     .subspace_id(subspace_id.clone())
+    ///     .path(path!("/ideas"))
+    ///     .timestamp(12345)
+    ///     .payload(b"chocolate with mustard")
+    ///     .build().unwrap();
+    ///
+    /// let mut cap = WriteCapability::new_communal(
+    ///     namespace_id.clone(),
+    ///     subspace_id.clone(),
+    /// );
+    ///
+    /// let authed = entry.authorise(&cap, &secret).unwrap();
+    ///
+    /// assert_eq!(authed.entry(), &entry);
+    /// # }
+    /// ```
+    fn authorise(
+        &self,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
+        let authorisation_token =
+            AuthorisationToken::new_for_entry(self, write_capability, secret)?;
+
+        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
+                Entry::from_entrylike(self),
+                authorisation_token,
+        )
+            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+    }
 
     /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
     async fn encode_entry<C>(&self, consumer: &mut C) -> Result<(), C::Error>
@@ -384,4 +428,4 @@ pub trait EntrylikeExt:
     }
 }
 
-impl<E> EntrylikeExt for E where E: Entrylike {}
+impl<E> EntrylikeExt for E where E: Entrylike + ?Sized {}

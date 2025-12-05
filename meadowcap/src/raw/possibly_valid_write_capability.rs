@@ -596,7 +596,7 @@ where
     /// };
     ///
     /// assert!(cap.try_append_delegation_checking_validity(contained_delegation).is_ok());
-    /// 
+    ///
     /// // Once more, delegating to Gemma now.
     /// assert!(cap.try_append_delegation_checking_validity(Delegation {
     ///     area: Area::new_subspace_area(Alfie),
@@ -833,7 +833,7 @@ where
 
     /// Converts `self` into a [`WriteCapability`], or returning `Err(self)` if `self` is not [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
     ///
-    /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafesafe (but more efficient) version of this.
+    /// See [`into_write_capability_unchecked`](PossiblyValidWriteCapability::into_write_capability_unchecked) for the unsafe (but more efficient) version of this.
     ///
     /// ```
     /// # #[cfg(feature = "dev")]
@@ -969,10 +969,11 @@ impl<
         UserSignature,
     >
 where
-    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
-    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
 
@@ -1021,10 +1022,11 @@ impl<
         UserSignature,
     >
 where
-    NamespacePublicKey: DecodableCanonic<ErrorCanonic = Blame>,
-    NamespaceSignature: DecodableCanonic<ErrorCanonic = Blame>,
-    UserPublicKey: DecodableCanonic<ErrorReason = Blame, ErrorCanonic = Blame> + Clone + PartialEq,
-    UserSignature: DecodableCanonic<ErrorCanonic = Blame>,
+    NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;
 

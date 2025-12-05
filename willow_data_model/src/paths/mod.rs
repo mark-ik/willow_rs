@@ -1246,9 +1246,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
         );
         debug_assert!(
             m >= n,
-            "Path slice end index {} is before path slice start index {}",
-            m,
-            n
+            "Path slice end index {m} is before path slice start index {n}"
         );
         Path {
             data: self.data.clone(),

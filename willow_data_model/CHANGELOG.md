@@ -1,8 +1,27 @@
+# 0.6.0
+
+#### Breaking
+
+Automatically implement `EntrylikeExt` and friends on `?Sized` types as well.
+
+Rename `into_components` to `into_parts` everywhere for consistency.
+
+Remove mutable access to the parts of an `AuthorisedEntry`.
+
+Rename `AuthorisedEntry::as_entry` and `AuthorisedEntry::as_authorisation_token`
+to `AuthorisedEntry::entry` and `AuthorisedEntry::authorisation_token`
+respectively.
+
+#### Non-Breaking
+
+Add suffix and slice creation to `Path`.
+
 # 0.5.0
 
 #### Breaking
 
-Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+Disallow empty groupings, adjust `Grouping` trait and all implementors
+accordingly.
 
 Remove compatibility between `WillowRange` and arbitrary ranges.
 

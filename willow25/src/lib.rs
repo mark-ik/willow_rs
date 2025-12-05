@@ -17,6 +17,8 @@
 //!
 //! The [`groupings`] module provides functionality around [groupings](https://willowprotocol.org/specs/grouping-entries/).
 //!
+//! The [`authorisation`] module provides functionality around authentication of entries and read access.
+//!
 //! ## Willow’25 vs Willow
 //!
 //! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
@@ -183,6 +185,7 @@ pub use willow25_macros::component_internal;
 #[doc(hidden)]
 pub use willow25_macros::path_internal;
 
+pub mod authorisation;
 pub mod entry;
 pub mod groupings;
 pub mod paths;
@@ -197,11 +200,15 @@ pub mod paths;
 pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
+    pub use super::authorisation::{
+        AuthorisationToken, AuthorisedEntry, ReadCapability, WriteCapability,
+    };
     pub use super::entry::*;
     pub use super::groupings::*;
     pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
+    pub use meadowcap::DoesNotAuthorise;
     pub use willow_data_model::prelude::{
         EntryBuilderError, InvalidComponentError, PathError, PathFromComponentsError,
     };

@@ -81,7 +81,7 @@ pub struct PossiblyAuthorisedEntry<
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     PossiblyAuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>
 {
-    /// Checks whether `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
+    /// Checks whether `self.authorisation_token` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
     ///
     /// ```
     /// # #[cfg(feature = "dev")] {
@@ -145,8 +145,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &AlfieSecret).unwrap(),
     /// };
     /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
-    /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// assert_eq!(authed.entry(), &entry);
+    /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     ///
@@ -205,7 +205,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 
 /// An entry, together with an authorisation token that [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
-/// There are three typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`crate::entry::EntrylikeExt::wdm_authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
+/// There are two typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`crate::entry::EntrylikeExt::wdm_authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
 ///
 /// ```
 /// # #[cfg(feature = "dev")] {
@@ -222,7 +222,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///     .build().unwrap();
 ///
 /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
-/// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+/// assert_eq!(authed.authorisation_token(), &AlfieSignature);
 /// # }
 /// ```
 ///
@@ -243,23 +243,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 
     /// Returns a reference to the entry.
-    pub fn as_entry(&self) -> &Entry<MCL, MCC, MPL, N, S, PD> {
+    pub fn entry(&self) -> &Entry<MCL, MCC, MPL, N, S, PD> {
         &self.entry
     }
 
-    /// Returns a mutable reference to the entry.
-    pub fn as_mut_entry(&mut self) -> &mut Entry<MCL, MCC, MPL, N, S, PD> {
-        &mut self.entry
-    }
-
     /// Returns a reference to the authorisation token.
-    pub fn as_authorisation_token(&self) -> &AT {
+    pub fn authorisation_token(&self) -> &AT {
         &self.authorisation_token
-    }
-
-    /// Returns a mutable reference to the authorisation token.
-    pub fn as_mut_authorisation_token(&mut self) -> &mut AT {
-        &mut self.authorisation_token
     }
 }
 
