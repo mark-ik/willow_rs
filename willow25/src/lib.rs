@@ -17,7 +17,7 @@
 //!
 //! The [`groupings`] module provides functionality around [groupings](https://willowprotocol.org/specs/grouping-entries/).
 //!
-//! The [`meadowcap`] module provides functionality around authentication of entries and read access.
+//! The [`authorisation`] module provides functionality around authentication of entries and read access.
 //!
 //! ## Willow’25 vs Willow
 //!
@@ -185,9 +185,9 @@ pub use willow25_macros::component_internal;
 #[doc(hidden)]
 pub use willow25_macros::path_internal;
 
+pub mod authorisation;
 pub mod entry;
 pub mod groupings;
-pub mod authorisation;
 pub mod paths;
 
 /// A “prelude” for crates using the `willow25` crate.
@@ -200,11 +200,11 @@ pub mod paths;
 pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
-    pub use super::entry::*;
-    pub use super::groupings::*;
     pub use super::authorisation::{
         AuthorisationToken, AuthorisedEntry, ReadCapability, WriteCapability,
     };
+    pub use super::entry::*;
+    pub use super::groupings::*;
     pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;

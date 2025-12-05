@@ -90,7 +90,7 @@ impl fmt::Debug for AuthorisationToken {
 }
 
 impl AuthorisationToken {
-    /// Manually creates a new [`McAuthorisationToken`] from a write capability and a signature (as opposed to using [`AuthorisationToken::new_for_entry`](AuthorisationToken::new_for_entry) to create the correct signature yourself).
+    /// Manually creates a new [`AuthorisationToken`] from a write capability and a signature (as opposed to using [`AuthorisationToken::new_for_entry`](AuthorisationToken::new_for_entry) to create the correct signature yourself).
     ///
     /// ```
     /// use rand::rngs::OsRng;
@@ -271,7 +271,7 @@ impl wdm::AuthorisationToken<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDige
 }
 
 wrapper! {
-    /// Only needed if you work with fully generic code from the [`willow_data_model`] crate; the ingredients for the [`willow_data_model::AuthorisationToken`] impl of [`AuthorisationToken`].
+    /// Only needed if you work with fully generic code from the [`willow_data_model`] crate; the ingredients for the [`willow_data_model::authorisation::AuthorisationToken`] impl of [`AuthorisationToken`].
     #[derive(PartialEq, Eq, Clone)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]
     McIngredients; meadowcap::McIngredients<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, SubspaceSecret>

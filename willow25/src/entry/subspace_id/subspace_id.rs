@@ -45,14 +45,14 @@ pub struct SubspaceId(VerifyingKeyOrDummy);
 
 /// Implemented lexicographically on the compressed Edwards y coordinate encoding.
 impl PartialOrd for SubspaceId {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.0.as_bytes().partial_cmp(other.0.as_bytes())
     }
 }
 
 /// Implemented lexicographically on the compressed Edwards y coordinate encoding.
 impl Ord for SubspaceId {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.0.as_bytes().cmp(other.0.as_bytes())
     }
 }

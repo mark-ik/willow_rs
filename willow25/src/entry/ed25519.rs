@@ -42,13 +42,13 @@ impl PartialEq for VerifyingKeyOrDummy {
 impl Eq for VerifyingKeyOrDummy {}
 
 impl PartialOrd for VerifyingKeyOrDummy {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.as_bytes().partial_cmp(other.as_bytes())
     }
 }
 
 impl Ord for VerifyingKeyOrDummy {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.as_bytes().cmp(other.as_bytes())
     }
 }
