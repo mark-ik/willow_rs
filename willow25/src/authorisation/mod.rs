@@ -24,6 +24,7 @@
 //!
 //! You can create fresh write-capabilities with the [`WriteCapability::new_communal`] and [`WriteCapability::new_owned`] methods, or you can delegate an existing write capability via [`WriteCapability::delegate`]. When delegating, you can change the *receiver*, allowing you to give other people access to your data. You can also restrict the granted area when delegating.
 //!
+//! ```
 //! use rand::rngs::OsRng;
 //! use willow25::{prelude::*, authorisation::*};
 //!
@@ -48,6 +49,7 @@
 //!     new_receiver.clone(),
 //! );
 //! # }
+//! ```
 //!
 //! ##### 3. Creating authorised entries
 //!
