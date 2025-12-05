@@ -14,6 +14,7 @@
 
 use core::cmp::Ordering;
 use core::fmt;
+use core::ops::RangeBounds;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -871,6 +872,106 @@ impl Path {
     /// ```
     pub fn longest_common_prefix(&self, other: &Self) -> Self {
         Self(self.0.longest_common_prefix(other.into()))
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are those of `&self` indexed by the given `range`, without checking that those components exist.
+    ///
+    /// #### Safety
+    ///
+    /// Undefined behaviour if either the start or the end of `range` are explicitly greater than `self.component_count()`, or if `range` is decreasing.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(unsafe{p.create_slice_unchecked(..)}, p);
+    /// assert_eq!(unsafe{p.create_slice_unchecked(..1)}, path!("/hi"));
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1..)}, path!("/ho"));
+    /// assert_eq!(unsafe{p.create_slice_unchecked(1..1)}, Path::new());
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub unsafe fn create_slice_unchecked<R>(&self, range: R) -> Self
+    where
+        R: RangeBounds<usize>,
+    {
+        unsafe { Self(self.0.create_slice_unchecked(range)) }
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are those of `&self` indexed by the given `range`.
+    /// Returns [`None`] if either the start or end of `range` are explicitly greater than `&self.component_count()` or if `range` is decreasing.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(p.create_slice(..), Some(p.clone()));
+    /// assert_eq!(p.create_slice(1..2), Some(path!("/ho")));
+    /// assert_eq!(p.create_slice(1..3), None);
+    /// assert_eq!(p.create_slice(2..1), None);
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn create_slice<R>(&self, range: R) -> Option<Self>
+    where
+        R: RangeBounds<usize>,
+    {
+        self.0.create_slice(range).map(Self)
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`, without checking that `&self` has at least `component_count` components.
+    ///
+    /// #### Safety
+    ///
+    /// Undefined behaviour if `component_count > self.component_count`.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// let p = path!("/a/b/c/d");
+    /// assert_eq!(unsafe{p.create_suffix_unchecked(2)}, path!("/c/d"));
+    /// assert_eq!(unsafe{p.create_suffix_unchecked(0)}, Path::new());
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub unsafe fn create_suffix_unchecked(&self, component_count: usize) -> Self {
+        unsafe { Self(self.0.create_suffix_unchecked(component_count)) }
+    }
+
+    /// Creates a [`Path`] whose [`Component`]s are the last `component_count` components of `&self`.
+    /// Returns [`None`] if `&self` does not have at least `component_count` components.
+    ///
+    /// #### Complexity
+    ///
+    /// Runs in `O(1)` and performs no allocations.
+    ///
+    /// #### Examples
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let p = path!("/hi/ho");
+    /// assert_eq!(p.create_suffix(0), Some(Path::new()));
+    /// assert_eq!(p.create_suffix(1), Some(path!("/ho")));
+    /// assert_eq!(p.create_suffix(2), Some(path!("/hi/ho")));
+    /// assert_eq!(p.create_suffix(3), None);
+    ///
+    /// # Ok::<(), PathError>(())
+    /// ```
+    pub fn create_suffix(&self, component_count: usize) -> Option<Self> {
+        self.0.create_suffix(component_count).map(Self)
     }
 }
 
