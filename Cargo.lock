@@ -541,7 +541,7 @@ checksum = "f9fbbcab51052fe104eb5e5d351cf728d30a5be1fe14d9be8a3b097481fb97de"
 
 [[package]]
 name = "meadowcap"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "arbitrary",
  "compact_u64",

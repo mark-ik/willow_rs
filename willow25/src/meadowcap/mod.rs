@@ -6,5 +6,5 @@ pub use write_capability::*;
 mod read_capability;
 pub use read_capability::*;
 
-// mod mc_authorisation_token;
-// pub use mc_authorisation_token::*;
+mod authorisation_token;
+pub use authorisation_token::*;
