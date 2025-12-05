@@ -105,32 +105,54 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
         // The following is logically equivalent to successively appending the first `prefix_component_count` components of `reference` to the builder, but more efficient in terms of `memcpy` calls.
         match prefix_component_count.checked_sub(1) {
             None => return Ok(builder),
+
             Some(index_of_final_component) => {
                 // Overwrite the dummy accumulated component lengths for the first `prefix_component_count` components with the actual values.
-                let accumulated_component_lengths_start =
-                    Representation::start_offset_of_sum_of_lengths_for_component(0);
-                let accumulated_component_lengths_end =
-                    Representation::start_offset_of_sum_of_lengths_for_component(
-                        index_of_final_component + 1,
-                    );
-                builder.bytes.as_mut()
-                    [accumulated_component_lengths_start..accumulated_component_lengths_end]
-                    .copy_from_slice(
-                        &reference.data[accumulated_component_lengths_start
-                            ..accumulated_component_lengths_end],
-                    );
 
-                let components_start_in_prefix =
-                    Representation::start_offset_of_component(&reference.data, 0);
-                let components_end_in_prefix = Representation::end_offset_of_component(
+                if reference.first_component == 0 {
+                    // If our `reference` path doesn't have an offset first component (from a slice or suffix operation), we can copy the cumulative path length data with one `memcpy`...
+                    let accumulated_component_lengths_start =
+                        Representation::start_offset_of_sum_of_lengths_for_component(0);
+                    let accumulated_component_lengths_end =
+                        Representation::start_offset_of_sum_of_lengths_for_component(
+                            index_of_final_component + 1,
+                        );
+                    builder.bytes.as_mut()
+                        [accumulated_component_lengths_start..accumulated_component_lengths_end]
+                        .copy_from_slice(
+                            &reference.data[accumulated_component_lengths_start
+                                ..accumulated_component_lengths_end],
+                        );
+                } else {
+                    // ...otherwise we need to adjust each element of the cumulative path length when we copy it across.
+
+                    let mut start_of_component_length =
+                        Representation::start_offset_of_sum_of_lengths_for_component(0);
+                    for i in 0..prefix_component_count {
+                        let end_of_component_length =
+                            start_of_component_length + size_of::<usize>();
+                        builder.bytes.as_mut()[start_of_component_length..end_of_component_length]
+                            .copy_from_slice(
+                                &reference.total_length_of_prefix(i + 1).to_ne_bytes(),
+                            );
+                        start_of_component_length = end_of_component_length;
+                    }
+                }
+
+                let start_of_prefix_components = Representation::start_offset_of_component(
                     &reference.data,
-                    index_of_final_component,
-                );
-                builder.bytes.extend_from_slice(
-                    &reference.data[components_start_in_prefix..components_end_in_prefix],
+                    reference.first_component,
                 );
 
-                // Record that we added the components.
+                let end_of_prefix_components = Representation::end_offset_of_component(
+                    &reference.data,
+                    reference.first_component + index_of_final_component,
+                );
+
+                builder.bytes.extend_from_slice(
+                    &reference.data[start_of_prefix_components..end_of_prefix_components],
+                );
+
                 builder.initialised_components = prefix_component_count;
             }
         }
@@ -318,6 +340,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathBuilder<MCL, MCC,
         Path {
             data: self.bytes.freeze(),
             component_count: self.initialised_components,
+            first_component: 0,
         }
     }
 
