@@ -461,6 +461,6 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, E>
     EntrylikeExt<MCL, MCC, MPL, N, S, PD> for E
 where
-    E: Entrylike<MCL, MCC, MPL, N, S, PD>,
+    E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
 {
 }

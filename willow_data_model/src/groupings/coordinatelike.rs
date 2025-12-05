@@ -157,6 +157,6 @@ pub trait CoordinatelikeExt<const MCL: usize, const MCC: usize, const MPL: usize
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S, T> CoordinatelikeExt<MCL, MCC, MPL, S>
     for T
 where
-    T: Coordinatelike<MCL, MCC, MPL, S>,
+    T: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
 {
 }

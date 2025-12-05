@@ -1,6 +1,6 @@
 [package]
 name = "willow-data-model"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 description = "The core datatypes of Willow, an eventually consistent data store with improved distributed deletion."
 license = "MIT OR Apache-2.0"

@@ -69,6 +69,6 @@ pub trait KeylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, S>:
 }
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, S, T> KeylikeExt<MCL, MCC, MPL, S> for T where
-    T: Keylike<MCL, MCC, MPL, S>
+    T: Keylike<MCL, MCC, MPL, S> + ?Sized
 {
 }

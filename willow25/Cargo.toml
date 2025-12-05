@@ -9,13 +9,19 @@ homepage = "https://willowprotocol.org/rust/"
 
 [features]
 default = ["std"]
-dev = ["dep:arbitrary", "willow-data-model/dev", "meadowcap/dev", "bab_rs/dev", "std"]
+dev = [
+    "dep:arbitrary",
+    "willow-data-model/dev",
+    "meadowcap/dev",
+    "bab_rs/dev",
+    "std",
+]
 std = ["willow-data-model/std", "hifitime/std"]
 
 [dependencies]
 willow25-macros = { path = "../willow25_macros", version = "0.1.0" }
-willow-data-model = { path = "../willow_data_model", version = "0.5.0" }
-meadowcap = { path = "../meadowcap", version = "0.3.2" }
+willow-data-model = { path = "../willow_data_model", version = "0.6.0" }
+meadowcap = { path = "../meadowcap", version = "0.3.3" }
 anyhash = "0.1.3"
 order_theory = "0.1.6"
 const-hex = { version = "1.17.0", default-features = false }
@@ -23,7 +29,7 @@ hifitime = { version = "4.2.2", default-features = false }
 bab_rs = "0.4.3"
 ufotofu = "0.8.6"
 signature = "2.2.0"
-ed25519-dalek = {version = "2.2.0", features= ["rand_core"]}
+ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 constant_time_eq = { version = "0.4.2", default-features = false }
 rand_core = "0.6.4"
 

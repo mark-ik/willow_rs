@@ -202,10 +202,13 @@ pub mod prelude {
     // pub use super::ordering::{Maximum, Minimum, Successor};
     pub use super::entry::*;
     pub use super::groupings::*;
-    pub use super::meadowcap::{ReadCapability, WriteCapability, AuthorisationToken};
+    pub use super::meadowcap::{
+        AuthorisationToken, AuthorisedEntry, ReadCapability, WriteCapability,
+    };
     pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
+    pub use meadowcap::DoesNotAuthorise;
     pub use willow_data_model::prelude::{
         EntryBuilderError, InvalidComponentError, PathError, PathFromComponentsError,
     };

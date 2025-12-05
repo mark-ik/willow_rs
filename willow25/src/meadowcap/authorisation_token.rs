@@ -277,6 +277,12 @@ wrapper! {
     McIngredients; meadowcap::McIngredients<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, SubspaceSecret>
 }
 
+impl fmt::Debug for McIngredients {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl McIngredients {
     /// Returns a reference to the write capability.
     pub fn capability(&self) -> &WriteCapability {
@@ -328,11 +334,5 @@ impl McIngredients {
             SubspaceSecret,
         >::new(capability.into(), secret)
         .map(Into::into)
-    }
-}
-
-impl fmt::Debug for McIngredients {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
     }
 }

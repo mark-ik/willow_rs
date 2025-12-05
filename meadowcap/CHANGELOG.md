@@ -1,6 +1,11 @@
+# 0.3.3
+
+Add missing `Debug` impls for some types.
+
 # 0.3.2
 
-Add missing trait derives (`#[derive(Clone, PartialEq, Eq, Hash)]`) for `McAuthorisationToken` and `McIngredients`.
+Add missing trait derives (`#[derive(Clone, PartialEq, Eq, Hash)]`) for
+`McAuthorisationToken` and `McIngredients`.
 
 # 0.3.1
 

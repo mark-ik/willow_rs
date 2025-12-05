@@ -2,7 +2,10 @@
 
 #### Breaking
 
-Remove `Sucesssor` and `Predecessor` trait impls (and impls for the traits extending them) from `NamespaceId` and `SubspaceId`.
+Remove `Sucesssor` and `Predecessor` trait impls (and impls for the traits
+extending them) from `NamespaceId` and `SubspaceId`.
+
+Implement `Entrylike`, `EntrylikeExt` and friends on `?Sized` types.
 
 #### Non-Breaking
 
@@ -12,7 +15,8 @@ TODO
 
 #### Breaking
 
-Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+Disallow empty groupings, adjust `Grouping` trait and all implementors
+accordingly.
 
 Add a new `Namespaced` trait, and make `Entrylike` depend on it.
 

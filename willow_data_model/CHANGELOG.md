@@ -1,8 +1,19 @@
+# 0.6.0
+
+#### Breaking
+
+Remove mutable access to the parts of an `AuthorisedEntry`.
+
+Automatically implement `EntrylikeExt` and friends on `?Sized` types as well.
+
+#### Non-Breaking
+
 # 0.5.0
 
 #### Breaking
 
-Disallow empty groupings, adjust `Grouping` trait and all implementors accordingly.
+Disallow empty groupings, adjust `Grouping` trait and all implementors
+accordingly.
 
 Remove compatibility between `WillowRange` and arbitrary ranges.
 
