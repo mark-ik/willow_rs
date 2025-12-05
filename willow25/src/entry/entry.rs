@@ -181,6 +181,7 @@ impl Entry {
     /// );
     ///
     /// let authed = entry.into_authorised_entry(&cap, &secret);
+    /// assert!(authed.is_some());
     /// # }
     /// ```
     pub fn into_authorised_entry(
