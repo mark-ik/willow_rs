@@ -145,8 +145,8 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///     authorisation_token: TestSubspaceSignature::new_for_entry(&entry, &AlfieSecret).unwrap(),
     /// };
     /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
-    /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// assert_eq!(authed.entry(), &entry);
+    /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     ///
@@ -222,7 +222,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///     .build().unwrap();
 ///
 /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
-/// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+/// assert_eq!(authed.authorisation_token(), &AlfieSignature);
 /// # }
 /// ```
 ///
@@ -243,12 +243,12 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 
     /// Returns a reference to the entry.
-    pub fn as_entry(&self) -> &Entry<MCL, MCC, MPL, N, S, PD> {
+    pub fn entry(&self) -> &Entry<MCL, MCC, MPL, N, S, PD> {
         &self.entry
     }
 
     /// Returns a reference to the authorisation token.
-    pub fn as_authorisation_token(&self) -> &AT {
+    pub fn authorisation_token(&self) -> &AT {
         &self.authorisation_token
     }
 }

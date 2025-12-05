@@ -400,8 +400,8 @@ pub trait EntrylikeExt<const MCL: usize, const MCC: usize, const MPL: usize, N, 
     ///     .build().unwrap();
     ///
     /// let authed = entry.wdm_authorise::<TestSubspaceSignature>(&AlfieSecret).unwrap();
-    /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// assert_eq!(authed.entry(), &entry);
+    /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     fn wdm_authorise<AT>(

@@ -10,7 +10,7 @@ use signature::{Keypair, Signer};
 use crate::prelude::*;
 
 wrapper! {
-    /// A secret key corresponding to a [`SubspaceId`] — see the [`SubspaceId`] docs for an overview, and see the [`meadowcap`](crate::meadowcap) docs for how to use the secret for authentication.
+    /// A secret key corresponding to a [`SubspaceId`] — see the [`SubspaceId`] docs for an overview, and see the [`authentication`](crate::authorisation) docs for how to use the secret for authentication.
     ///
     /// You can randomly generate subspace secrets and their corresponding subspace ids with the [`randomly_generate_subspace`] function.
     ///

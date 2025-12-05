@@ -160,7 +160,7 @@ impl Entry {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -191,7 +191,7 @@ impl Entry {
         let authorisation_token =
             AuthorisationToken::new_for_entry(&self, write_capability, secret)?;
 
-        Ok(crate::meadowcap::PossiblyAuthorisedEntry::new(
+        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
                 self,
                 authorisation_token,
         )

@@ -7,6 +7,8 @@ extending them) from `NamespaceId` and `SubspaceId`.
 
 Implement `Entrylike`, `EntrylikeExt` and friends on `?Sized` types.
 
+Rename `into_components` to `into_parts` everywhere for consistency.
+
 #### Non-Breaking
 
 Add suffix and slice creation to `Path`.

@@ -188,7 +188,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .build().unwrap();
     ///
     /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
-    /// assert_eq!(authed.as_authorisation_token(), &AlfieSignature);
+    /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
     /// # }
     /// ```
     pub fn into_authorised_entry<AT>(

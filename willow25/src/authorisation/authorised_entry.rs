@@ -5,7 +5,7 @@ use arbitrary::Arbitrary;
 
 use willow_data_model::prelude as wdm;
 
-use crate::{meadowcap::authorisation_token, prelude::*};
+use crate::{authorisation::authorisation_token, prelude::*};
 
 wrapper! {
     /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
@@ -13,7 +13,7 @@ wrapper! {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -94,7 +94,7 @@ impl PossiblyAuthorisedEntry {
     }
 
     /// Takes ownership of `self` and returns the entry and authorisation token by value.
-    pub fn into_components(self) -> (Entry, AuthorisationToken) {
+    pub fn into_parts(self) -> (Entry, AuthorisationToken) {
         (self.0.entry.into(), self.0.authorisation_token.into())
     }
 
@@ -103,7 +103,7 @@ impl PossiblyAuthorisedEntry {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -154,7 +154,7 @@ impl PossiblyAuthorisedEntry {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -182,8 +182,8 @@ impl PossiblyAuthorisedEntry {
     /// );
     ///
     /// let authed = unsafe { pae.into_authorised_entry_unchecked() };
-    /// assert_eq!(authed.as_entry(), &entry);
-    /// assert_eq!(authed.as_authorisation_token(), &auth_token);
+    /// assert_eq!(authed.entry(), &entry);
+    /// assert_eq!(authed.authorisation_token(), &auth_token);
     /// # }
     /// ```
     ///
@@ -239,7 +239,7 @@ wrapper! {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -286,13 +286,13 @@ impl AuthorisedEntry {
     }
 
     /// Returns a reference to the entry.
-    pub fn as_entry(&self) -> &Entry {
-        self.0.as_entry().into()
+    pub fn entry(&self) -> &Entry {
+        self.0.entry().into()
     }
 
     /// Returns a reference to the authorisation token.
-    pub fn as_authorisation_token(&self) -> &AuthorisationToken {
-        self.0.as_authorisation_token()
+    pub fn authorisation_token(&self) -> &AuthorisationToken {
+        self.0.authorisation_token()
     }
 }
 

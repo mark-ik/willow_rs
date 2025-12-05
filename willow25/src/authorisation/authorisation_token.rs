@@ -19,7 +19,7 @@ wrapper! {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -50,7 +50,7 @@ wrapper! {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -95,7 +95,7 @@ impl AuthorisationToken {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -138,8 +138,8 @@ impl AuthorisationToken {
     }
 
     /// Takes ownership of the authorisation token and returns its capability and signature by value.
-    pub fn into_components(self) -> (WriteCapability, SubspaceSignature) {
-        let (cap, sig) = self.0.into_components();
+    pub fn into_parts(self) -> (WriteCapability, SubspaceSignature) {
+        let (cap, sig) = self.0.into_parts();
         (cap.into(), sig.into())
     }
 
@@ -150,7 +150,7 @@ impl AuthorisationToken {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -201,7 +201,7 @@ impl AuthorisationToken {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -295,8 +295,8 @@ impl McIngredients {
     }
 
     /// Takes ownership of the ingredients and returns the capability and keypair by value.
-    pub fn into_components(self) -> (WriteCapability, SubspaceSecret) {
-        let (cap, secret) = self.0.into_components();
+    pub fn into_parts(self) -> (WriteCapability, SubspaceSecret) {
+        let (cap, secret) = self.0.into_parts();
         (cap.into(), secret.into())
     }
 
@@ -305,7 +305,7 @@ impl McIngredients {
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::McIngredients;
+    /// use willow25::authorisation::McIngredients;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;

@@ -145,7 +145,7 @@ impl Delegation {
     }
 
     /// Takes ownership of the delegation and returns its area, user, and signature.
-    pub fn into_components(self) -> (Area, SubspaceId, SubspaceSignature) {
+    pub fn into_parts(self) -> (Area, SubspaceId, SubspaceSignature) {
         (self.0.area.into(), self.0.user, self.0.signature)
     }
 }

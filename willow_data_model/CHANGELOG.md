@@ -2,9 +2,15 @@
 
 #### Breaking
 
+Automatically implement `EntrylikeExt` and friends on `?Sized` types as well.
+
+Rename `into_components` to `into_parts` everywhere for consistency.
+
 Remove mutable access to the parts of an `AuthorisedEntry`.
 
-Automatically implement `EntrylikeExt` and friends on `?Sized` types as well.
+Rename `AuthorisedEntry::as_entry` and `AuthorisedEntry::as_authorisation_token`
+to `AuthorisedEntry::entry` and `AuthorisedEntry::authorisation_token`
+respectively.
 
 #### Non-Breaking
 

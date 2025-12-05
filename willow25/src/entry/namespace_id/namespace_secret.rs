@@ -10,7 +10,7 @@ use signature::{Keypair, Signer};
 use crate::prelude::*;
 
 wrapper! {
-    /// A secret key corresponding to a [`NamespaceId`] — see the [`NamespaceId`] docs for an overview, and see the [`meadowcap`](crate::meadowcap) docs for how to use the secret for authentication.
+    /// A secret key corresponding to a [`NamespaceId`] — see the [`NamespaceId`] docs for an overview, and see the [`authentication`](crate::authorisation) docs for how to use the secret for authentication.
     ///
     /// You can randomly generate namespace secrets and their corresponding namespace ids with the [`randomly_generate_namespace`], [`randomly_generate_communal_namespace`], and [`randomly_generate_owned_namespace`] function.
     ///

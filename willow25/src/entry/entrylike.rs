@@ -374,7 +374,7 @@ pub trait EntrylikeExt:
     /// ```
     /// use rand::rngs::OsRng;
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::PossiblyAuthorisedEntry;
+    /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -396,7 +396,7 @@ pub trait EntrylikeExt:
     ///
     /// let authed = entry.authorise(&cap, &secret).unwrap();
     ///
-    /// assert_eq!(authed.as_entry(), &entry);
+    /// assert_eq!(authed.entry(), &entry);
     /// # }
     /// ```
     fn authorise(
@@ -407,7 +407,7 @@ pub trait EntrylikeExt:
         let authorisation_token =
             AuthorisationToken::new_for_entry(self, write_capability, secret)?;
 
-        Ok(crate::meadowcap::PossiblyAuthorisedEntry::new(
+        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
                 Entry::from_entrylike(self),
                 authorisation_token,
         )

@@ -253,9 +253,9 @@ impl<T> ClosedRange<T> {
     /// use willow_data_model::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
-    /// assert_eq!(r.into_components(), (2, 7));
+    /// assert_eq!(r.into_parts(), (2, 7));
     /// ```
-    pub fn into_components(self) -> (T, T) {
+    pub fn into_parts(self) -> (T, T) {
         (self.start, self.end)
     }
 }
@@ -426,12 +426,12 @@ impl<T> WillowRange<T> {
     /// use willow_data_model::prelude::*;
     ///
     /// let closed = WillowRange::new_closed(2, 7);
-    /// assert_eq!(closed.into_components(), (2, Some(7)));
+    /// assert_eq!(closed.into_parts(), (2, Some(7)));
     ///
     /// let open = WillowRange::new_open(2);
-    /// assert_eq!(open.into_components(), (2, None));
+    /// assert_eq!(open.into_parts(), (2, None));
     /// ```
-    pub fn into_components(self) -> (T, Option<T>) {
+    pub fn into_parts(self) -> (T, Option<T>) {
         match self {
             Self::Closed(inner) => (inner.start, Some(inner.end)),
             Self::Open(start) => (start, None),

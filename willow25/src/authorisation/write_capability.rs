@@ -9,23 +9,23 @@ use signature::{Keypair, Signer};
 use ufotofu::codec_prelude::*;
 
 use crate::{
-    meadowcap::raw::{Delegation, Genesis},
+    authorisation::raw::{Delegation, Genesis},
     prelude::*,
 };
 
 wrapper! {
-    /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) read capability.
+    /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -41,26 +41,26 @@ wrapper! {
     /// ```
     #[derive(PartialEq, Eq, Clone)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    ReadCapability; meadowcap::ReadCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
+    WriteCapability; meadowcap::WriteCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
 }
 
-impl fmt::Debug for ReadCapability {
+impl fmt::Debug for WriteCapability {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
 }
 
-impl ReadCapability {
+impl WriteCapability {
     /// Returns the [receiver](https://willowprotocol.org/specs/meadowcap/index.html#cap_receiver) of this capability.
     ///
     /// ```
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let cap = ReadCapability::new_communal(namespace_id, subspace_id.clone());
+    /// let cap = WriteCapability::new_communal(namespace_id, subspace_id.clone());
     ///
     /// assert_eq!(cap.receiver(), &subspace_id);
     /// # }
@@ -72,13 +72,13 @@ impl ReadCapability {
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace).
     ///
     /// ```
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id);
+    /// let cap = WriteCapability::new_communal(namespace_id.clone(), subspace_id);
     ///
     /// assert_eq!(cap.granted_namespace(), &namespace_id);
     /// # }
@@ -89,18 +89,18 @@ impl ReadCapability {
 
     /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area), or `None` if there is no delegation step which restricts the initial area.
     ///
-    /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](ReadCapability::granted_area).
+    /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](WriteCapability::granted_area).
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -121,17 +121,17 @@ impl ReadCapability {
     /// Returns the [`Genesis`] of this capability.
     ///
     /// ```
-    /// use willow25::{prelude::*, meadowcap::*, meadowcap::raw::AccessMode};
+    /// use willow25::{prelude::*, authorisation::*, authorisation::raw::AccessMode};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    /// let mut cap = WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone());
     ///
     /// let genesis = cap.genesis();
     ///
-    /// assert_eq!(genesis.access_mode(), AccessMode::Read);
+    /// assert_eq!(genesis.access_mode(), AccessMode::Write);
     /// assert_eq!(genesis.namespace_key(), &namespace_id);
     /// assert_eq!(genesis.user_key(), &subspace_id);
     /// # }
@@ -144,21 +144,21 @@ impl ReadCapability {
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut owncap = ReadCapability::new_owned(
+    /// let mut owncap = WriteCapability::new_owned(
     ///     &secret,
     ///     subspace_id.clone(),
     /// );
-    /// 
+    ///
     /// assert!(owncap.is_owned());
-    /// 
-    /// let comcap = ReadCapability::new_communal(namespace_id.clone(), subspace_id);
+    ///
+    /// let comcap = WriteCapability::new_communal(namespace_id.clone(), subspace_id);
     ///
     /// assert!(!comcap.is_owned());
     /// # }
@@ -171,14 +171,14 @@ impl ReadCapability {
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -195,20 +195,20 @@ impl ReadCapability {
         let inner_delegations = self.0.delegations();
         let as_delegation25_ptr = inner_delegations.as_ptr() as *const Delegation;
 
-        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::meadowcap::raw::Delegation` is `repr(transparent)`
+        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::authorisation::raw::Delegation` is `repr(transparent)`
         unsafe { core::slice::from_raw_parts(as_delegation25_ptr, inner_delegations.len()) }
     }
 
-    /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) read capability with no delegations.
+    /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) write capability with no delegations.
     ///
     /// ```
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    /// let cap = WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone());
     ///
     /// assert!(!cap.is_owned());
     /// assert_eq!(cap.receiver(), &subspace_id);
@@ -218,28 +218,28 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn new_communal(namespace_key: NamespaceId, user_key: SubspaceId) -> Self {
-        Self(meadowcap::ReadCapability::new_communal(
+        Self(meadowcap::WriteCapability::new_communal(
             namespace_key,
             user_key,
         ))
     }
 
-    /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) read capability with no delegations.
+    /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_owned(
+    /// let mut cap = WriteCapability::new_owned(
     ///     &secret,
     ///     subspace_id.clone(),
     /// );
-    /// 
+    ///
     /// assert!(cap.is_owned());
     /// assert_eq!(cap.receiver(), &subspace_id);
     /// assert_eq!(cap.granted_namespace(), &namespace_id);
@@ -251,19 +251,19 @@ impl ReadCapability {
     where
         NamespaceKeypair: Signer<NamespaceSignature> + Keypair<VerifyingKey = NamespaceId>,
     {
-        Self(meadowcap::ReadCapability::new_owned(keypair, user_key))
+        Self(meadowcap::WriteCapability::new_owned(keypair, user_key))
     }
 
-    /// Returns whether the given area is contained in the [granted area](ReadCapability::granted_area_ref) of this capability.
+    /// Returns whether the given area is contained in the [granted area](WriteCapability::granted_area_ref) of this capability.
     ///
     /// ```
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    /// let cap = WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone());
     ///
     /// assert!(cap.includes_area(&Area::new_subspace_area(subspace_id)));
     /// assert!(!cap.includes_area(&Area::full()));
@@ -275,18 +275,18 @@ impl ReadCapability {
 
     /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area).
     ///
-    /// Prefer using [`includes`](ReadCapability::includes), [`includes_area`](ReadCapability::includes_area) or [`granted_area_ref`](ReadCapability::granted_area_ref) whenever applicable, as these are more efficient.
+    /// Prefer using [`includes`](WriteCapability::includes), [`includes_area`](WriteCapability::includes_area) or [`granted_area_ref`](WriteCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
     /// let (namespace_id, namespace_secret) = randomly_generate_namespace(&mut csprng);
     /// let (subspace_id, subspace_secret) = randomly_generate_subspace(&mut csprng);
     ///
-    /// let mut cap = ReadCapability::new_owned(
+    /// let mut cap = WriteCapability::new_owned(
     ///     &namespace_secret,
     ///     subspace_id.clone(),
     /// );
@@ -295,7 +295,7 @@ impl ReadCapability {
     ///
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     /// cap.delegate(&subspace_secret, Area::new_subspace_area(subspace_id.clone()), new_receiver.clone());
-    /// 
+    ///
     /// assert_eq!(cap.granted_area(), Area::new_subspace_area(subspace_id));
     /// # }
     /// ```
@@ -307,13 +307,13 @@ impl ReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(namespace_id.clone(), subspace_id.clone());
+    /// let mut cap = WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone());
     ///
     /// let included_entry = Entry::builder()
     ///     .namespace_id(namespace_id.clone())
@@ -342,7 +342,7 @@ impl ReadCapability {
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -351,7 +351,7 @@ impl ReadCapability {
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -364,7 +364,7 @@ impl ReadCapability {
     ///         new_receiver.clone(),
     ///     ).is_err()
     /// );
-    /// 
+    ///
     /// // Trying to delegate to a greater area fails.
     /// assert!(
     ///     cap.try_delegate(
@@ -400,7 +400,7 @@ impl ReadCapability {
     ///
     /// ```
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -408,7 +408,7 @@ impl ReadCapability {
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -421,10 +421,10 @@ impl ReadCapability {
     /// );
     /// # }
     /// ```
-    /// 
+    ///
     /// ```should_panic
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -433,7 +433,7 @@ impl ReadCapability {
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -446,10 +446,10 @@ impl ReadCapability {
     /// );
     /// # }
     /// ```
-    /// 
+    ///
     /// ```should_panic
     /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, meadowcap::*};
+    /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
     /// let mut csprng = OsRng;
@@ -457,7 +457,7 @@ impl ReadCapability {
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
     ///
-    /// let mut cap = ReadCapability::new_communal(
+    /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id,
     ///     subspace_id.clone(),
     /// );
@@ -483,7 +483,7 @@ impl ReadCapability {
 }
 
 /// Implements encoding according to the [encode_mc_capability](https://willowprotocol.org/specs/encodings/index.html#encode_mc_capability) encoding function.
-impl Encodable for ReadCapability {
+impl Encodable for WriteCapability {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
     where
         C: BulkConsumer<Item = u8> + ?Sized,
@@ -492,14 +492,14 @@ impl Encodable for ReadCapability {
     }
 }
 
-impl EncodableKnownLength for ReadCapability {
+impl EncodableKnownLength for WriteCapability {
     fn len_of_encoding(&self) -> usize {
         self.0.len_of_encoding()
     }
 }
 
-/// Implements decoding according to the [EncodeMcCapability](https://willowprotocol.org/specs/encodings/index.html#EncodeMcCapability) encoding relation, and further errors if the decoded capability is a read capability.
-impl Decodable for ReadCapability {
+/// Implements decoding according to the [EncodeMcCapability](https://willowprotocol.org/specs/encodings/index.html#EncodeMcCapability) encoding relation, and further errors if the decoded capability is a write capability.
+impl Decodable for WriteCapability {
     type ErrorReason = Blame;
 
     async fn decode<P>(
@@ -509,7 +509,7 @@ impl Decodable for ReadCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::ReadCapability::<
+        meadowcap::WriteCapability::<
             MCL,
             MCC,
             MPL,
@@ -523,8 +523,8 @@ impl Decodable for ReadCapability {
     }
 }
 
-/// Implements decoding according to the [encode_mc_capability](https://willowprotocol.org/specs/encodings/index.html#encode_mc_capability) encoding function, and further errors if the decoded capability is a read capability.
-impl DecodableCanonic for ReadCapability {
+/// Implements decoding according to the [encode_mc_capability](https://willowprotocol.org/specs/encodings/index.html#encode_mc_capability) encoding function, and further errors if the decoded capability is a write capability.
+impl DecodableCanonic for WriteCapability {
     type ErrorCanonic = Blame;
 
     async fn decode_canonic<P>(
@@ -534,7 +534,7 @@ impl DecodableCanonic for ReadCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::ReadCapability::<
+        meadowcap::WriteCapability::<
             MCL,
             MCC,
             MPL,

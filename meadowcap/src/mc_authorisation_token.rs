@@ -266,7 +266,7 @@ impl<
     }
 
     /// Takes ownership of the authorisation token and returns its capability and signature by value.
-    pub fn into_components(
+    pub fn into_parts(
         self,
     ) -> (
         WriteCapability<
@@ -438,7 +438,7 @@ impl<
     }
 
     /// Takes ownership of the ingredients and returns the capability and keypair by value.
-    pub fn into_components(
+    pub fn into_parts(
         self,
     ) -> (
         WriteCapability<

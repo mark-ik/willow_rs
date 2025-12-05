@@ -8,7 +8,7 @@ use meadowcap::raw::InvalidCapability;
 use ufotofu::codec_prelude::*;
 
 use crate::{
-    meadowcap::{
+    authorisation::{
         ReadCapability,
         raw::{Delegation, Genesis},
     },
@@ -22,7 +22,7 @@ wrapper! {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -61,7 +61,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -80,7 +80,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -101,7 +101,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -130,7 +130,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -153,7 +153,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -183,7 +183,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -208,7 +208,7 @@ impl PossiblyValidReadCapability {
         let inner_delegations = self.0.delegations();
         let as_delegation25_ptr = inner_delegations.as_ptr() as *const Delegation;
 
-        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::meadowcap::raw::Delegation` is `repr(transparent)`
+        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::authorisation::raw::Delegation` is `repr(transparent)`
         unsafe { core::slice::from_raw_parts(as_delegation25_ptr, inner_delegations.len()) }
     }
 
@@ -216,7 +216,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -245,7 +245,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -292,7 +292,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -315,7 +315,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -351,7 +351,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -372,7 +372,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```should_panic
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -416,7 +416,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);
@@ -449,7 +449,7 @@ impl PossiblyValidReadCapability {
     ///
     /// ```
     /// use willow25::prelude::*;
-    /// use willow25::meadowcap::raw::*;
+    /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
     /// let namespace_id = NamespaceId::from_bytes(&[16; 32]);

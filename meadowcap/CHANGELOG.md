@@ -1,4 +1,10 @@
-# 0.3.3
+# 0.4.
+
+#### Breaking
+
+Rename `into_components` to `into_parts` everywhere for consistency.
+
+#### Non-Breaking
 
 Add missing `Debug` impls for some types.
 
