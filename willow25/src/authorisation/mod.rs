@@ -81,7 +81,7 @@
 //!     .build().unwrap();
 //!
 //! let authed = entry.into_authorised_entry(&cap, &secret);
-//! assert!(authed.is_some());
+//! assert!(authed.is_ok());
 //! # }
 //! ```
 
