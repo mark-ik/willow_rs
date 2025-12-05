@@ -78,6 +78,7 @@ use crate::WriteCapability;
 /// assert!(auth_token.does_authorise(&alfies_entry));
 /// # }
 /// ```
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct McAuthorisationToken<
     const MCL: usize,
     const MCC: usize,
@@ -336,6 +337,7 @@ where
 }
 
 /// Everything you need to authorise entries via Meadowcap: a [`WriteCapability`], and the keypair of its receiver.
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct McIngredients<
     const MCL: usize,
     const MCC: usize,

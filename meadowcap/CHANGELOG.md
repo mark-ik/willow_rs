@@ -1,3 +1,7 @@
+# 0.3.2
+
+Add missing trait derives (`#[derive(Clone, PartialEq, Eq, Hash)]`) for `McAuthorisationToken` and `McIngredients`.
+
 # 0.3.1
 
 Relax the requirements for implementing decoding: the generic arguments need to
