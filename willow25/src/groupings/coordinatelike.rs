@@ -3,8 +3,6 @@ use willow_data_model::prelude as wdm;
 use crate::prelude::*;
 
 /// A coordinatelike value represents a point in the [three-dimensional willow space](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range) (within a given [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)).
-///
-/// This trait does not include the namespace id, because our implementation separates entry storage by namespace from the get-go.
 pub trait Coordinatelike: Keylike + wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> {
     /// Returns the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of `self`.
     fn timestamp(&self) -> Timestamp;

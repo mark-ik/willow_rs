@@ -21,6 +21,8 @@ pub mod groupings;
 
 pub mod authorisation;
 
+pub mod storage;
+
 #[cfg(feature = "dev")]
 pub mod test_parameters;
 
