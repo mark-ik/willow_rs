@@ -991,6 +991,7 @@ dependencies = [
  "bytes",
  "compact_u64",
  "either",
+ "frugal_async",
  "hifitime",
  "order_theory",
  "pollster",
