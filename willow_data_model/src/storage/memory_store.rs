@@ -541,13 +541,11 @@ where
 
                 Ok(Some((
                     authed,
-                    MapErr::new(
-                        clone_from_owned_slice(found.payload.slice((
-                            payload_slice.start_bound().map(|start| *start as usize),
-                            payload_slice.end_bound().map(|end| *end as usize),
-                        ))),
-                        |_| unreachable!(),
-                    ),
+                    clone_from_owned_slice(found.payload.slice((
+                        payload_slice.start_bound().map(|start| *start as usize),
+                        payload_slice.end_bound().map(|end| *end as usize),
+                    )))
+                    .to_map_error(|_| unreachable!()),
                 )))
             }
         }
@@ -642,95 +640,13 @@ where
             entries_to_produce
         };
 
-        return MapErr::new(entries_to_produce.into_producer(), |_| unreachable!());
+        return entries_to_produce
+            .into_producer()
+            .to_map_error(|_| unreachable!());
     }
 
     /// A no-op, because the store is not persistent.
     async fn flush(&mut self) -> Result<(), Self::InternalError> {
         Ok(())
-    }
-}
-
-/////////////////////////////////////////////////////////////////////////
-// TODO: publish the MapErr producer adaptor below as part of ufotofu. //
-/////////////////////////////////////////////////////////////////////////
-
-/// A bulk producer wrapper which changes the error (type) of the wrapped producer, by passing errors through a function.
-///
-/// Use the `AsRef<P>` impl to access the wrapped producer.
-///
-/// Created via [`ProducerExt::map_err`].
-///
-/// <br/>Counterpart: the [consumer::MapErr] type.
-#[derive(Debug)]
-
-pub struct MapErr<P, Fun> {
-    inner: P,
-    fun: Option<Fun>,
-}
-
-impl<P, Fun> MapErr<P, Fun> {
-    pub(crate) fn new(inner: P, fun: Fun) -> Self {
-        Self {
-            inner,
-            fun: Some(fun),
-        }
-    }
-
-    /// Consumes `self` and returns the wrapped producer.
-    pub fn into_inner(self) -> P {
-        self.inner
-    }
-}
-
-impl<P, Fun> AsRef<P> for MapErr<P, Fun> {
-    fn as_ref(&self) -> &P {
-        &self.inner
-    }
-}
-
-impl<P, Fun, OldErr, NewErr> Producer for MapErr<P, Fun>
-where
-    P: Producer<Error = OldErr>,
-    Fun: FnOnce(OldErr) -> NewErr,
-{
-    type Item = P::Item;
-    type Final = P::Final;
-    type Error = NewErr;
-
-    async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
-        self.inner.produce().await.map_err(|err| {
-            (self
-                .fun
-                .take()
-                .expect("Must not use a producer after it emitted an error"))(err)
-        })
-    }
-
-    async fn slurp(&mut self) -> Result<(), Self::Error> {
-        self.inner.slurp().await.map_err(|err| {
-            (self
-                .fun
-                .take()
-                .expect("Must not use a producer after it emitted an error"))(err)
-        })
-    }
-}
-
-impl<P, Fun, OldErr, NewErr> BulkProducer for MapErr<P, Fun>
-where
-    P: BulkProducer<Error = OldErr>,
-    Fun: FnOnce(OldErr) -> NewErr,
-{
-    async fn expose_items<F, R>(&mut self, f: F) -> Result<Either<R, Self::Final>, Self::Error>
-    where
-        F: AsyncFnOnce(&[Self::Item]) -> (usize, R),
-    {
-        self.inner.expose_items(f).await.map_err(|err| {
-            (self
-                .fun
-                .take()
-                .expect("Must not use a producer after it emitted an error"))(err)
-        })
     }
 }
