@@ -49,6 +49,9 @@ pub use component::*;
 mod codec;
 pub use codec::*;
 
+mod private;
+pub use private::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 /// An error arising from trying to construct an invalid [`Path`] from valid [`Component`]s.
 ///

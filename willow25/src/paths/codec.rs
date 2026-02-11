@@ -65,12 +65,19 @@ impl RelativeEncodable<Path> for Path {
     where
         Consumer: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.0.relative_encode(rel.into(), consumer).await
+        self.0
+            .relative_encode(
+                <&willow_data_model::paths::Path<4096, 4096, 4096>>::from(rel),
+                consumer,
+            )
+            .await
     }
 
     /// Any path can be encoded relative to every path.
     fn can_be_encoded_relative_to(&self, rel: &Path) -> bool {
-        self.0.can_be_encoded_relative_to(rel.into())
+        self.0.can_be_encoded_relative_to(
+            <&willow_data_model::paths::Path<4096, 4096, 4096>>::from(rel),
+        )
     }
 }
 
@@ -85,9 +92,12 @@ impl RelativeDecodable<Path> for Path {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        wdm::Path::<MCL, MCC, MPL>::relative_decode(rel.into(), producer)
-            .await
-            .map(Into::into)
+        wdm::Path::<MCL, MCC, MPL>::relative_decode(
+            <&willow_data_model::paths::Path<4096, 4096, 4096>>::from(rel),
+            producer,
+        )
+        .await
+        .map(Into::into)
     }
 }
 
