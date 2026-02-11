@@ -10,7 +10,7 @@ use ufotofu::{
     codec_relative::RelativeEncodable,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 /// The immutable [`PrivatePathContext`](https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext) necessary to privately encode a [`Path`] relative to one of its prefixes, while keeping secret all Components that coincide with a third Path.
 pub struct PrivatePathContext<const MCL: usize, const MCC: usize, const MPL: usize> {
     /// The Path whose Components are to be kept private.
@@ -21,7 +21,7 @@ pub struct PrivatePathContext<const MCL: usize, const MCC: usize, const MPL: usi
 
 /// An error arising from trying to construct an invalid [`PrivatePathContext`]
 #[derive(Debug)]
-pub struct ComponentsNotRelatedError {}
+pub struct ComponentsNotRelatedError;
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> PrivatePathContext<MCL, MCC, MPL> {
     /// Returns a new [`PrivatePathContext`] with the given private and relative paths.
@@ -104,6 +104,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize>
         Ok(())
     }
 
+    /// Fails if the path is not a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of `rel.rel`, OR if `self` is not [related to]((https://willowprotocol.org/specs/data-model/index.html#path_related)) to `rel.private`.
     fn can_be_encoded_relative_to(&self, rel: &PrivatePathContext<MCL, MCC, MPL>) -> bool {
         if !rel.rel().is_prefix_of(self) {
             return false;
