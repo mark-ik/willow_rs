@@ -1,3 +1,5 @@
+//! Module providing abstractions for [`PrivatePathContext`]((https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext)s.
+
 use crate::paths::{Path, path_extends_path};
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
