@@ -11,6 +11,7 @@ use order_theory::{GreatestElement, UpperSemilattice};
 use compact_u64::*;
 use ufotofu::codec_prelude::*;
 
+use crate::is_bitflagged;
 use crate::paths::path_extends_path::*;
 use crate::prelude::*;
 
@@ -684,10 +685,6 @@ where
     }
 
     Ok(Area::new(subspace, path, times))
-}
-
-fn is_bitflagged(byte: u8, index: usize) -> bool {
-    byte & (1u8 << (7 - index)) != 0u8
 }
 
 /// Returns an [`Arbitrary`] area which is guaranteed to be included in the reference area.
