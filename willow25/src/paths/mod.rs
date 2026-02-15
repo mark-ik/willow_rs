@@ -38,6 +38,8 @@ pub use component::*;
 mod codec;
 pub use codec::*;
 
+pub mod private_context;
+
 use crate::prelude::*;
 
 pub use crate::component;
