@@ -10,7 +10,7 @@ use ufotofu::{
     codec_relative::RelativeEncodable,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
 /// The immutable [`PrivatePathContext`](https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext) necessary to privately encode a [`Path`] relative to one of its prefixes, while keeping secret all Components that coincide with a third Path.
 pub struct PrivatePathContext<const MCL: usize, const MCC: usize, const MPL: usize> {
     /// The Path whose Components are to be kept private.
