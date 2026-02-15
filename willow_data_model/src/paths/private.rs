@@ -1,4 +1,4 @@
-//! Module providing abstractions for [`PrivatePathContext`]((https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext)s.
+//! Module providing abstractions for [`PrivatePathContext`]((https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext)s, which facilitate [private encodings](https://willowprotocol.org/specs/encodings/index.html#enc_private). The [`PrivatePathContext`] is the common context between two parties which makes it possible to decode a private encoding. You probably don't need to interact with this unless you are building your own private encoding scheme.
 
 use crate::paths::{Path, path_extends_path};
 #[cfg(feature = "dev")]
@@ -141,6 +141,11 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize>
                 .await
                 .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
 
+            // This filters out the case where the decoded value is not a prefix of rel.rel.
+            if private_component_count < rel.rel().component_count() as u64 {
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
+
             if private_component_count >= private_count as u64 {
                 path_extends_path::decode_path_extends_path(rel.private(), producer).await
             } else {
@@ -149,11 +154,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize>
                     .create_prefix(private_component_count as usize)
                     .ok_or(DecodeError::Other(Blame::TheirFault))?;
 
-                if rel.rel.is_prefix_of(&decoded) {
-                    Ok(decoded)
-                } else {
-                    Err(DecodeError::Other(Blame::TheirFault))
-                }
+                Ok(decoded)
             }
         }
     }

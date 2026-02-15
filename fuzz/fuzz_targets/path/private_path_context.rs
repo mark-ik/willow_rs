@@ -2,7 +2,8 @@
 
 use codec_relative::proptest::assert_relative_codec;
 use ufotofu::codec_prelude::*;
-use willow_data_model::paths::{Path, PrivatePathContext};
+use willow_data_model::paths::private::PrivatePathContext;
+use willow_data_model::paths::Path;
 
 use libfuzzer_sys::fuzz_target;
 
