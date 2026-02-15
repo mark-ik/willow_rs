@@ -1,3 +1,5 @@
+//! //! Module providing abstractions for [`PrivatePathContext`]((https://willowprotocol.org/specs/encodings/index.html#PrivatePathContext)s, which facilitate [private encodings](https://willowprotocol.org/specs/encodings/index.html#enc_private). The [`PrivatePathContext`] is the common context between two parties which makes it possible to decode a private encoding. You probably don't need to interact with this unless you are building your own private encoding scheme.
+
 use core::fmt;
 
 use crate::prelude::*;
@@ -65,7 +67,7 @@ impl RelativeEncodable<PrivatePathContext> for Path {
             .await
     }
 
-    /// Fails if the path is not a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of `rel.rel`, OR if `self` is not [related to]((https://willowprotocol.org/specs/data-model/index.html#path_related)) to `rel.private`.
+    /// Returns false if the path is not a [prefix](https://willowprotocol.org/specs/data-model/index.html#path_prefix) of `rel.rel`, OR if `self` is not [related to]((https://willowprotocol.org/specs/data-model/index.html#path_related)) to `rel.private`.
     fn can_be_encoded_relative_to(&self, rel: &PrivatePathContext) -> bool {
         self.0
             .can_be_encoded_relative_to(<&PPC<4096, 4096, 4096>>::from(rel))
