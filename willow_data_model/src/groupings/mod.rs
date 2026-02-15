@@ -54,6 +54,8 @@ pub use coordinatelike::*;
 mod namespaced;
 pub use namespaced::*;
 
+pub mod private_interest;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)
@@ -118,5 +120,14 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
         Coord: Coordinatelike<MCL, MCC, MPL, S> + ?Sized,
     {
         self.wdm_includes(coord) && other.wdm_includes(coord)
+    }
+}
+
+/// Returns `true` if the outer `Option<S>` includes the inner `Option<S>`, where `None` denotes interest in all subspaces of the namespace.
+fn subspace_includes_subspace<S: PartialEq>(outer: Option<&S>, inner: Option<&S>) -> bool {
+    match (outer, inner) {
+        (Some(s1), Some(s2)) => s1 == s2,
+        (Some(_), None) => false,
+        _ => true,
     }
 }
