@@ -277,3 +277,10 @@ path = "fuzz_targets/test_parameters/test_subspace_signature_codec.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "path_private_path_context"
+path = "fuzz_targets/path/private_path_context.rs"
+test = false
+doc = false
+bench = false
