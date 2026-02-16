@@ -275,9 +275,9 @@ impl RelativeEncodable<Area> for Area {
     fn can_be_encoded_relative_to(&self, rel: &Area) -> bool {
         self.0
             .can_be_encoded_relative_to(<&willow_data_model::groupings::Area<
-                4096,
-                4096,
-                4096,
+                MCL,
+                MCC,
+                MPL,
                 SubspaceId,
             >>::from(rel))
     }
