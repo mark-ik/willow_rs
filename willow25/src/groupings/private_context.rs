@@ -10,14 +10,15 @@ use ufotofu::{
     codec_prelude::{RelativeDecodable, RelativeEncodable},
 };
 use willow_data_model::groupings::private_interest::{
-    AreaNotAlmostIncludedError, PrivateAreaContext as PAC, PrivateInterest as PI,
+    AreaNotAlmostIncludedError, PrivateAreaContext as PrivateAreaContextGeneric,
+    PrivateInterest as PrivateInterestGeneric,
 };
 
 wrapper! {
-  /// Confidential data that relates to determining the [`AreasOfInterest`] that peers might be interested in synchronising.
+  /// Confidential data that relates to determining the [`AreaOfInterest`] that peers might be interested in synchronising.
   #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
   PrivateInterest;
-  PI<MCL, MCC, MPL, NamespaceId, SubspaceId>
+  PrivateInterestGeneric<MCL, MCC, MPL, NamespaceId, SubspaceId>
 }
 
 impl fmt::Debug for PrivateInterest {
@@ -29,7 +30,11 @@ impl fmt::Debug for PrivateInterest {
 impl PrivateInterest {
     /// Returns a new [`PrivateInterest`] with the gives attributes.
     pub fn new(namespace_id: NamespaceId, subspace_id: Option<SubspaceId>, path: Path) -> Self {
-        Self(PI::new(namespace_id, subspace_id, path.into()))
+        Self(PrivateInterestGeneric::new(
+            namespace_id,
+            subspace_id,
+            path.into(),
+        ))
     }
 
     /// Returns the Namespace ID of this [`PrivateInterest`].
@@ -102,9 +107,9 @@ impl PrivateInterest {
 }
 
 wrapper! {
-  /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another ][`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
+  /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another [`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
   #[derive(Clone, PartialEq, Eq, PartialOrd, Hash)]
-  PrivateAreaContext; PAC<MCL, MCC, MPL, NamespaceId, SubspaceId>
+  PrivateAreaContext; PrivateAreaContextGeneric<MCL, MCC, MPL, NamespaceId, SubspaceId>
 }
 
 impl fmt::Debug for PrivateAreaContext {
@@ -114,9 +119,9 @@ impl fmt::Debug for PrivateAreaContext {
 }
 
 impl PrivateAreaContext {
-    /// Returns a new [`PrivateAreacontext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
+    /// Returns a new [`PrivateAreaContext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
     pub fn new(private: PrivateInterest, rel: Area) -> Result<Self, AreaNotAlmostIncludedError> {
-        let inner = PAC::new(private.into(), rel.into())?;
+        let inner = PrivateAreaContextGeneric::new(private.into(), rel.into())?;
 
         Ok(Self(inner))
     }
@@ -148,15 +153,22 @@ impl RelativeEncodable<PrivateAreaContext> for Area {
     {
         self.0
             .relative_encode(
-                <&PAC<MCL, MCC, MPL, NamespaceId, SubspaceId>>::from(rel),
+                <&PrivateAreaContextGeneric<MCL, MCC, MPL, NamespaceId, SubspaceId>>::from(rel),
                 consumer,
             )
             .await
     }
 
+    /// Returns `false` when `self` is not [almost included by](https://willowprotocol.org/specs/encodings/index.html#almost_include) the relative [`PrivateAreaContext`].
     fn can_be_encoded_relative_to(&self, rel: &PrivateAreaContext) -> bool {
         self.0
-            .can_be_encoded_relative_to(<&PAC<MCL, MCC, MPL, NamespaceId, SubspaceId>>::from(rel))
+            .can_be_encoded_relative_to(<&PrivateAreaContextGeneric<
+                MCL,
+                MCC,
+                MPL,
+                NamespaceId,
+                SubspaceId,
+            >>::from(rel))
     }
 }
 
@@ -173,7 +185,7 @@ impl RelativeDecodable<PrivateAreaContext> for Area {
     {
         let inner =
             willow_data_model::groupings::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode(
-                <&PAC<MCL, MCC, MPL, NamespaceId, SubspaceId>>::from(rel),
+                <&PrivateAreaContextGeneric<MCL, MCC, MPL, NamespaceId, SubspaceId>>::from(rel),
                 producer,
             )
             .await?;
