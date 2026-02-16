@@ -86,7 +86,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: PartialEq, S: Part
 
     /// Returns `true` is this [`PrivateInterest`] is [comparable](https://willowprotocol.org/specs/pio/index.html#pi_comparable) to `other`.
     pub fn is_comparable(&self, other: &Self) -> bool {
-        self.is_more_specific(other) || other.is_more_specific(other)
+        self.is_more_specific(other) || self.is_less_specific(other)
     }
 
     /// Returns true if `self` and `other` are [awkward](https://willowprotocol.org/specs/pio/index.html#pi_awkward), meaning they are neither [comparable](https://willowprotocol.org/specs/pio/index.html#pi_comparable) nor [disjoint](https://willowprotocol.org/specs/pio/index.html#pi_disjoint).
