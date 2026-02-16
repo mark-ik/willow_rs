@@ -44,7 +44,7 @@ macro_rules! wrapper {
     ($(#[$attr:meta])* $new:ident; $wrapped:ty; dst ) => {
         $(#[$attr])*
         #[repr(transparent)]
-        pub struct $new($wrapped);
+        pub struct $new(pub(crate) $wrapped);
 
         impl<'a> core::convert::From<&'a $wrapped> for &'a $new {
             fn from(value: &'a $wrapped) -> Self {

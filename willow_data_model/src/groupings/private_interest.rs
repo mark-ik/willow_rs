@@ -164,7 +164,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: Clone, S: Clone>
 }
 
 /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another ][`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {
     /// The [`PrivateInterest`] to be kept private.
