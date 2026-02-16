@@ -265,7 +265,7 @@ impl RelativeEncodable<Area> for Area {
     {
         self.0
             .relative_encode(
-                <&willow_data_model::groupings::Area<4096, 4096, 4096, SubspaceId>>::from(rel),
+                <&willow_data_model::groupings::Area<MCL, MCC, MPL, SubspaceId>>::from(rel),
                 consumer,
             )
             .await
@@ -295,7 +295,7 @@ impl RelativeDecodable<Area> for Area {
         P: BulkProducer<Item = u8> + ?Sized,
     {
         wdm::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode(
-            <&willow_data_model::groupings::Area<4096, 4096, 4096, SubspaceId>>::from(rel),
+            <&willow_data_model::groupings::Area<MCL, MCC, MPL, SubspaceId>>::from(rel),
             producer,
         )
         .await
