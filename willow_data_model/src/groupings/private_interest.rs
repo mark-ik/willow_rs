@@ -1,4 +1,6 @@
-//! Provides abstractions for [privately encoding areas relative to other areas](https://willowprotocol.org/specs/encodings/index.html#enc_private_areas) and [private interests](https://willowprotocol.org/specs/pio/index.html#pio_private_interests). You probably don't need to interact with this unless you are building your own private encoding scheme.
+//! Provides abstractions for [privately encoding areas relative to other areas](https://willowprotocol.org/specs/encodings/index.html#enc_private_areas) and [private interests](https://willowprotocol.org/specs/pio/index.html#pio_private_interests).
+//!
+//! You probably don't need to interact with this unless you are building your own private encoding scheme.
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -12,7 +14,7 @@ use crate::paths::Path;
 use crate::paths::private::PrivatePathContext;
 use crate::prelude::{Keylike, Namespaced};
 use core::error::Error;
-use core::fmt::Display;
+use core::fmt::{self, Display, Formatter};
 use either::Either::Left;
 use ufotofu::{
     codec::{Blame, Decodable, DecodeError, Encodable},
@@ -122,7 +124,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq + Clo
             && self.path.is_prefix_of(area.path())
     }
 
-    /// Returns `true` if the given [`Area`] in related to `self`, that is:
+    /// Returns `true` if the given [`Area`] is related to `self`, that is:
     ///
     /// - the path of `self` and the path of the `area` are [related](Path::is_related_to), and
     /// - either `self.subspace()` is `None` or `self.subspace() == area.subspace()`.
@@ -176,8 +178,8 @@ pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usi
 pub struct AreaNotAlmostIncludedError;
 
 impl Display for AreaNotAlmostIncludedError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt("AreaNotAlmostIncludedError", f)
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), fmt::Error> {
+        Display::fmt("AreaNotAlmostIncludedError", f)
     }
 }
 
@@ -212,7 +214,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq>
     PrivateAreaContext<MCL, MCC, MPL, N, S>
 {
-    /// Returns whether an [`Area`] _almost includes_ another area, that is if the other [`Area`] would be included by this if [`Area] if it had the same [`SubspaceId`].
+    /// Returns whether an [`Area`] _almost includes_ another area, that is if the other [`Area`] would be included by this [`Area] if it had the same [`SubspaceId`].
     pub fn almost_includes_area(&self, other: &Area<MCL, MCC, MPL, S>) -> bool {
         let subspace_is_fine = match (self.rel.subspace(), other.subspace()) {
             (Some(self_id), Some(other_id)) => self_id == other_id,
