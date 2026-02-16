@@ -90,7 +90,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: PartialEq, S: Part
     }
 
     /// Returns true if `self` and `other` are [awkward](https://willowprotocol.org/specs/pio/index.html#pi_awkward), meaning they are neither [comparable](https://willowprotocol.org/specs/pio/index.html#pi_comparable) nor [disjoint](https://willowprotocol.org/specs/pio/index.html#pi_disjoint).
-    pub fn awkward(&self, other: &Self) -> bool {
+    pub fn are_awkward(&self, other: &Self) -> bool {
         !self.is_comparable(other) && !self.is_disjoint(other)
     }
 }
