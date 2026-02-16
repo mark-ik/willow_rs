@@ -50,6 +50,8 @@ pub use area::*;
 mod area_of_interest;
 pub use area_of_interest::*;
 
+pub mod private_context;
+
 /// A [`WillowRange`] of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId).
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#SubspaceRange)

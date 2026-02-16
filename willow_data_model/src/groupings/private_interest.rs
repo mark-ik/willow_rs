@@ -21,7 +21,7 @@ use ufotofu::{
     codec_relative::{RelativeDecodable, RelativeEncodable},
 };
 
-/// Confidential data that relates to determining the [`AreasOfInterest`] that peers might be interested in synchronising.
+/// Confidential data that relates to determining the [`AreaOfInterest`] that peers might be interested in synchronising.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateInterest<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {
@@ -164,7 +164,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: Clone, S: Clone>
 }
 
 /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another ][`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {
     /// The [`PrivateInterest`] to be kept private.
@@ -188,7 +188,7 @@ impl Error for AreaNotAlmostIncludedError {}
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
     PrivateAreaContext<MCL, MCC, MPL, N, S>
 {
-    /// Returns a new [`PrivateAreacontext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
+    /// Returns a new [`PrivateAreaContext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
     pub fn new(
         private: PrivateInterest<MCL, MCC, MPL, N, S>,
         rel: Area<MCL, MCC, MPL, S>,
