@@ -11,13 +11,17 @@ use crate::is_bitflagged;
 use crate::paths::Path;
 use crate::paths::private::PrivatePathContext;
 use crate::prelude::{Keylike, Namespaced};
+use core::error::Error;
+use core::fmt::Display;
+use either::Either::Left;
 use ufotofu::{
     codec::{Blame, Decodable, DecodeError, Encodable},
     codec_relative::{RelativeDecodable, RelativeEncodable},
 };
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 /// Confidential data that relates to determining the [`AreasOfInterest`] that peers might be interested in synchronising.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateInterest<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {
     namespace: N,
     subspace: Option<S>,
@@ -98,7 +102,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: PartialEq, S: Part
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N: PartialEq, S: PartialEq + Clone>
     PrivateInterest<MCL, MCC, MPL, N, S>
 {
-    /// Returns `true` if the given [`Entry`] is included by `self`.
+    /// Returns `true` if the given [`Entry`] is [included](https://willowprotocol.org/specs/pio/index.html#pi_include_entry) by `self`.
     pub fn includes_entry<PD>(&self, entry: &Entry<MCL, MCC, MPL, N, S, PD>) -> bool {
         &self.namespace == entry.wdm_namespace_id()
             && self
@@ -112,14 +116,16 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: PartialEq, S: Part
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq + Clone>
     PrivateInterest<MCL, MCC, MPL, N, S>
 {
-    /// Returns `true` if the given [`Area`] in included by `self`.
+    /// Returns `true` if the given [`Area`] in [included](https://willowprotocol.org/specs/pio/index.html#pi_include_area) by `self`.
     pub fn includes_area(&self, area: &Area<MCL, MCC, MPL, S>) -> bool {
-        //self.subspace_id.includes_area_subspace(area.subspace())
         subspace_includes_subspace(self.subspace(), area.subspace())
             && self.path.is_prefix_of(area.path())
     }
 
-    /// Returns `true` if the given [`Area`] in related to `self`.
+    /// Returns `true` if the given [`Area`] in related to `self`, that is:
+    ///
+    /// - the path of `self` and the path of the `area` are [related](Path::is_related_to), and
+    /// - either `self.subspace()` is `None` or `self.subspace() == area.subspace()`.
     pub fn is_related_to_area(&self, area: &Area<MCL, MCC, MPL, S>) -> bool {
         subspace_includes_subspace(self.subspace(), area.subspace())
             && self.path.is_related_to(area.path())
@@ -143,7 +149,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq>
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N: Clone, S: Clone>
     PrivateInterest<MCL, MCC, MPL, N, S>
 {
-    /// Clones self, but replaces the subspace id with `any`.
+    /// Clones self, but replaces the subspace id with `None`.
     pub fn relax(&self) -> Self {
         let mut cloned = self.clone();
 
@@ -155,41 +161,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N: Clone, S: Clone>
     }
 }
 
-#[cfg(feature = "dev")]
-impl<'a, const MCL: usize, const MCC: usize, const MPL: usize, N, S> Arbitrary<'a>
-    for PrivateInterest<MCL, MCC, MPL, N, S>
-where
-    N: Arbitrary<'a>,
-    S: Arbitrary<'a>,
-{
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let namespace: N = Arbitrary::arbitrary(u)?;
-        let is_any = Arbitrary::arbitrary(u)?;
-        let path: Path<MCL, MCC, MPL> = Arbitrary::arbitrary(u)?;
-
-        if is_any {
-            Ok(Self {
-                namespace,
-                subspace: None,
-                path,
-            })
-        } else {
-            Ok(Self {
-                namespace,
-                subspace: Some(Arbitrary::arbitrary(u)?),
-                path,
-            })
-        }
-    }
-}
-
-#[derive(Debug)]
 /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another ][`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
+#[derive(Debug)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {
     /// The [`PrivateInterest`] to be kept private.
     private: PrivateInterest<MCL, MCC, MPL, N, S>,
-
-    /// The almost containing Area relative to which we encode.
+    /// The [almost including](https://willowprotocol.org/specs/encodings/index.html#almost_include) Area relative to which we encode.
     rel: Area<MCL, MCC, MPL, S>,
 }
 
@@ -197,18 +175,18 @@ pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usi
 #[derive(Debug, Clone, Copy)]
 pub struct AreaNotAlmostIncludedError;
 
-impl core::fmt::Display for AreaNotAlmostIncludedError {
+impl Display for AreaNotAlmostIncludedError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt("ComponentsNotRelatedError", f)
+        core::fmt::Display::fmt("AreaNotAlmostIncludedError", f)
     }
 }
 
-impl core::error::Error for AreaNotAlmostIncludedError {}
+impl Error for AreaNotAlmostIncludedError {}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
     PrivateAreaContext<MCL, MCC, MPL, N, S>
 {
-    /// Returns a new [`PrivateInterest`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
+    /// Returns a new [`PrivateAreacontext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
     pub fn new(
         private: PrivateInterest<MCL, MCC, MPL, N, S>,
         rel: Area<MCL, MCC, MPL, S>,
@@ -234,7 +212,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq>
     PrivateAreaContext<MCL, MCC, MPL, N, S>
 {
-    /// Returns whether an [`Area`] _almost includes_ another area, that is, if the other [`Area`] would be included by this if [`Area] if it had the same [`SubspaceId`].
+    /// Returns whether an [`Area`] _almost includes_ another area, that is if the other [`Area`] would be included by this if [`Area] if it had the same [`SubspaceId`].
     pub fn almost_includes_area(&self, other: &Area<MCL, MCC, MPL, S>) -> bool {
         let subspace_is_fine = match (self.rel.subspace(), other.subspace()) {
             (Some(self_id), Some(other_id)) => self_id == other_id,
@@ -243,21 +221,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S: PartialEq>
         subspace_is_fine
             && self.rel.path().is_prefix_of(other.path())
             && self.rel.times().includes_willow_range(other.times())
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a, const MCL: usize, const MCC: usize, const MPL: usize, N, S> Arbitrary<'a>
-    for PrivateAreaContext<MCL, MCC, MPL, N, S>
-where
-    N: Arbitrary<'a>,
-    S: Arbitrary<'a>,
-{
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(Self {
-            private: Arbitrary::arbitrary(u)?,
-            rel: Arbitrary::arbitrary(u)?,
-        })
     }
 }
 
@@ -348,7 +311,6 @@ where
             }
             (Some(rel_end), Some(val_end)) => {
                 let end_from_start = *val_end - *rel.rel().times().start() <= *rel_end - *val_end;
-                //   println!("end_from_start: {:?}", end_from_start);
 
                 let diff = if end_from_start {
                     *val_end - *rel.rel.times().start()
@@ -362,7 +324,7 @@ where
             }
         };
 
-        consumer.consume(either::Either::Left(header)).await?;
+        consumer.consume(Left(header)).await?;
 
         match (rel.rel().subspace(), self.subspace()) {
             (None, Some(id)) => {
@@ -376,14 +338,6 @@ where
             _ => {}
         }
 
-        /*
-        if let Some(id) = self.subspace() {
-            if rel.rel().subspace() != id {
-                id.encode(consumer).await?;
-            }
-        }
-        */
-
         cu64_encode(start_diff.into(), 2, consumer).await?;
 
         if let Some(end_diff) = end_diff {
@@ -391,23 +345,25 @@ where
         }
 
         // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        unsafe {
-            let private_path_context = PrivatePathContext::new_unchecked(
+        debug_assert!(rel.private().path().is_prefix_of(rel.rel().path()));
+
+        let private_path_context = unsafe {
+            PrivatePathContext::new_unchecked(
                 rel.private().path().clone(),
                 rel.rel().path().clone(),
-            );
+            )
+        };
 
-            self.path()
-                .relative_encode(&private_path_context, consumer)
-                .await?;
-        }
+        self.path()
+            .relative_encode(&private_path_context, consumer)
+            .await?;
 
         Ok(())
     }
 
     /// Returns `false` when `self` is not [almost included by](https://willowprotocol.org/specs/encodings/index.html#almost_include) the relative [`PrivateAreaContext`].
     fn can_be_encoded_relative_to(&self, rel: &PrivateAreaContext<MCL, MCC, MPL, N, S>) -> bool {
-        !(!rel.almost_includes_area(self) || !rel.private.almost_includes_area(self))
+        rel.almost_includes_area(self) && rel.private.almost_includes_area(self)
     }
 }
 
@@ -495,29 +451,32 @@ where
         };
 
         // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        unsafe {
-            let private_path_context = PrivatePathContext::new_unchecked(
+        debug_assert!(rel.private().path().is_prefix_of(rel.rel.path()));
+
+        let private_path_context = unsafe {
+            PrivatePathContext::new_unchecked(
                 rel.private().path().clone(),
                 rel.rel().path().clone(),
-            );
+            )
+        };
 
-            let path = Path::relative_decode(&private_path_context, producer).await?;
+        let path = Path::relative_decode(&private_path_context, producer).await?;
 
-            match time_end {
-                Some(end) => {
-                    if time_start > end {
-                        return Err(DecodeError::Other(Blame::TheirFault));
-                    }
-                    // We can do this we just rejected any case where time_start is strictly greater than end.
-                    let times = TimeRange::new_closed_unchecked(time_start.into(), end.into());
-
-                    Ok(Area::new(subspace, path, times))
+        match time_end {
+            Some(end) => {
+                if time_start > end {
+                    return Err(DecodeError::Other(Blame::TheirFault));
                 }
-                None => {
-                    let times = TimeRange::new_open(time_start.into());
+                // We can do this we just rejected any case where time_start is strictly greater than end.
+                let times =
+                    unsafe { TimeRange::new_closed_unchecked(time_start.into(), end.into()) };
 
-                    Ok(Area::new(subspace, path, times))
-                }
+                Ok(Area::new(subspace, path, times))
+            }
+            None => {
+                let times = TimeRange::new_open(time_start.into());
+
+                Ok(Area::new(subspace, path, times))
             }
         }
     }

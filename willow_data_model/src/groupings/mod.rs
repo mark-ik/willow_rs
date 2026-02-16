@@ -124,7 +124,7 @@ pub trait Grouping<const MCL: usize, const MCC: usize, const MPL: usize, S>:
 }
 
 /// Returns `true` if the outer `Option<S>` includes the inner `Option<S>`, where `None` denotes interest in all subspaces of the namespace.
-fn subspace_includes_subspace<S: PartialEq>(outer: Option<&S>, inner: Option<&S>) -> bool {
+pub fn subspace_includes_subspace<S: PartialEq>(outer: Option<&S>, inner: Option<&S>) -> bool {
     match (outer, inner) {
         (Some(s1), Some(s2)) => s1 == s2,
         (Some(_), None) => false,
