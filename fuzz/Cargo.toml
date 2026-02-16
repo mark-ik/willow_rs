@@ -284,3 +284,10 @@ path = "fuzz_targets/path/private_path_context.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "groupings_private_interest"
+path = "fuzz_targets/groupings/private_interest.rs"
+test = false
+doc = false
+bench = false

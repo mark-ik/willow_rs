@@ -3,11 +3,7 @@ use quote::quote;
 use syn::{LitStr, parse_macro_input};
 
 fn byte_is_unreserved(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric()
-        || byte == b'-'
-        || byte == b'.'
-        || byte == b'_'
-        || byte == b'~'
+    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.' || byte == b'_' || byte == b'~'
 }
 
 enum ParsePathError {

@@ -45,3 +45,8 @@ pub mod prelude {
     #[cfg(feature = "dev")]
     pub use super::test_parameters::*;
 }
+
+/// Checks if a bit of a given byte is flagged at a particular index (with 0 being the most significant bit).
+pub(crate) fn is_bitflagged(byte: u8, index: usize) -> bool {
+    byte & (1u8 << (7 - index)) != 0u8
+}

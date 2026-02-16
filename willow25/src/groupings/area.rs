@@ -263,12 +263,23 @@ impl RelativeEncodable<Area> for Area {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.0.relative_encode(rel.into(), consumer).await
+        self.0
+            .relative_encode(
+                <&willow_data_model::groupings::Area<MCL, MCC, MPL, SubspaceId>>::from(rel),
+                consumer,
+            )
+            .await
     }
 
     /// Returns `true` iff `rel` includes `self`.
     fn can_be_encoded_relative_to(&self, rel: &Area) -> bool {
-        self.0.can_be_encoded_relative_to(rel.into())
+        self.0
+            .can_be_encoded_relative_to(<&willow_data_model::groupings::Area<
+                MCL,
+                MCC,
+                MPL,
+                SubspaceId,
+            >>::from(rel))
     }
 }
 
@@ -283,9 +294,12 @@ impl RelativeDecodable<Area> for Area {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        wdm::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode(rel.into(), producer)
-            .await
-            .map(Into::into)
+        wdm::Area::<MCL, MCC, MPL, SubspaceId>::relative_decode(
+            <&willow_data_model::groupings::Area<MCL, MCC, MPL, SubspaceId>>::from(rel),
+            producer,
+        )
+        .await
+        .map(Into::into)
     }
 }
 
