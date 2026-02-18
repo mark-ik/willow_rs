@@ -669,7 +669,7 @@ impl<
         UserKeypair,
     >
 where
-    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature>,
+    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature> + PartialEq,
     NamespaceSignature: Decodable + EncodableKnownLength + Clone,
     UserPublicKey: PartialEq + Decodable + Clone + EncodableKnownLength + Verifier<UserSignature>,
     UserSignature: Clone + Decodable + EncodableKnownLength,

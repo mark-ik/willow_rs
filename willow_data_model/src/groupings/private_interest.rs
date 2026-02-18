@@ -391,8 +391,6 @@ where
         let is_start_from_start = is_bitflagged(header, 2);
         let is_end_from_start = is_bitflagged(header, 3);
 
-        println!("f");
-
         let subspace = if !is_subspace_any && is_subspace_not_equal {
             let id = S::decode(producer)
                 .await
@@ -432,8 +430,6 @@ where
         let time_end = if is_time_end_open {
             None
         } else {
-            println!("h");
-
             let end_diff = cu64_decode(header, 2, 6, producer)
                 .await
                 .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
@@ -465,8 +461,6 @@ where
                 rel.rel().path().clone(),
             )
         };
-
-        println!("i");
 
         let path = Path::relative_decode(&private_path_context, producer).await?;
 

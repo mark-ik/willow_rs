@@ -962,8 +962,6 @@ where
 
         if let Genesis::Owned(owned_genesis) = self.genesis() {
             if nice_hack == 0 {
-                println!("encoding user key and initial authorisation");
-
                 owned_genesis.user_key.encode(consumer).await?;
                 owned_genesis.initial_authorisation.encode(consumer).await?;
             }
@@ -1055,7 +1053,7 @@ impl<
         UserSignature,
     >
 where
-    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature>,
+    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature> + PartialEq,
     NamespaceSignature: Decodable + EncodableKnownLength + Clone,
     UserPublicKey: PartialEq + Decodable + Clone + EncodableKnownLength + Verifier<UserSignature>,
     UserSignature: Clone + Decodable + EncodableKnownLength,
@@ -1146,7 +1144,7 @@ where
         };
 
         if del_len > 0 {
-            let how_many_shared = nice_hack.checked_sub(1).unwrap_or(0);
+            let how_many_shared = nice_hack.saturating_sub(1);
 
             for (i, del) in prior_cap.delegations().iter().enumerate() {
                 if (i as u64) < how_many_shared {
@@ -1156,8 +1154,9 @@ where
                 }
             }
 
-            let how_many_to_decode = del_len.checked_sub(how_many_shared).ok_or(DecodeError::Other(Blame::TheirFault))?;
-            println!("how many to decode: {how_many_to_decode}; how many shared: {how_many_shared}");
+            let how_many_to_decode = del_len
+                .checked_sub(how_many_shared)
+                .ok_or(DecodeError::Other(Blame::TheirFault))?;
 
             let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
 
@@ -1170,21 +1169,15 @@ where
 
                 let ctx_to_use = PrivateAreaContext::new(private_interest, prev_area).unwrap();
 
-                println!("c");
-
                 let area = Area::relative_decode(&ctx_to_use, producer)
                     .await
                     .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
 
                 prev_area = area.clone();
 
-                println!("d");
-
                 let user = UserPublicKey::decode(producer)
                     .await
                     .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
-
-                println!("e");
 
                 let signature = UserSignature::decode(producer)
                     .await
@@ -1201,6 +1194,10 @@ where
                     .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
             }
         };
+
+        if !decoded_cap.includes(entry) {
+            return Err(DecodeError::Other(Blame::OurFault));
+        }
 
         decoded_cap
             .into_write_capability()
