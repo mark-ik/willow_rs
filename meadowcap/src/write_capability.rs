@@ -928,24 +928,22 @@ where
     {
         let (prior_cap, entry) = rel;
 
-        let shared = if self.is_owned() != prior_cap.is_owned() {
-            0
-        } else {
-            self.longest_common_delegation_prefix_len(prior_cap.delegations())
-        };
-
-        let nice_hack = match (self.genesis(), prior_cap.genesis()) {
-            (Genesis::Communal(_), Genesis::Communal(_)) => shared + 1,
+        let (shared, nice_hack) = match (self.genesis(), prior_cap.genesis()) {
+            (Genesis::Communal(_), Genesis::Communal(_)) => {
+                let shared = self.longest_common_delegation_prefix_len(prior_cap.delegations());
+                (shared, shared + 1)
+            }
             (Genesis::Owned(genesis), Genesis::Owned(prior_genesis)) => {
                 if genesis.user_key != prior_genesis.user_key
                     || genesis.initial_authorisation != prior_genesis.initial_authorisation
                 {
-                    0
+                    (0, 0)
                 } else {
-                    shared + 1
+                    let shared = self.longest_common_delegation_prefix_len(prior_cap.delegations());
+                    (shared, shared + 1)
                 }
             }
-            _ => 0,
+            _ => (0, 0),
         };
 
         let mut header = 0;
@@ -962,13 +960,13 @@ where
         compact_u64::cu64_encode(nice_hack as u64, 3, consumer).await?;
         compact_u64::cu64_encode(self.delegations().len() as u64, 4, consumer).await?;
 
-        if let Genesis::Owned(owned_genesis) = self.genesis()
-            && nice_hack == 0
-        {
-            println!("encoding user key and initial authorisation");
+        if let Genesis::Owned(owned_genesis) = self.genesis() {
+            if nice_hack == 0 {
+                println!("encoding user key and initial authorisation");
 
-            owned_genesis.user_key.encode(consumer).await?;
-            owned_genesis.initial_authorisation.encode(consumer).await?;
+                owned_genesis.user_key.encode(consumer).await?;
+                owned_genesis.initial_authorisation.encode(consumer).await?;
+            }
         }
 
         let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
@@ -1148,18 +1146,18 @@ where
         };
 
         if del_len > 0 {
-            let how_many_shared = nice_hack;
+            let how_many_shared = nice_hack.checked_sub(1).unwrap_or(0);
 
             for (i, del) in prior_cap.delegations().iter().enumerate() {
                 if (i as u64) < how_many_shared {
                     decoded_cap
                         .try_append_delegation(del.clone())
-                        .map_err(|_| DecodeError::Other(Blame::OurFault))?;
+                        .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
                 }
             }
 
-            let how_many_to_decode = nice_hack;
-            println!("how many to decode: {:?}", how_many_to_decode);
+            let how_many_to_decode = del_len.checked_sub(how_many_shared).ok_or(DecodeError::Other(Blame::TheirFault))?;
+            println!("how many to decode: {how_many_to_decode}; how many shared: {how_many_shared}");
 
             let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
 
