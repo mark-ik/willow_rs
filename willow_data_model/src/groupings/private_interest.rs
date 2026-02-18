@@ -193,7 +193,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
         private: PrivateInterest<MCL, MCC, MPL, N, S>,
         rel: Area<MCL, MCC, MPL, S>,
     ) -> Result<Self, AreaNotAlmostIncludedError> {
-        if !private.path.is_prefix_of(rel.path()) {
+        if !private.path.is_related_to(rel.path()) {
             return Err(AreaNotAlmostIncludedError);
         }
 
@@ -346,8 +346,8 @@ where
             cu64_encode(end_diff.into(), 2, consumer).await?;
         }
 
-        // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        debug_assert!(rel.private().path().is_prefix_of(rel.rel().path()));
+        // We can use new_unchecked because we know the paths from the context is related to the area's path.
+        debug_assert!(rel.private().path().is_related_to(rel.rel().path()));
 
         let private_path_context = unsafe {
             PrivatePathContext::new_unchecked(
@@ -391,6 +391,8 @@ where
         let is_start_from_start = is_bitflagged(header, 2);
         let is_end_from_start = is_bitflagged(header, 3);
 
+        println!("f");
+
         let subspace = if !is_subspace_any && is_subspace_not_equal {
             let id = S::decode(producer)
                 .await
@@ -430,6 +432,8 @@ where
         let time_end = if is_time_end_open {
             None
         } else {
+            println!("h");
+
             let end_diff = cu64_decode(header, 2, 6, producer)
                 .await
                 .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
@@ -452,8 +456,8 @@ where
             Some(end)
         };
 
-        // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        debug_assert!(rel.private().path().is_prefix_of(rel.rel.path()));
+        // We can use new_unchecked because we know the paths from the context is related to the area's path.
+        debug_assert!(rel.private().path().is_related_to(rel.rel.path()));
 
         let private_path_context = unsafe {
             PrivatePathContext::new_unchecked(
@@ -461,6 +465,8 @@ where
                 rel.rel().path().clone(),
             )
         };
+
+        println!("i");
 
         let path = Path::relative_decode(&private_path_context, producer).await?;
 

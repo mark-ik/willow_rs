@@ -7,8 +7,10 @@ use signature::{Keypair, Signer, Verifier};
 
 use ufotofu::codec_prelude::*;
 
+use willow_data_model::groupings::private_interest::{PrivateAreaContext, PrivateInterest};
 use willow_data_model::prelude::*;
 
+use crate::is_bitflagged;
 use crate::raw::{
     AccessMode, Delegation, Genesis, InvalidCapability, PossiblyValidWriteCapability,
     owned_genesis_data_to_sign,
@@ -484,6 +486,47 @@ impl<
     >
 where
     UserPublicKey: PartialEq,
+    UserSignature: PartialEq,
+{
+    /// Returns the length of the longest common prefix of this capability's delegation chain and the given delegation chain.
+    pub fn longest_common_delegation_prefix_len(
+        &self,
+        delegations: &[Delegation<MCL, MCC, MPL, UserPublicKey, UserSignature>],
+    ) -> usize {
+        let mut count = 0;
+
+        while count < std::cmp::min(self.delegations().len(), delegations.len()) {
+            if self.delegations()[count] == delegations[count] {
+                count += 1;
+            } else {
+                break;
+            }
+        }
+
+        count
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+>
+    WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    UserPublicKey: PartialEq,
     NamespacePublicKey: PartialEq,
 {
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
@@ -824,5 +867,345 @@ where
         } else {
             Err(arbitrary::Error::IncorrectFormat)
         }
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+>
+    RelativeEncodable<(
+        WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        >,
+        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    )>
+    for WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: PartialEq,
+    NamespaceSignature: Encodable + PartialEq,
+    UserPublicKey: PartialEq + Clone + Encodable,
+    UserSignature: PartialEq + Encodable,
+{
+    async fn relative_encode<C>(
+        &self,
+        rel: &(
+            WriteCapability<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+            >,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        let (prior_cap, entry) = rel;
+
+        let shared = if self.is_owned() != prior_cap.is_owned() {
+            0
+        } else {
+            self.longest_common_delegation_prefix_len(prior_cap.delegations())
+        };
+
+        let nice_hack = match (self.genesis(), prior_cap.genesis()) {
+            (Genesis::Communal(_), Genesis::Communal(_)) => shared + 1,
+            (Genesis::Owned(genesis), Genesis::Owned(prior_genesis)) => {
+                if genesis.user_key != prior_genesis.user_key
+                    || genesis.initial_authorisation != prior_genesis.initial_authorisation
+                {
+                    0
+                } else {
+                    shared + 1
+                }
+            }
+            _ => 0,
+        };
+
+        let mut header = 0;
+
+        if self.is_owned() {
+            header |= 0b1000_0000;
+        }
+
+        compact_u64::write_tag(&mut header, 3, 1, nice_hack as u64);
+        compact_u64::write_tag(&mut header, 4, 4, self.delegations().len() as u64);
+
+        consumer.consume(Left(header)).await?;
+
+        compact_u64::cu64_encode(nice_hack as u64, 3, consumer).await?;
+        compact_u64::cu64_encode(self.delegations().len() as u64, 4, consumer).await?;
+
+        if let Genesis::Owned(owned_genesis) = self.genesis()
+            && nice_hack == 0
+        {
+            println!("encoding user key and initial authorisation");
+
+            owned_genesis.user_key.encode(consumer).await?;
+            owned_genesis.initial_authorisation.encode(consumer).await?;
+        }
+
+        let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
+
+        for (i, del) in self.delegations().iter().enumerate() {
+            if i < shared {
+                continue;
+            }
+
+            let private_interest = PrivateInterest::new(
+                entry.wdm_namespace_id(),
+                Some(entry.wdm_subspace_id().clone()),
+                entry.wdm_path().clone(),
+            );
+
+            let ctx = if i == 0 {
+                PrivateAreaContext::new(
+                    private_interest,
+                    Area::new_subspace_area(entry.wdm_subspace_id().clone()),
+                )
+                .unwrap()
+            } else {
+                PrivateAreaContext::new(private_interest, prev_area).unwrap()
+            };
+
+            prev_area = del.area.clone();
+
+            del.area.relative_encode(&ctx, consumer).await?;
+            del.user.encode(consumer).await?;
+            del.signature.encode(consumer).await?;
+        }
+
+        Ok(())
+    }
+
+    /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
+    fn can_be_encoded_relative_to(
+        &self,
+        rel: &(
+            WriteCapability<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+            >,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+    ) -> bool {
+        self.granted_namespace() == rel.1.wdm_namespace_id()
+            && self.granted_area().wdm_includes(&rel.1)
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+>
+    RelativeDecodable<(
+        WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        >,
+        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    )>
+    for WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >
+where
+    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature>,
+    NamespaceSignature: Decodable + EncodableKnownLength + Clone,
+    UserPublicKey: PartialEq + Decodable + Clone + EncodableKnownLength + Verifier<UserSignature>,
+    UserSignature: Clone + Decodable + EncodableKnownLength,
+{
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &(
+            WriteCapability<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+            >,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        let nice_hack = compact_u64::cu64_decode(header, 3, 1, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let del_len = compact_u64::cu64_decode(header, 4, 4, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let (prior_cap, entry) = rel;
+
+        let mut decoded_cap = if is_bitflagged(header, 0) {
+            let user_key = if nice_hack == 0 {
+                UserPublicKey::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+            } else {
+                match prior_cap.genesis() {
+                    Genesis::Communal(_) => {
+                        return Err(DecodeError::Other(Blame::OurFault));
+                    }
+                    Genesis::Owned(owned_genesis) => owned_genesis.user_key.clone(),
+                }
+            };
+
+            let initial_authorisation = if nice_hack == 0 {
+                NamespaceSignature::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))
+                    .map(Some)?
+            } else {
+                None
+            };
+
+            let init_auth_to_use = match prior_cap.genesis() {
+                Genesis::Communal(_) => {
+                    if let Some(init_auth) = initial_authorisation {
+                        Ok(init_auth)
+                    } else {
+                        Err(DecodeError::Other(Blame::OurFault))
+                    }
+                }
+                Genesis::Owned(owned_genesis) => {
+                    if let Some(init_auth) = initial_authorisation {
+                        Ok(init_auth)
+                    } else {
+                        Ok(owned_genesis.initial_authorisation.clone())
+                    }
+                }
+            }?;
+
+            PossiblyValidWriteCapability::new_owned(
+                entry.wdm_namespace_id().clone(),
+                user_key,
+                init_auth_to_use,
+            )
+        } else {
+            PossiblyValidWriteCapability::new_communal(
+                entry.wdm_namespace_id().clone(),
+                entry.wdm_subspace_id().clone(),
+            )
+        };
+
+        if del_len > 0 {
+            let how_many_shared = nice_hack;
+
+            for (i, del) in prior_cap.delegations().iter().enumerate() {
+                if (i as u64) < how_many_shared {
+                    decoded_cap
+                        .try_append_delegation(del.clone())
+                        .map_err(|_| DecodeError::Other(Blame::OurFault))?;
+                }
+            }
+
+            let how_many_to_decode = nice_hack;
+            println!("how many to decode: {:?}", how_many_to_decode);
+
+            let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
+
+            for _i in 0..how_many_to_decode {
+                let private_interest = PrivateInterest::new(
+                    entry.wdm_namespace_id().clone(),
+                    Some(entry.wdm_subspace_id().clone()),
+                    entry.wdm_path().clone(),
+                );
+
+                let ctx_to_use = PrivateAreaContext::new(private_interest, prev_area).unwrap();
+
+                println!("c");
+
+                let area = Area::relative_decode(&ctx_to_use, producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                prev_area = area.clone();
+
+                println!("d");
+
+                let user = UserPublicKey::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                println!("e");
+
+                let signature = UserSignature::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                let delegation = Delegation {
+                    area,
+                    user,
+                    signature,
+                };
+
+                decoded_cap
+                    .try_append_delegation(delegation)
+                    .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+            }
+        };
+
+        decoded_cap
+            .into_write_capability()
+            .map_err(|_| DecodeError::Other(Blame::TheirFault))
     }
 }

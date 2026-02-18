@@ -573,3 +573,133 @@ impl core::fmt::Display for DoesNotAuthorise {
 }
 
 impl core::error::Error for DoesNotAuthorise {}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    UserKeypair,
+    PayloadDigest,
+>
+    RelativeEncodable<(
+        AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
+        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    )>
+    for McAuthorisationToken<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        UserKeypair,
+    >
+where
+    NamespacePublicKey: PartialEq + Clone,
+    NamespaceSignature: Encodable + Clone + PartialEq,
+    UserPublicKey: PartialEq + Clone + Encodable,
+    UserSignature: PartialEq + Encodable + Clone,
+    PayloadDigest: Clone,
+{
+    async fn relative_encode<C>(
+        &self,
+        rel: &(
+            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        let (prev, entry) = rel;
+
+        let pair = (
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
+
+        self.capability.relative_encode(&pair, consumer).await?;
+        self.signature().encode(consumer).await?;
+
+        Ok(())
+    }
+
+    /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
+    fn can_be_encoded_relative_to(
+        &self,
+        rel: &(
+            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+    ) -> bool {
+        self.capability().granted_namespace() == rel.1.wdm_namespace_id()
+            && self.capability().granted_area().wdm_includes(&rel.1)
+    }
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    UserKeypair,
+    PayloadDigest,
+>
+    RelativeDecodable<(
+        AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
+        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    )>
+    for McAuthorisationToken<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        UserKeypair,
+    >
+where
+    NamespacePublicKey: Clone + EncodableKnownLength + Verifier<NamespaceSignature>,
+    NamespaceSignature: Decodable + EncodableKnownLength + Clone,
+    UserPublicKey: PartialEq + Decodable + Clone + EncodableKnownLength + Verifier<UserSignature>,
+    UserSignature: Clone + Decodable + EncodableKnownLength,
+    PayloadDigest: Clone,
+{
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &(
+            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
+            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+        ),
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let (prev, entry) = rel;
+
+        let pair = (
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
+
+        let write_cap = WriteCapability::relative_decode(&pair, producer).await?;
+        let signature = UserSignature::decode(producer)
+            .await
+            .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+
+        Ok(Self::new(write_cap, signature))
+    }
+}
