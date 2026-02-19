@@ -193,7 +193,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
         private: PrivateInterest<MCL, MCC, MPL, N, S>,
         rel: Area<MCL, MCC, MPL, S>,
     ) -> Result<Self, AreaNotAlmostIncludedError> {
-        if !private.path.is_prefix_of(rel.path()) {
+        if !private.path.is_related_to(rel.path()) {
             return Err(AreaNotAlmostIncludedError);
         }
 
@@ -346,8 +346,8 @@ where
             cu64_encode(end_diff.into(), 2, consumer).await?;
         }
 
-        // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        debug_assert!(rel.private().path().is_prefix_of(rel.rel().path()));
+        // We can use new_unchecked because we know the paths from the context is related to the area's path.
+        debug_assert!(rel.private().path().is_related_to(rel.rel().path()));
 
         let private_path_context = unsafe {
             PrivatePathContext::new_unchecked(
@@ -452,8 +452,8 @@ where
             Some(end)
         };
 
-        // We can use new_unchecked because we know the paths from the context prefix the area's path.
-        debug_assert!(rel.private().path().is_prefix_of(rel.rel.path()));
+        // We can use new_unchecked because we know the paths from the context is related to the area's path.
+        debug_assert!(rel.private().path().is_related_to(rel.rel.path()));
 
         let private_path_context = unsafe {
             PrivatePathContext::new_unchecked(

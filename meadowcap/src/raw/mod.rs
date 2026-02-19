@@ -468,7 +468,9 @@ where
                                     prev_signature = new_signature;
                                     prev_receiver = new_receiver;
                                 }
-                                Err(InvalidCapability) => return false,
+                                Err(InvalidCapability) => {
+                                    return false;
+                                }
                             }
                         }
 
