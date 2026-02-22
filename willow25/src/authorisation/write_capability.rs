@@ -549,3 +549,90 @@ impl DecodableCanonic for WriteCapability {
         .map(Into::into)
     }
 }
+
+wrapper! {
+    /// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapabilities`] privately.
+    #[derive(Clone, PartialEq, Debug)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    PriorCapEntryPair; meadowcap::PriorCapEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest>
+}
+
+/// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
+    async fn relative_encode<C>(
+        &self,
+        rel: &PriorCapEntryPair,
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        let inner = <&meadowcap::PriorCapEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+            PayloadDigest,
+        >>::from(rel);
+
+        self.0.relative_encode(inner, consumer).await
+    }
+
+    /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
+    fn can_be_encoded_relative_to(&self, rel: &PriorCapEntryPair) -> bool {
+        let inner = <&meadowcap::PriorCapEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+            PayloadDigest,
+        >>::from(rel);
+
+        self.0.can_be_encoded_relative_to(inner)
+    }
+}
+
+/// Implements relative decoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &PriorCapEntryPair,
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let inner = meadowcap::WriteCapability::<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+        >::relative_decode(
+            <&meadowcap::PriorCapEntryPair<
+                MCL,
+                MCC,
+                MPL,
+                NamespaceId,
+                NamespaceSignature,
+                SubspaceId,
+                SubspaceSignature,
+                PayloadDigest,
+            >>::from(rel),
+            producer,
+        )
+        .await?;
+
+        Ok(Self(inner))
+    }
+}

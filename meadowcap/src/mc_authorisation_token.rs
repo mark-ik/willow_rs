@@ -574,6 +574,103 @@ impl core::fmt::Display for DoesNotAuthorise {
 
 impl core::error::Error for DoesNotAuthorise {}
 
+/// A pair of a prior [`AuthorisedEntry`] and [`Entry`], used to encoded and decode [`McAuthorisationToken`]s privately.
+#[derive(PartialEq, Clone, Debug)]
+pub struct PriorAuthedEntryEntryPair<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+    UserKeypair,
+> {
+    /// The previous [`AuthorisedEntry`] which was decoded.
+    pub prior_authed_entry: AuthorisedEntry<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        UserPublicKey,
+        PayloadDigest,
+        McAuthorisationToken<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            UserKeypair,
+        >,
+    >,
+    /// An entry included by the [`WriteCapability`] being privately encoded against.
+    pub entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+}
+
+impl<
+    'a,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+    UserKeypair,
+> Arbitrary<'a>
+    for PriorAuthedEntryEntryPair<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        PayloadDigest,
+        UserKeypair,
+    >
+where
+    NamespacePublicKey: Arbitrary<'a> + Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: Arbitrary<'a> + EncodableKnownLength,
+    UserPublicKey:
+        Arbitrary<'a> + Clone + Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: Arbitrary<'a> + EncodableKnownLength,
+    PayloadDigest: Arbitrary<'a>,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let prior_authed_entry: AuthorisedEntry<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            UserPublicKey,
+            PayloadDigest,
+            McAuthorisationToken<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+                UserKeypair,
+            >,
+        > = Arbitrary::arbitrary(u)?;
+
+        let entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest> =
+            Arbitrary::arbitrary(u)?;
+
+        Ok(Self {
+            prior_authed_entry,
+            entry,
+        })
+    }
+}
+
 impl<
     const MCL: usize,
     const MCC: usize,
@@ -585,10 +682,19 @@ impl<
     UserKeypair,
     PayloadDigest,
 >
-    RelativeEncodable<(
-        AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
-        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-    )>
+    RelativeEncodable<
+        PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+            UserKeypair,
+        >,
+    >
     for McAuthorisationToken<
         MCL,
         MCC,
@@ -608,21 +714,29 @@ where
 {
     async fn relative_encode<C>(
         &self,
-        rel: &(
-            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+            UserKeypair,
+        >,
         consumer: &mut C,
     ) -> Result<(), C::Error>
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        let (prev, entry) = rel;
+        let prev = &rel.prior_authed_entry;
+        let entry = &rel.entry;
 
-        let pair = (
-            prev.authorisation_token().capability().clone(),
-            entry.clone(),
-        );
+        let pair = crate::PriorCapEntryPair {
+            prior_cap: prev.authorisation_token().capability().clone(),
+            entry: entry.clone(),
+        };
 
         self.capability.relative_encode(&pair, consumer).await?;
         self.signature().encode(consumer).await?;
@@ -633,13 +747,20 @@ where
     /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
     fn can_be_encoded_relative_to(
         &self,
-        rel: &(
-            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+            UserKeypair,
+        >,
     ) -> bool {
-        self.capability().granted_namespace() == rel.1.wdm_namespace_id()
-            && self.capability().granted_area().wdm_includes(&rel.1)
+        self.capability().granted_namespace() == rel.entry.wdm_namespace_id()
+            && self.capability().granted_area().wdm_includes(&rel.entry)
     }
 }
 
@@ -654,10 +775,19 @@ impl<
     UserKeypair,
     PayloadDigest,
 >
-    RelativeDecodable<(
-        AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
-        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-    )>
+    RelativeDecodable<
+        PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+            UserKeypair,
+        >,
+    >
     for McAuthorisationToken<
         MCL,
         MCC,
@@ -678,22 +808,30 @@ where
     type ErrorReason = Blame;
 
     async fn relative_decode<P>(
-        rel: &(
-            AuthorisedEntry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest, Self>,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+            UserKeypair,
+        >,
         producer: &mut P,
     ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
     where
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        let (prev, entry) = rel;
+        let prev = &rel.prior_authed_entry;
+        let entry = &rel.entry;
 
-        let pair = (
-            prev.authorisation_token().capability().clone(),
-            entry.clone(),
-        );
+        let pair = crate::PriorCapEntryPair {
+            prior_cap: prev.authorisation_token().capability().clone(),
+            entry: entry.clone(),
+        };
 
         let write_cap = WriteCapability::relative_decode(&pair, producer).await?;
         let signature = UserSignature::decode(producer)

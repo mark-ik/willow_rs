@@ -870,6 +870,80 @@ where
     }
 }
 
+/// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapabilities`] privately.
+#[derive(Clone, PartialEq, Debug)]
+pub struct PriorCapEntryPair<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+> {
+    /// The previous [`WriteCapability`] which was decoded.
+    pub prior_cap: WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    >,
+    /// An entry included by the [`WriteCapability`] being privately encoded against.
+    pub entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+}
+
+#[cfg(feature = "dev")]
+impl<
+    'a,
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+> Arbitrary<'a>
+    for PriorCapEntryPair<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        PayloadDigest,
+    >
+where
+    NamespacePublicKey: Arbitrary<'a> + Verifier<NamespaceSignature> + EncodableKnownLength,
+    NamespaceSignature: Arbitrary<'a> + EncodableKnownLength,
+    UserPublicKey:
+        Arbitrary<'a> + Clone + Verifier<UserSignature> + EncodableKnownLength + PartialEq,
+    UserSignature: Arbitrary<'a> + EncodableKnownLength,
+    PayloadDigest: Arbitrary<'a>,
+{
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let prior_cap: WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        > = Arbitrary::arbitrary(u)?;
+
+        let entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest> =
+            Arbitrary::arbitrary(u)?;
+
+        Ok(Self { prior_cap, entry })
+    }
+}
+
 impl<
     const MCL: usize,
     const MCC: usize,
@@ -880,8 +954,8 @@ impl<
     UserSignature,
     PayloadDigest,
 >
-    RelativeEncodable<(
-        WriteCapability<
+    RelativeEncodable<
+        PriorCapEntryPair<
             MCL,
             MCC,
             MPL,
@@ -889,9 +963,9 @@ impl<
             NamespaceSignature,
             UserPublicKey,
             UserSignature,
+            PayloadDigest,
         >,
-        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-    )>
+    >
     for WriteCapability<
         MCL,
         MCC,
@@ -909,24 +983,23 @@ where
 {
     async fn relative_encode<C>(
         &self,
-        rel: &(
-            WriteCapability<
-                MCL,
-                MCC,
-                MPL,
-                NamespacePublicKey,
-                NamespaceSignature,
-                UserPublicKey,
-                UserSignature,
-            >,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorCapEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+        >,
         consumer: &mut C,
     ) -> Result<(), C::Error>
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        let (prior_cap, entry) = rel;
+        let prior_cap = &rel.prior_cap;
+        let entry = &rel.entry;
 
         let (shared, nice_hack) = match (self.genesis(), prior_cap.genesis()) {
             (Genesis::Communal(_), Genesis::Communal(_)) => {
@@ -960,11 +1033,11 @@ where
         compact_u64::cu64_encode(nice_hack as u64, 3, consumer).await?;
         compact_u64::cu64_encode(self.delegations().len() as u64, 4, consumer).await?;
 
-        if let Genesis::Owned(owned_genesis) = self.genesis() {
-            if nice_hack == 0 {
-                owned_genesis.user_key.encode(consumer).await?;
-                owned_genesis.initial_authorisation.encode(consumer).await?;
-            }
+        if let Genesis::Owned(owned_genesis) = self.genesis()
+            && nice_hack == 0
+        {
+            owned_genesis.user_key.encode(consumer).await?;
+            owned_genesis.initial_authorisation.encode(consumer).await?;
         }
 
         let mut prev_area = Area::new_subspace_area(entry.wdm_subspace_id().clone());
@@ -1003,21 +1076,19 @@ where
     /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
     fn can_be_encoded_relative_to(
         &self,
-        rel: &(
-            WriteCapability<
-                MCL,
-                MCC,
-                MPL,
-                NamespacePublicKey,
-                NamespaceSignature,
-                UserPublicKey,
-                UserSignature,
-            >,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorCapEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+        >,
     ) -> bool {
-        self.granted_namespace() == rel.1.wdm_namespace_id()
-            && self.granted_area().wdm_includes(&rel.1)
+        self.granted_namespace() == rel.entry.wdm_namespace_id()
+            && self.granted_area().wdm_includes(&rel.entry)
     }
 }
 
@@ -1031,8 +1102,8 @@ impl<
     UserSignature,
     PayloadDigest,
 >
-    RelativeDecodable<(
-        WriteCapability<
+    RelativeDecodable<
+        PriorCapEntryPair<
             MCL,
             MCC,
             MPL,
@@ -1040,9 +1111,9 @@ impl<
             NamespaceSignature,
             UserPublicKey,
             UserSignature,
+            PayloadDigest,
         >,
-        Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-    )>
+    >
     for WriteCapability<
         MCL,
         MCC,
@@ -1061,18 +1132,16 @@ where
     type ErrorReason = Blame;
 
     async fn relative_decode<P>(
-        rel: &(
-            WriteCapability<
-                MCL,
-                MCC,
-                MPL,
-                NamespacePublicKey,
-                NamespaceSignature,
-                UserPublicKey,
-                UserSignature,
-            >,
-            Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
-        ),
+        rel: &PriorCapEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            PayloadDigest,
+        >,
         producer: &mut P,
     ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
     where
@@ -1089,7 +1158,8 @@ where
             .await
             .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
 
-        let (prior_cap, entry) = rel;
+        let prior_cap = &rel.prior_cap;
+        let entry = &rel.entry;
 
         let mut decoded_cap = if is_bitflagged(header, 0) {
             let user_key = if nice_hack == 0 {

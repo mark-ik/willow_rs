@@ -5,6 +5,8 @@ use arbitrary::Arbitrary;
 
 use meadowcap::DoesNotAuthorise;
 
+use ufotofu::codec::Blame;
+use ufotofu::codec_relative::{RelativeDecodable, RelativeEncodable};
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -334,5 +336,96 @@ impl McIngredients {
             SubspaceSecret,
         >::new(capability.into(), secret)
         .map(Into::into)
+    }
+}
+
+wrapper! {
+    /// A pair of a prior [`AuthorisedEntry`] and [`Entry`], used to encoded and decode [`WriteCapabilities`] privately.
+    #[derive(Clone, PartialEq, Debug)]
+    #[cfg_attr(feature = "dev", derive(Arbitrary))]
+    PriorAuthedEntryEntryPair; meadowcap::PriorAuthedEntryEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest, SubspaceSecret>
+}
+
+/// Implements relative encoding according to the [EncodeMeadowcapAuthorisationTokenRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeMeadowcapAuthorisationTokenRelative) encoding function.
+impl RelativeEncodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
+    async fn relative_encode<C>(
+        &self,
+        rel: &PriorAuthedEntryEntryPair,
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: ufotofu::BulkConsumer<Item = u8> + ?Sized,
+    {
+        let inner = <&meadowcap::PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+            PayloadDigest,
+            SubspaceSecret,
+        >>::from(rel);
+
+        self.0.relative_encode(inner, consumer).await
+    }
+
+    /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
+    fn can_be_encoded_relative_to(&self, rel: &PriorAuthedEntryEntryPair) -> bool {
+        let inner = <&meadowcap::PriorAuthedEntryEntryPair<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+            PayloadDigest,
+            SubspaceSecret,
+        >>::from(rel);
+
+        self.0.can_be_encoded_relative_to(inner)
+    }
+}
+
+/// Implements relative decoding according to the [EncodeMeadowcapAuthorisationTokenRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeMeadowcapAuthorisationTokenRelative) encoding function.
+impl RelativeDecodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &PriorAuthedEntryEntryPair,
+        producer: &mut P,
+    ) -> Result<Self, ufotofu::codec::DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: ufotofu::BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let inner = meadowcap::McAuthorisationToken::<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+            SubspaceSecret,
+        >::relative_decode(
+            <&meadowcap::PriorAuthedEntryEntryPair<
+                MCL,
+                MCC,
+                MPL,
+                NamespaceId,
+                NamespaceSignature,
+                SubspaceId,
+                SubspaceSignature,
+                PayloadDigest,
+                SubspaceSecret,
+            >>::from(rel),
+            producer,
+        )
+        .await?;
+
+        Ok(Self(inner))
     }
 }
