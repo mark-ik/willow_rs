@@ -557,6 +557,44 @@ wrapper! {
     PriorCapEntryPair; meadowcap::PriorCapEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest>
 }
 
+impl PriorCapEntryPair {
+    /// Returns a new [`PriorCapEntryPair`] with the given `prior_cap` and `entry`.
+    pub fn new(prior_cap: WriteCapability, entry: Entry) -> Self {
+        let inner_prior_cap: meadowcap::WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            NamespaceSignature,
+            SubspaceId,
+            SubspaceSignature,
+        > = prior_cap.into();
+        let inner_entry: willow_data_model::entry::Entry<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            SubspaceId,
+            PayloadDigest,
+        > = entry.into();
+
+        Self(meadowcap::PriorCapEntryPair::new(
+            inner_prior_cap,
+            inner_entry,
+        ))
+    }
+
+    /// Returns a [`WriteCapability`] which was previously encoded against..
+    pub fn prior_cap(&self) -> &WriteCapability {
+        <&WriteCapability>::from(self.0.prior_cap())
+    }
+
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    pub fn entry(&self) -> &Entry {
+        <&Entry>::from(self.0.entry())
+    }
+}
+
 /// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
 impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
     async fn relative_encode<C>(

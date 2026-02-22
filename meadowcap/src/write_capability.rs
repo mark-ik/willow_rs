@@ -883,7 +883,7 @@ pub struct PriorCapEntryPair<
     PayloadDigest,
 > {
     /// The previous [`WriteCapability`] which was decoded.
-    pub prior_cap: WriteCapability<
+    prior_cap: WriteCapability<
         MCL,
         MCC,
         MPL,
@@ -893,7 +893,65 @@ pub struct PriorCapEntryPair<
         UserSignature,
     >,
     /// An entry included by the [`WriteCapability`] being privately encoded against.
-    pub entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+>
+    PriorCapEntryPair<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        PayloadDigest,
+    >
+{
+    /// Returns a new [`PriorCapEntryPair`] with the given `prior_cap` and `entry`.
+    pub fn new(
+        prior_cap: WriteCapability<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+        >,
+        entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    ) -> Self {
+        Self { prior_cap, entry }
+    }
+
+    /// Returns a [`WriteCapability`] which was previously encoded against..
+    pub fn prior_cap(
+        &self,
+    ) -> &WriteCapability<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+    > {
+        &self.prior_cap
+    }
+
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    pub fn entry(&self) -> &Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest> {
+        &self.entry
+    }
 }
 
 #[cfg(feature = "dev")]

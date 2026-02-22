@@ -346,6 +346,54 @@ wrapper! {
     PriorAuthedEntryEntryPair; meadowcap::PriorAuthedEntryEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest, SubspaceSecret>
 }
 
+impl PriorAuthedEntryEntryPair {
+    /// Returns a new [`PriorAuthedEntryEntryPair`] with the given `prior_authed_entry` and `entry`.
+    pub fn new(prior_authed_entry: AuthorisedEntry, entry: Entry) -> Self {
+        let inner_prior_authed_entry: willow_data_model::authorisation::AuthorisedEntry<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            SubspaceId,
+            PayloadDigest,
+            meadowcap::McAuthorisationToken<
+                MCL,
+                MCC,
+                MPL,
+                NamespaceId,
+                NamespaceSignature,
+                SubspaceId,
+                SubspaceSignature,
+                SubspaceSecret,
+            >,
+        > = prior_authed_entry.into();
+
+        let inner_entry: willow_data_model::entry::Entry<
+            MCL,
+            MCC,
+            MPL,
+            NamespaceId,
+            SubspaceId,
+            PayloadDigest,
+        > = entry.into();
+
+        Self(meadowcap::PriorAuthedEntryEntryPair::new(
+            inner_prior_authed_entry,
+            inner_entry,
+        ))
+    }
+
+    /// Returns the previous [`AuthorisedEntry`] which was decoded against.
+    pub fn prior_authed_entry(&self) -> &AuthorisedEntry {
+        <&AuthorisedEntry>::from(self.0.prior_authed_entry())
+    }
+
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    pub fn entry(&self) -> &Entry {
+        <&Entry>::from(self.0.entry())
+    }
+}
+
 /// Implements relative encoding according to the [EncodeMeadowcapAuthorisationTokenRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeMeadowcapAuthorisationTokenRelative) encoding function.
 impl RelativeEncodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
     async fn relative_encode<C>(

@@ -588,7 +588,7 @@ pub struct PriorAuthedEntryEntryPair<
     UserKeypair,
 > {
     /// The previous [`AuthorisedEntry`] which was decoded.
-    pub prior_authed_entry: AuthorisedEntry<
+    prior_authed_entry: AuthorisedEntry<
         MCL,
         MCC,
         MPL,
@@ -607,7 +607,88 @@ pub struct PriorAuthedEntryEntryPair<
         >,
     >,
     /// An entry included by the [`WriteCapability`] being privately encoded against.
-    pub entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+}
+
+impl<
+    const MCL: usize,
+    const MCC: usize,
+    const MPL: usize,
+    NamespacePublicKey,
+    NamespaceSignature,
+    UserPublicKey,
+    UserSignature,
+    PayloadDigest,
+    UserKeypair,
+>
+    PriorAuthedEntryEntryPair<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        NamespaceSignature,
+        UserPublicKey,
+        UserSignature,
+        PayloadDigest,
+        UserKeypair,
+    >
+{
+    /// Returns a new [`PriorAuthedEntryEntryPair`] with the given `prior_authed_entry` and `entry`.
+    pub fn new(
+        prior_authed_entry: AuthorisedEntry<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            UserPublicKey,
+            PayloadDigest,
+            McAuthorisationToken<
+                MCL,
+                MCC,
+                MPL,
+                NamespacePublicKey,
+                NamespaceSignature,
+                UserPublicKey,
+                UserSignature,
+                UserKeypair,
+            >,
+        >,
+        entry: Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest>,
+    ) -> Self {
+        Self {
+            prior_authed_entry,
+            entry,
+        }
+    }
+
+    /// Returns the previous [`AuthorisedEntry`] which was decoded against.
+    pub fn prior_authed_entry(
+        &self,
+    ) -> &AuthorisedEntry<
+        MCL,
+        MCC,
+        MPL,
+        NamespacePublicKey,
+        UserPublicKey,
+        PayloadDigest,
+        McAuthorisationToken<
+            MCL,
+            MCC,
+            MPL,
+            NamespacePublicKey,
+            NamespaceSignature,
+            UserPublicKey,
+            UserSignature,
+            UserKeypair,
+        >,
+    > {
+        &self.prior_authed_entry
+    }
+
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    pub fn entry(&self) -> &Entry<MCL, MCC, MPL, NamespacePublicKey, UserPublicKey, PayloadDigest> {
+        &self.entry
+    }
 }
 
 impl<
@@ -733,10 +814,10 @@ where
         let prev = &rel.prior_authed_entry;
         let entry = &rel.entry;
 
-        let pair = crate::PriorCapEntryPair {
-            prior_cap: prev.authorisation_token().capability().clone(),
-            entry: entry.clone(),
-        };
+        let pair = crate::PriorCapEntryPair::new(
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
 
         self.capability.relative_encode(&pair, consumer).await?;
         self.signature().encode(consumer).await?;
@@ -828,10 +909,10 @@ where
         let prev = &rel.prior_authed_entry;
         let entry = &rel.entry;
 
-        let pair = crate::PriorCapEntryPair {
-            prior_cap: prev.authorisation_token().capability().clone(),
-            entry: entry.clone(),
-        };
+        let pair = crate::PriorCapEntryPair::new(
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
 
         let write_cap = WriteCapability::relative_decode(&pair, producer).await?;
         let signature = UserSignature::decode(producer)
