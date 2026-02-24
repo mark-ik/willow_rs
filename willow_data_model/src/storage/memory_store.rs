@@ -29,6 +29,14 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     }
 }
 
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT> Default
+    for MemoryStore<MCL, MCC, MPL, N, S, PD, AT>
+{
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT> Clone
     for MemoryStore<MCL, MCC, MPL, N, S, PD, AT>
 {
@@ -99,7 +107,7 @@ where
 
         let entry = entry
             .into_authorised_entry(ingredients)
-            .map_err(|err| CreateEntryError::AuthorisationTokenError(err))?;
+            .map_err(CreateEntryError::AuthorisationTokenError)?;
 
         let mut store = self.rc.write().await;
 
@@ -249,7 +257,7 @@ where
             .collect();
 
         if prevent_pruning && !prune_these.is_empty() {
-            return true;
+            true
         } else {
             for path_to_prune in prune_these {
                 self.entries.remove(&path_to_prune);
@@ -260,7 +268,7 @@ where
                     new_entry.wdm_path().clone(),
                     ControlEntry {
                         authorisation_token: new_entry.authorisation_token().clone(),
-                        payload: payload.unwrap_or(Bytes::new()),
+                        payload: payload.unwrap_or_default(),
                         payload_digest: new_entry.wdm_payload_digest().clone(),
                         payload_length: new_entry.wdm_payload_length(),
                         timestamp: new_entry.wdm_timestamp(),
@@ -268,7 +276,7 @@ where
                 );
             }
 
-            return false;
+            false
         }
     }
 }
@@ -408,10 +416,10 @@ where
         match found {
             None => Ok(false),
             Some(entry) => {
-                if let Some(expected) = expected_digest {
-                    if entry.payload_digest != expected {
-                        return Ok(false);
-                    }
+                if let Some(expected) = expected_digest
+                    && entry.payload_digest != expected
+                {
+                    return Ok(false);
                 }
 
                 Ok(subspace_store.entries.remove(key.wdm_path()).is_some())
@@ -512,12 +520,12 @@ where
         let subspace_store = namespace_store.get_or_create_subspace_store(key.wdm_subspace_id());
 
         match subspace_store.entries.get(key.wdm_path()) {
-            None => return Ok(None),
+            None => Ok(None),
             Some(found) => {
-                if let Some(expected) = expected_digest {
-                    if found.payload_digest != expected {
-                        return Ok(None);
-                    }
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Ok(None);
                 }
 
                 let entry = Entry::builder()
@@ -640,9 +648,9 @@ where
             entries_to_produce
         };
 
-        return entries_to_produce
+        entries_to_produce
             .into_producer()
-            .to_map_error(|_| unreachable!());
+            .to_map_error(|_| unreachable!())
     }
 
     /// A no-op, because the store is not persistent.
