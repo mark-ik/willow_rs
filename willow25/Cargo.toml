@@ -32,6 +32,8 @@ signature = "2.2.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 constant_time_eq = { version = "0.4.2", default-features = false }
 rand_core = "0.6.4"
+bytes = { version = "1.10.1", default-features = false }
+frugal_async = "0.1.0"
 
 # Dependencies when enabling the `dev` feature:
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }

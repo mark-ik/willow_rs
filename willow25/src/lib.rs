@@ -189,6 +189,7 @@ pub mod authorisation;
 pub mod entry;
 pub mod groupings;
 pub mod paths;
+pub mod storage;
 
 /// A “prelude” for crates using the `willow25` crate.
 ///
