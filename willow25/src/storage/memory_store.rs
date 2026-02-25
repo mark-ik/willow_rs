@@ -399,7 +399,7 @@ impl crate::storage::store::Store for MemoryStore {
     }
 
     async fn flush(&mut self) -> Result<(), <Self as super::store::Store>::InternalError> {
-        todo!()
+        Ok(())
     }
 }
 

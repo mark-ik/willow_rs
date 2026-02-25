@@ -4,7 +4,7 @@ use ufotofu::{BulkProducer, Producer};
 
 /// The most basic trait describing storage for [`Entry`](Entries).
 ///
-/// A `Store` is a collection of entries such that none of them would [prefix-prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning).
+/// A `Store` is a collection of entries such that none of them would [prefix-prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) each other.
 ///
 /// This trait provides only a very basic set of operations: creation of new entries, querying individual entries and all entries within an [`Area`], local deletion, and accessing (subslices of) payloads. More specialised operations are provided by subtraits.
 ///
