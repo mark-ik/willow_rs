@@ -865,9 +865,9 @@ checksum = "562d481066bde0658276a35467c4af00bdc6ee726305698a55b86e61d7ad82bb"
 
 [[package]]
 name = "ufotofu"
-version = "0.8.6"
+version = "0.8.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4fed40645b38c1233b2fa12f4c892951e1708f58e17ea7ec8bbaf1291600dc7d"
+checksum = "4eb83b48b7e5d813ab27adbc879bef8d3fccfc5f161ef037395e10f39b7ee7a4"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -984,13 +984,14 @@ dependencies = [
 
 [[package]]
 name = "willow-data-model"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "anyhash",
  "arbitrary",
  "bytes",
  "compact_u64",
  "either",
+ "frugal_async",
  "hifitime",
  "order_theory",
  "pollster",
@@ -1005,9 +1006,11 @@ dependencies = [
  "anyhash",
  "arbitrary",
  "bab_rs",
+ "bytes",
  "const-hex",
  "constant_time_eq",
  "ed25519-dalek",
+ "frugal_async",
  "hifitime",
  "meadowcap",
  "order_theory",

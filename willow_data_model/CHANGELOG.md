@@ -1,3 +1,8 @@
+## 0.6.1
+
+Add the `storage` module, with the most basic `Store` trait and a `MemoryStore`
+implementing it.
+
 # 0.6.0
 
 #### Breaking
