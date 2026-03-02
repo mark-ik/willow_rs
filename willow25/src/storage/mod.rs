@@ -4,8 +4,11 @@
 
 mod store;
 pub use store::*;
+mod persistent_store;
+pub use persistent_store::*;
 
 #[cfg(feature = "std")]
 mod memory_store;
 #[cfg(feature = "std")]
 pub use memory_store::*;
+

@@ -1,0 +1,415 @@
+use crate::authorisation::McIngredients;
+use crate::authorisation::PossiblyAuthorisedEntry;
+use crate::prelude::*;
+use crate::storage::CreateEntryError;
+use crate::storage::Store;
+use base64::prelude::*;
+use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
+use ufotofu::BulkProducer;
+use ufotofu::IntoConsumer;
+use ufotofu::codec::Decodable;
+use ufotofu::codec::Encodable;
+use ufotofu::prelude::*;
+use ufotofu::producer::clone_from_slice;
+
+/// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) which persists Willow data to disk.
+pub struct PersistentStore {
+    database: Database,
+}
+
+impl PersistentStore {
+    pub fn new(database: Database) -> Self {
+        Self { database }
+    }
+
+    fn namespace_keyspace(&self, namespace: &NamespaceId) -> Result<Keyspace, FjallError> {
+        self.database.keyspace(
+            &namespace_to_base64(namespace),
+            KeyspaceCreateOptions::default,
+        )
+    }
+
+    /// Returns ['true'] if the given entry will be pruned by entries persisted by the store.
+    async fn will_be_pruned<E>(
+        &self,
+        namespace_keyspace: &Keyspace,
+        entry: &E,
+    ) -> Result<Option<AuthorisedEntry>, FjallError>
+    where
+        E: Entrylike,
+    {
+        let prefix = entry.subspace_id().as_bytes();
+
+        for item in namespace_keyspace.prefix(prefix) {
+            let (key, value) = item.into_inner()?;
+
+            let (other_subspace, other_path, other_timestamp) = decode_spt_key(&key).await;
+
+            let (other_payload_length, other_payload_digest, other_auth_token) =
+                decode_entry_values(&value).await;
+
+            // We unwrap here because we should only be persisting valid entries.
+            let other_entry = Entry::builder()
+                .namespace_id(entry.namespace_id().clone())
+                .subspace_id(other_subspace)
+                .path(other_path)
+                .timestamp(other_timestamp)
+                .payload_length(other_payload_length)
+                .payload_digest(other_payload_digest)
+                .build()
+                .unwrap();
+
+            if entry.path().is_prefixed_by(other_entry.path()) && other_entry.is_newer_than(entry) {
+                // Unsafely create authed entry because we trust we only persist authorised entries
+                let authed = unsafe {
+                    PossiblyAuthorisedEntry::new(other_entry, other_auth_token)
+                        .into_authorised_entry_unchecked()
+                };
+
+                return Ok(Some(authed));
+            }
+        }
+
+        Ok(None)
+    }
+
+    /// Returns a vec of Fjall keys representing entries which would be pruned by the given entry.
+    async fn collect_keys_to_prune<E>(
+        &self,
+        namespace_keyspace: &Keyspace,
+        entry: &E,
+    ) -> Result<Vec<fjall::Slice>, FjallError>
+    where
+        E: Entrylike,
+    {
+        let same_subspace_path_prefix =
+            encode_subspace_path_key(entry.subspace_id(), entry.path(), false).await;
+
+        let mut keys_to_prune: Vec<fjall::Slice> = Vec::new();
+
+        for item in namespace_keyspace.prefix(same_subspace_path_prefix) {
+            let (key, value) = item.into_inner()?;
+
+            let (other_subspace, other_path, other_timestamp) = decode_spt_key(&key).await;
+            let (other_payload_length, other_payload_digest, _other_auth_token) =
+                decode_entry_values(&value).await;
+
+            // We unwrap here because we should only be persisting valid entries.
+            let other_entry = Entry::builder()
+                .namespace_id(entry.namespace_id().clone())
+                .subspace_id(other_subspace)
+                .path(other_path)
+                .timestamp(other_timestamp)
+                .payload_length(other_payload_length)
+                .payload_digest(other_payload_digest)
+                .build()
+                .unwrap();
+
+            if entry.is_newer_than(&other_entry) {
+                keys_to_prune.push(key)
+            }
+        }
+
+        Ok(keys_to_prune)
+    }
+}
+
+impl<ProducerError> From<FjallError> for CreateEntryError<FjallError, ProducerError> {
+    fn from(value: FjallError) -> Self {
+        CreateEntryError::StoreError(value)
+    }
+}
+
+impl Store for PersistentStore {
+    type InternalError = FjallError;
+
+    async fn create_entry<Data, P>(
+        &mut self,
+        data: &Data,
+        payload_producer: P,
+        payload_length: u64,
+        ingredients: &McIngredients,
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<<Self as Store>::InternalError, P::Error>>
+    where
+        Data: ?Sized + Namespaced + Coordinatelike,
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        // Produce a payload digest.
+
+        let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
+
+        let payload_digest: PayloadDigest = todo!();
+
+        // We can unwrap here because we've got all the details.
+        let entry = Entry::builder()
+            .namespace_id(data.namespace_id().clone())
+            .subspace_id(data.subspace_id().clone())
+            .path(data.path().clone())
+            .timestamp(data.timestamp())
+            .payload_length(payload_length)
+            .payload_digest(payload_digest)
+            .build()
+            .unwrap();
+
+        // Check if this entry would be pruned immediately.
+        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+            Ok(Some(newer)) => return Ok(None),
+            Err(err) => return Err(CreateEntryError::from(err)),
+            Ok(None) => {
+                // It's fine, continue!
+            }
+        }
+
+        // Check if this entry will prune any other entries.
+        let keys_to_prune = self
+            .collect_keys_to_prune(&namespace_keyspace, &entry)
+            .await
+            .map_err(CreateEntryError::from)?;
+
+        let batch = self.database.batch();
+
+        for key in keys_to_prune {
+            batch.remove(&namespace_keyspace, key);
+            // TODO: Remove payload too.
+        }
+
+        let auth_token = AuthorisationToken::new_for_entry(
+            &entry,
+            ingredients.capability(),
+            ingredients.keypair(),
+        )
+        .map_err(|err| CreateEntryError::AuthorisationTokenError(err))?;
+
+        // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
+        let authed_entry = unsafe {
+            PossiblyAuthorisedEntry::new(entry, auth_token).into_authorised_entry_unchecked()
+        };
+
+        let entry_key = encode_spt_key(
+            authed_entry.subspace_id(),
+            authed_entry.path(),
+            authed_entry.timestamp(),
+        )
+        .await;
+        let entry_value = encode_entry_values(
+            authed_entry.payload_length(),
+            authed_entry.payload_digest(),
+            &authed_entry.authorisation_token(),
+        )
+        .await;
+
+        batch.insert(&namespace_keyspace, entry_key, entry_value);
+        // TODO: Also insert the payload.
+
+        batch.commit()?;
+
+        Ok(Some(authed_entry))
+    }
+
+    async fn create_entry_nondestructive<Data, P, H>(
+        &mut self,
+        data: &Data,
+        payload_producer: P,
+        payload_length: u64,
+        ingredients: &crate::authorisation::McIngredients,
+    ) -> Result<
+        super::NondestructiveInsert,
+        super::CreateEntryError<<Self as Store>::InternalError, P::Error>,
+    >
+    where
+        Data: ?Sized + crate::prelude::Namespaced + crate::prelude::Coordinatelike,
+        P: ufotofu::BulkProducer<Item = u8, Final = ()>,
+    {
+        todo!()
+    }
+
+    async fn insert_entry(
+        &mut self,
+        entry: crate::prelude::AuthorisedEntry,
+    ) -> Result<bool, <Self as Store>::InternalError> {
+        todo!()
+    }
+
+    async fn forget_entry<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<crate::prelude::PayloadDigest>,
+    ) -> Result<bool, <Self as Store>::InternalError>
+    where
+        K: crate::prelude::Keylike,
+    {
+        todo!()
+    }
+
+    async fn forget_area(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area: &crate::prelude::Area,
+    ) -> Result<(), <Self as Store>::InternalError> {
+        todo!()
+    }
+
+    async fn forget_namespace(
+        &mut self,
+        namespace_id: &NamespaceId,
+    ) -> Result<(), <Self as Store>::InternalError> {
+        todo!()
+    }
+
+    async fn get_entry<K, Slice>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<crate::prelude::PayloadDigest>,
+        payload_slice: &Slice,
+    ) -> Result<
+        Option<(
+            crate::prelude::AuthorisedEntry,
+            impl ufotofu::BulkProducer<
+                Item = u8,
+                Final = (),
+                Error = super::PayloadProducerError<<Self as Store>::InternalError>,
+            >,
+        )>,
+        <Self as Store>::InternalError,
+    >
+    where
+        K: crate::prelude::Keylike,
+        Slice: std::ops::RangeBounds<u64>,
+    {
+        todo!()
+    }
+
+    async fn get_area(
+        &mut self,
+        namespace_id: NamespaceId,
+        area: crate::prelude::Area,
+    ) -> impl ufotofu::Producer<
+        Item = crate::prelude::AuthorisedEntry,
+        Final = (),
+        Error = <Self as Store>::InternalError,
+    > {
+        todo!()
+    }
+
+    async fn flush(&mut self) -> Result<(), <Self as Store>::InternalError> {
+        todo!()
+    }
+}
+
+fn namespace_to_base64(namespace: &NamespaceId) -> String {
+    BASE64_STANDARD.encode(namespace.as_bytes())
+}
+
+async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp) -> Vec<u8> {
+    let mut encoded_bytes_vec = Vec::new();
+    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
+
+    path.encode(&mut consumer).await.unwrap();
+    compact_u64::cu64_encode_standalone(u64::from(timestamp), &mut consumer)
+        .await
+        .unwrap();
+
+    let mut key_vec = Vec::from(subspace.to_bytes());
+    key_vec.append(&mut encoded_bytes_vec);
+
+    key_vec
+}
+
+async fn decode_spt_key(key: &fjall::Slice) -> (SubspaceId, Path, Timestamp) {
+    let subspace_slice: [u8; 32] = key[0..SUBSPACE_ID_WIDTH].try_into().unwrap();
+
+    let subspace = SubspaceId::from_bytes(&subspace_slice);
+
+    let mut producer = clone_from_slice(&key[SUBSPACE_ID_WIDTH..]);
+
+    // We unwrap here because we're the one's encoding these things, so we're the only ones who could screw it up.
+    let path = Path::decode(&mut producer).await.unwrap();
+
+    let timestamp = compact_u64::cu64_decode_standalone(&mut producer)
+        .await
+        .unwrap();
+
+    (subspace, path, Timestamp::from(timestamp))
+}
+
+async fn encode_entry_values(
+    payload_length: u64,
+    payload_digest: &PayloadDigest,
+    auth_token: &AuthorisationToken,
+) -> Vec<u8> {
+    let mut encoded_bytes_vec = Vec::new();
+    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
+
+    compact_u64::cu64_encode_standalone(payload_length, &mut consumer)
+        .await
+        .unwrap();
+    payload_digest.encode(&mut consumer).await.unwrap();
+    auth_token.signature().encode(&mut consumer).await.unwrap();
+    auth_token.capability().encode(&mut consumer).await.unwrap();
+
+    encoded_bytes_vec
+}
+
+async fn decode_entry_values(key: &fjall::Slice) -> (u64, PayloadDigest, AuthorisationToken) {
+    let mut producer = clone_from_slice(key);
+
+    let payload_length = compact_u64::cu64_decode_standalone(&mut producer)
+        .await
+        .unwrap();
+    let payload_digest = PayloadDigest::decode(&mut producer).await.unwrap();
+    let signature = SubspaceSignature::decode(&mut producer).await.unwrap();
+    let write_cap = WriteCapability::decode(&mut producer).await.unwrap();
+
+    let auth_token = AuthorisationToken::new(write_cap, signature);
+
+    (payload_length, payload_digest, auth_token)
+}
+
+async fn encode_subspace_path_key(
+    subspace_id: &SubspaceId,
+    path: &Path,
+    with_path_end: bool,
+) -> Vec<u8> {
+    let mut path_bytes_vec = Vec::<u8>::new();
+    let mut path_bytes_consumer = (&mut path_bytes_vec).into_consumer();
+
+    for component in path.components() {
+        for byte in component.as_ref() {
+            if *byte == 0 {
+                // Unwrap because IntoVec should not fail.
+                path_bytes_consumer
+                    .bulk_consume_full_slice(&[0, 2])
+                    .await
+                    .unwrap();
+            } else {
+                // Unwrap because IntoVec should not fail.
+                path_bytes_consumer
+                    .consume(Either::Left(*byte))
+                    .await
+                    .unwrap();
+            }
+        }
+
+        // Unwrap because IntoVec should not fail.
+        path_bytes_consumer
+            .bulk_consume_full_slice(&[0, 1])
+            .await
+            .unwrap();
+
+        // Unwrap because IntoVec should not fail.
+        if with_path_end {
+            path_bytes_consumer
+                .bulk_consume_full_slice(&[0, 0])
+                .await
+                .unwrap();
+        }
+    }
+
+    // No timestamp here!
+
+    let mut vec = Vec::from(subspace_id.to_bytes());
+    vec.append(&mut path_bytes_vec);
+    vec
+}
