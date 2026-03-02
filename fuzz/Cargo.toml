@@ -298,3 +298,10 @@ path = "fuzz_targets/meadowcap/enc_rel_mcauthtoken_pair.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "meadowcap_enc_rel_mcauthtoken_pair_25"
+path = "fuzz_targets/meadowcap/enc_rel_mcauthtoken_pair_25.rs"
+test = false
+doc = false
+bench = false

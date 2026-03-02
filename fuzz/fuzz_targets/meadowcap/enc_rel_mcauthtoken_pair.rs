@@ -2,34 +2,23 @@
 
 use codec_relative::proptest::assert_relative_codec;
 use libfuzzer_sys::fuzz_target;
-use meadowcap::McAuthorisationToken;
+use meadowcap::{McAuthorisationToken, PriorAuthedEntryEntryPair};
 use ufotofu::codec_prelude::*;
 use willow25::entry::PayloadDigest;
-use willow_data_model::groupings::private_interest::PrivateAreaContext;
 use willow_data_model::prelude::*;
 
 fuzz_target!(|data: (
-    (
-        AuthorisedEntry<
-            4,
-            4,
-            4,
-            TestNamespace,
-            TestSubspace,
-            PayloadDigest,
-            McAuthorisationToken<
-                4,
-                4,
-                4,
-                TestNamespace,
-                TestNamespaceSignature,
-                TestSubspace,
-                TestSubspaceSignature,
-                (TestSubspace, TestSubspaceSecret),
-            >,
-        >,
-        Entry<4, 4, 4, TestNamespace, TestSubspace, PayloadDigest>,
-    ),
+    PriorAuthedEntryEntryPair<
+        4,
+        4,
+        4,
+        TestNamespace,
+        TestNamespaceSignature,
+        TestSubspace,
+        TestSubspaceSignature,
+        PayloadDigest,
+        (TestSubspace, TestSubspaceSecret),
+    >,
     McAuthorisationToken<
         4,
         4,

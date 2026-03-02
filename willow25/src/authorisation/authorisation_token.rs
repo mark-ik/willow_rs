@@ -5,6 +5,8 @@ use arbitrary::Arbitrary;
 
 use meadowcap::DoesNotAuthorise;
 
+use ufotofu::codec::{Blame, Decodable, DecodeError, Encodable};
+use ufotofu::codec_relative::{RelativeDecodable, RelativeEncodable};
 use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
@@ -334,5 +336,99 @@ impl McIngredients {
             SubspaceSecret,
         >::new(capability.into(), secret)
         .map(Into::into)
+    }
+}
+
+// The below version of PriorAuthedEntryEntryPair does *not* use the wrapper! macro, and is instead implemented from scratch.
+// Similarly, the RelativeEncodable and RelativeDecodable implementations are also duplicated from meadowcap/src/mc_authorisation_token.rs.
+// This is to avoid incompatibilities of our wrapper types and use of their internal types with the rust compiler.
+
+/// A pair of a prior [`AuthorisedEntry`] and [`Entry`], used to encoded and decode [`McAuthorisationToken`]s privately.
+#[derive(PartialEq, Clone, Debug)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub struct PriorAuthedEntryEntryPair {
+    /// The previous [`AuthorisedEntry`] which was decoded.
+    prior_authed_entry: AuthorisedEntry,
+    /// An entry included by the [`WriteCapability`] being privately encoded against.
+    entry: Entry,
+}
+
+impl PriorAuthedEntryEntryPair {
+    /// Returns a new [`PriorAuthedEntryEntryPair`] with the given `prior_authed_entry` and `entry`.
+    pub fn new(prior_authed_entry: AuthorisedEntry, entry: Entry) -> Self {
+        Self {
+            prior_authed_entry,
+            entry,
+        }
+    }
+
+    /// Returns the previous [`AuthorisedEntry`] which was decoded against.
+    pub fn prior_authed_entry(&self) -> &AuthorisedEntry {
+        &self.prior_authed_entry
+    }
+
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    pub fn entry(&self) -> &Entry {
+        &self.entry
+    }
+}
+
+/// Implements relative encoding according to the [EncodeMeadowcapAuthorisationTokenRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeMeadowcapAuthorisationTokenRelative) encoding function.
+impl RelativeEncodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
+    async fn relative_encode<C>(
+        &self,
+        rel: &PriorAuthedEntryEntryPair,
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: ufotofu::BulkConsumer<Item = u8> + ?Sized,
+    {
+        let prev = &rel.prior_authed_entry;
+        let entry = &rel.entry;
+
+        let pair = crate::authorisation::PriorCapEntryPair::new(
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
+
+        self.capability().relative_encode(&pair, consumer).await?;
+        self.signature().encode(consumer).await?;
+
+        Ok(())
+    }
+
+    /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
+    fn can_be_encoded_relative_to(&self, rel: &PriorAuthedEntryEntryPair) -> bool {
+        self.capability().granted_namespace() == rel.entry.namespace_id()
+            && self.capability().granted_area().includes(&rel.entry)
+    }
+}
+
+/// Implements relative decoding according to the [EncodeMeadowcapAuthorisationTokenRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeMeadowcapAuthorisationTokenRelative) encoding function.
+impl RelativeDecodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &PriorAuthedEntryEntryPair,
+        producer: &mut P,
+    ) -> Result<Self, ufotofu::codec::DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: ufotofu::BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let prev = &rel.prior_authed_entry;
+        let entry = &rel.entry;
+
+        let pair = crate::authorisation::PriorCapEntryPair::new(
+            prev.authorisation_token().capability().clone(),
+            entry.clone(),
+        );
+
+        let write_cap = WriteCapability::relative_decode(&pair, producer).await?;
+        let signature = SubspaceSignature::decode(producer)
+            .await
+            .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+
+        Ok(Self::new(write_cap, signature))
     }
 }
