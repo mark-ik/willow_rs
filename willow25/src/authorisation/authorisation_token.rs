@@ -339,7 +339,6 @@ impl McIngredients {
     }
 }
 
-// [TODO: OUR GENERIC FOLLY]
 // The below version of PriorAuthedEntryEntryPair does *not* use the wrapper! macro, and is instead implemented from scratch.
 // Similarly, the RelativeEncodable and RelativeDecodable implementations are also duplicated from meadowcap/src/mc_authorisation_token.rs.
 // This is to avoid incompatibilities of our wrapper types and use of their internal types with the rust compiler.
