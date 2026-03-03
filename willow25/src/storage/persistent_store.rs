@@ -3,6 +3,7 @@ use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
 use crate::storage::CreateEntryError;
 use crate::storage::NondestructiveInsert;
+use crate::storage::PayloadProducerError;
 use crate::storage::Store;
 use base64::prelude::*;
 use fjall::Guard;
@@ -457,24 +458,65 @@ impl Store for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
-        expected_digest: Option<crate::prelude::PayloadDigest>,
+        expected_digest: Option<PayloadDigest>,
         payload_slice: &Slice,
     ) -> Result<
         Option<(
-            crate::prelude::AuthorisedEntry,
-            impl ufotofu::BulkProducer<
+            AuthorisedEntry,
+            impl BulkProducer<
                 Item = u8,
                 Final = (),
-                Error = super::PayloadProducerError<<Self as Store>::InternalError>,
+                Error = PayloadProducerError<<Self as Store>::InternalError>,
             >,
         )>,
         <Self as Store>::InternalError,
     >
     where
-        K: crate::prelude::Keylike,
+        K: Keylike,
         Slice: std::ops::RangeBounds<u64>,
     {
-        todo!()
+        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+
+        // Does entry prefixed with these key exist?
+        let subspace_path_prefix =
+            encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
+
+        // Then get it.
+        if let Some(guard) = self.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
+            let (entry_key, entry_value) = guard.into_inner()?;
+
+            let (payload_length, payload_digest, token) = decode_entry_values(&entry_value).await;
+
+            if let Some(expected) = expected_digest {
+                if expected != payload_digest {
+                    return Ok(None);
+                }
+            }
+
+            let (subspace_id, path, timestamp) = decode_spt_key(&entry_key).await;
+
+            // We can unwrap here because we know we have all the details.
+            let entry = Entry::builder()
+                .namespace_id(namespace_id.clone())
+                .subspace_id(subspace_id)
+                .path(path)
+                .timestamp(timestamp)
+                .payload_length(payload_length)
+                .payload_digest(payload_digest)
+                .build()
+                .unwrap();
+
+            // We can unsafely authorise the entry here because we are only storing valid tokens.
+            let authed_entry = unsafe {
+                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
+            };
+
+            // TODO: Actually construct the bulk producer of the payload.
+
+            Ok(Some((authed_entry, todo!())))
+        } else {
+            Ok(None)
+        }
     }
 
     async fn get_area(
