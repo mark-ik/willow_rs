@@ -9,6 +9,7 @@ use crate::storage::PayloadProducerError;
 use crate::storage::Store;
 use base64::prelude::*;
 use fjall::Guard;
+use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
 use order_theory::GreatestElement;
 use ufotofu::BulkProducer;
@@ -532,7 +533,9 @@ impl Store for PersistentStore {
     }
 
     async fn flush(&mut self) -> Result<(), <Self as Store>::InternalError> {
-        todo!()
+        self.database.persist(PersistMode::SyncAll);
+
+        Ok(())
     }
 }
 
