@@ -446,7 +446,11 @@ impl Store for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
     ) -> Result<(), <Self as Store>::InternalError> {
-        todo!()
+        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+
+        self.database.delete_keyspace(namespace_keyspace)
+
+        // TODO: Delete payloads - these might be in a different keyspace.
     }
 
     async fn get_entry<K, Slice>(
