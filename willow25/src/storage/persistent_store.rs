@@ -2,6 +2,7 @@ use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
 use crate::storage::CreateEntryError;
+use crate::storage::NondestructiveInsert;
 use crate::storage::Store;
 use base64::prelude::*;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
@@ -166,7 +167,7 @@ impl Store for PersistentStore {
             .await
             .map_err(CreateEntryError::from)?;
 
-        let batch = self.database.batch();
+        let mut batch = self.database.batch();
 
         for key in keys_to_prune {
             batch.remove(&namespace_keyspace, key);
@@ -211,23 +212,126 @@ impl Store for PersistentStore {
         data: &Data,
         payload_producer: P,
         payload_length: u64,
-        ingredients: &crate::authorisation::McIngredients,
-    ) -> Result<
-        super::NondestructiveInsert,
-        super::CreateEntryError<<Self as Store>::InternalError, P::Error>,
-    >
+        ingredients: &McIngredients,
+    ) -> Result<NondestructiveInsert, CreateEntryError<<Self as Store>::InternalError, P::Error>>
     where
         Data: ?Sized + crate::prelude::Namespaced + crate::prelude::Coordinatelike,
         P: ufotofu::BulkProducer<Item = u8, Final = ()>,
     {
-        todo!()
+        // Produce a payload digest.
+
+        let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
+
+        let payload_digest: PayloadDigest = todo!();
+
+        // We can unwrap here because we've got all the details.
+        let entry = Entry::builder()
+            .namespace_id(data.namespace_id().clone())
+            .subspace_id(data.subspace_id().clone())
+            .path(data.path().clone())
+            .timestamp(data.timestamp())
+            .payload_length(payload_length)
+            .payload_digest(payload_digest)
+            .build()
+            .unwrap();
+
+        // Check if this entry would be pruned immediately.
+        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+            Ok(Some(newer)) => return Ok(NondestructiveInsert::Outdated),
+            Err(err) => return Err(CreateEntryError::from(err)),
+            Ok(None) => {
+                // It's fine, continue!
+            }
+        }
+
+        // Check if this entry will prune any other entries.
+        let keys_to_prune = self
+            .collect_keys_to_prune(&namespace_keyspace, &entry)
+            .await
+            .map_err(CreateEntryError::from)?;
+
+        if keys_to_prune.len() > 0 {
+            return Ok(NondestructiveInsert::Prevented);
+        }
+
+        let mut batch = self.database.batch();
+
+        let auth_token = AuthorisationToken::new_for_entry(
+            &entry,
+            ingredients.capability(),
+            ingredients.keypair(),
+        )
+        .map_err(|err| CreateEntryError::AuthorisationTokenError(err))?;
+
+        // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
+        let authed_entry = unsafe {
+            PossiblyAuthorisedEntry::new(entry, auth_token).into_authorised_entry_unchecked()
+        };
+
+        let entry_key = encode_spt_key(
+            authed_entry.subspace_id(),
+            authed_entry.path(),
+            authed_entry.timestamp(),
+        )
+        .await;
+        let entry_value = encode_entry_values(
+            authed_entry.payload_length(),
+            authed_entry.payload_digest(),
+            &authed_entry.authorisation_token(),
+        )
+        .await;
+
+        batch.insert(&namespace_keyspace, entry_key, entry_value);
+        // TODO: Also insert the payload.
+
+        batch.commit()?;
+
+        Ok(NondestructiveInsert::Success(authed_entry))
     }
 
     async fn insert_entry(
         &mut self,
         entry: crate::prelude::AuthorisedEntry,
     ) -> Result<bool, <Self as Store>::InternalError> {
-        todo!()
+        // Produce a payload digest.
+
+        let namespace_keyspace = self.namespace_keyspace(entry.namespace_id())?;
+
+        // Check if this entry would be pruned immediately.
+        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+            Ok(Some(_newer)) => return Ok(false),
+            Err(err) => return Err(err),
+            Ok(None) => {
+                // It's fine, continue!
+            }
+        }
+
+        // Check if this entry will prune any other entries.
+        let keys_to_prune = self
+            .collect_keys_to_prune(&namespace_keyspace, &entry)
+            .await?;
+
+        let mut batch = self.database.batch();
+
+        for key in keys_to_prune {
+            batch.remove(&namespace_keyspace, key);
+            // TODO: Remove payload too.
+        }
+
+        let entry_key = encode_spt_key(entry.subspace_id(), entry.path(), entry.timestamp()).await;
+        let entry_value = encode_entry_values(
+            entry.payload_length(),
+            entry.payload_digest(),
+            &entry.authorisation_token(),
+        )
+        .await;
+
+        batch.insert(&namespace_keyspace, entry_key, entry_value);
+        // TODO: Also insert the payload.
+
+        batch.commit()?;
+
+        Ok(true)
     }
 
     async fn forget_entry<K>(
