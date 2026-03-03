@@ -5,6 +5,7 @@ use crate::storage::CreateEntryError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::Store;
 use base64::prelude::*;
+use fjall::Guard;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
@@ -28,6 +29,19 @@ impl PersistentStore {
             &namespace_to_base64(namespace),
             KeyspaceCreateOptions::default,
         )
+    }
+
+    /// Returns the first fjall k/v pair prefixed with the given key, or `Ok(None)` if nothing was found.
+    fn prefix_gt(
+        &self,
+        namespace_keyspace: &Keyspace,
+        prefix: &[u8],
+    ) -> Result<Option<Guard>, FjallError> {
+        if let Some(guard) = namespace_keyspace.prefix(prefix).next() {
+            Ok(Some(guard))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Returns ['true'] if the given entry will be pruned by entries persisted by the store.
@@ -338,12 +352,41 @@ impl Store for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
-        expected_digest: Option<crate::prelude::PayloadDigest>,
+        expected_digest: Option<PayloadDigest>,
     ) -> Result<bool, <Self as Store>::InternalError>
     where
-        K: crate::prelude::Keylike,
+        K: Keylike,
     {
-        todo!()
+        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+
+        // Does entry prefixed with these key exist?
+        let subspace_path_prefix =
+            encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
+
+        // Then remove it.
+        if let Some(guard) = self.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
+            let (entry_key, entry_value) = guard.into_inner()?;
+
+            if let Some(expected) = expected_digest {
+                let (_payload_length, payload_digest, _token) =
+                    decode_entry_values(&entry_value).await;
+
+                if expected != payload_digest {
+                    return Ok(false);
+                }
+            }
+
+            let mut batch = self.database.batch();
+
+            batch.remove(&namespace_keyspace, entry_key);
+            // TODO: Remove corresponding payload too.
+
+            batch.commit()?;
+
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 
     async fn forget_area(
