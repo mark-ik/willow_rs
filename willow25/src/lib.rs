@@ -185,6 +185,7 @@ pub use willow25_macros::component_internal;
 #[doc(hidden)]
 pub use willow25_macros::path_internal;
 
+pub mod defaults;
 pub mod authorisation;
 pub mod entry;
 pub mod groupings;

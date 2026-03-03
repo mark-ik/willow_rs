@@ -92,6 +92,19 @@ impl EntryBuilder {
         new
     }
 
+    pub fn default_namespace_id(&mut self) -> &mut Self {
+        self.namespace_id(crate::defaults::default_namespace_id())
+    }
+
+    pub fn default_subspace_id(&mut self) -> &mut Self {
+        self.subspace_id(crate::defaults::default_subspace_id())
+    }
+
+    pub fn default_payload(&mut self) -> &mut Self {
+        self.payload_digest(crate::defaults::default_payload_digest())
+            .payload_length(crate::defaults::DEFAULT_PAYLOAD_LENGTH)
+    }
+
     /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the payload given by the producer.
     ///
     /// ```
