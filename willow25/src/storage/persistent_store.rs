@@ -392,9 +392,54 @@ impl Store for PersistentStore {
     async fn forget_area(
         &mut self,
         namespace_id: &NamespaceId,
-        area: &crate::prelude::Area,
+        area: &Area,
     ) -> Result<(), <Self as Store>::InternalError> {
-        todo!()
+        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+
+        let entry_iterator = match area.subspace() {
+            Some(subspace) => {
+                // One particular subspace.
+                let subspace_prefix = encode_subspace_path_key(subspace, area.path(), false).await;
+
+                namespace_keyspace.prefix(subspace_prefix)
+            }
+            None => {
+                // Any subspace.
+                namespace_keyspace.iter()
+            }
+        };
+
+        let mut batch = self.database.batch();
+
+        for guard in entry_iterator {
+            let (key, _value) = guard.into_inner()?;
+
+            let (subspace_id, path, timestamp) = decode_spt_key(&key).await;
+
+            let prefix_matches = match area.subspace() {
+                Some(area_subspace) => {
+                    area_subspace == &subspace_id && path.is_prefixed_by(area.path())
+                }
+                None => true,
+            };
+
+            if prefix_matches == false {
+                continue;
+            }
+
+            let timestamp_included = area.times().includes_value(&timestamp);
+
+            if !timestamp_included {
+                continue;
+            }
+
+            batch.remove(&namespace_keyspace, key);
+            // TODO: Remove corresponding payload.
+        }
+
+        batch.commit()?;
+
+        Ok(())
     }
 
     async fn forget_namespace(
