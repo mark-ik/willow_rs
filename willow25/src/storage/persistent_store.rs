@@ -1,3 +1,5 @@
+use std::borrow::Borrow;
+
 use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
@@ -8,6 +10,7 @@ use crate::storage::Store;
 use base64::prelude::*;
 use fjall::Guard;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
+use order_theory::GreatestElement;
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
 use ufotofu::codec::Decodable;
@@ -522,17 +525,116 @@ impl Store for PersistentStore {
     async fn get_area(
         &mut self,
         namespace_id: NamespaceId,
-        area: crate::prelude::Area,
-    ) -> impl ufotofu::Producer<
-        Item = crate::prelude::AuthorisedEntry,
-        Final = (),
-        Error = <Self as Store>::InternalError,
-    > {
-        todo!()
+        area: Area,
+    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = <Self as Store>::InternalError>
+    {
+        EntryProducer::new(namespace_id, self, area.into())
     }
 
     async fn flush(&mut self) -> Result<(), <Self as Store>::InternalError> {
         todo!()
+    }
+}
+
+struct EntryProducer<StoreRef> {
+    namespace_id: NamespaceId,
+    store: StoreRef,
+    range: Range3d,
+    iter: Option<fjall::Iter>,
+}
+
+impl<StoreRef> EntryProducer<StoreRef> {
+    fn new(namespace_id: NamespaceId, store: StoreRef, range: Range3d) -> Self {
+        Self {
+            namespace_id,
+            range,
+            store,
+            iter: None,
+        }
+    }
+}
+
+impl<StoreRef> Producer for EntryProducer<StoreRef>
+where
+    StoreRef: Borrow<PersistentStore>,
+{
+    type Item = AuthorisedEntry;
+
+    type Final = ();
+
+    type Error = FjallError;
+
+    async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
+        loop {
+            let result = match self.iter.as_mut() {
+                Some(iter) => iter.next(),
+                None => {
+                    let range_start_key = encode_spt_key(
+                        &self.range.subspaces().start(),
+                        &self.range.paths().start(),
+                        *self.range.times().start(),
+                    )
+                    .await;
+
+                    let open_subspace_end = SubspaceId::greatest();
+                    let open_path_end = Path::greatest();
+
+                    let subspace_end = self.range.subspaces().end().unwrap_or(&open_subspace_end);
+                    let path_end = self.range.paths().end().unwrap_or(&open_path_end);
+
+                    let greatest_timestamp = Timestamp::from(u64::MAX);
+                    let time_end = self.range.times().end().unwrap_or(&greatest_timestamp);
+                    let range_end_key = encode_spt_key(subspace_end, path_end, *time_end).await;
+
+                    let namespace_keyspace =
+                        self.store.borrow().namespace_keyspace(&self.namespace_id)?;
+
+                    let mut new_iter = namespace_keyspace.range(range_start_key..=range_end_key);
+
+                    let next = new_iter.next();
+
+                    self.iter = Some(new_iter);
+
+                    next
+                }
+            };
+
+            match result {
+                Some(guard) => {
+                    let (key, value) = guard.into_inner()?;
+
+                    let (subspace, path, timestamp) = decode_spt_key(&key).await;
+                    let (length, digest, token) = decode_entry_values(&value).await;
+
+                    // We can unwrap here because we know we filled in all the details.
+                    let entry = Entry::builder()
+                        .namespace_id(self.namespace_id.clone())
+                        .subspace_id(subspace)
+                        .path(path)
+                        .timestamp(timestamp)
+                        .payload_length(length)
+                        .payload_digest(digest)
+                        .build()
+                        .unwrap();
+
+                    if !self.range.includes(&entry) {
+                        continue;
+                    }
+
+                    // We can unsafely authorise this entry because we don't store invalid entries.
+                    let authed_entry = unsafe {
+                        PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
+                    };
+
+                    return Ok(Either::Left(authed_entry));
+                }
+                None => return Ok(Either::Right(())),
+            }
+        }
+    }
+
+    async fn slurp(&mut self) -> Result<(), Self::Error> {
+        Ok(())
     }
 }
 
