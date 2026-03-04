@@ -28,6 +28,18 @@ const DEFAULT_PAYLOAD_DIGEST_BYTES: [u8; 32] = [59, 99, 143, 200, 242, 251, 104,
 /// Since the default payload digest is the WILLIAM3 digest of the empty string, this constant is 0.
 pub const DEFAULT_PAYLOAD_LENGTH: u64 = 0;
 
+
+fn build_default_authorisation_token() -> AuthorisationToken {
+    let capability = WriteCapability::new_communal(
+        default_namespace_id(),
+        default_subspace_id(),
+    );
+
+    AuthorisationToken::new_for_entry(&default_entry(), &capability, &default_subspace_secret())
+        .expect("Default authorisation token should be valid")
+}
+
+
 #[cfg(feature = "std")]
 static DEFAULT_NAMESPACE_ID: std::sync::LazyLock<NamespaceId> = std::sync::LazyLock::new(|| NamespaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES));
 #[cfg(feature = "std")]
@@ -42,30 +54,7 @@ static DEFAULT_SUBSPACE_SECRET: std::sync::LazyLock<SubspaceSecret> = std::sync:
 static DEFAULT_PAYLOAD_DIGEST: std::sync::LazyLock<PayloadDigest> = std::sync::LazyLock::new(|| PayloadDigest::from(DEFAULT_PAYLOAD_DIGEST_BYTES));
 
 #[cfg(feature = "std")]
-static DEFAULT_AUTHORISATION_TOKEN: std::sync::LazyLock<AuthorisationToken> = std::sync::LazyLock::new(|| {
-    let entry = Entry::builder()
-        .namespace_id(DEFAULT_NAMESPACE_ID.clone())
-        .subspace_id(DEFAULT_SUBSPACE_ID.clone())
-        .path(Path::new())
-        .timestamp(0)
-        .payload_length(0)
-        .payload_digest(DEFAULT_PAYLOAD_DIGEST.clone())
-        .build()
-        .expect("Default entry should be valid");
-
-
-    let capability = WriteCapability::new_communal(
-        DEFAULT_NAMESPACE_ID.clone(),
-        DEFAULT_SUBSPACE_ID.clone(),
-    );
-
-    AuthorisationToken::new_for_entry(
-        &entry,
-        &capability,
-        &DEFAULT_SUBSPACE_SECRET,
-    )
-    .expect("Default authorisation token should be valid")
-});
+static DEFAULT_AUTHORISATION_TOKEN: std::sync::LazyLock<AuthorisationToken> = std::sync::LazyLock::new(|| build_default_authorisation_token());
 
 /// Returns the default namespace ID, as specified in the [Willow25 spec](https://willowprotocol.org/specs/willow25/index.html#willow25_default_namespace_id).
 pub fn default_namespace_id() -> NamespaceId {
@@ -109,27 +98,7 @@ pub fn default_authorisation_token() -> AuthorisationToken {
     return DEFAULT_AUTHORISATION_TOKEN.clone();
 
     #[cfg(not(feature = "std"))]
-    {
-        let namespace_id = NamespaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES);
-        let subspace_id = SubspaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES);
-        let payload_digest = PayloadDigest::from(DEFAULT_PAYLOAD_DIGEST_BYTES);
-
-        let entry = Entry::builder()
-            .namespace_id(namespace_id.clone())
-            .subspace_id(subspace_id.clone())
-            .path(Path::new())
-            .timestamp(0)
-            .payload_length(0)
-            .payload_digest(payload_digest)
-            .build()
-            .expect("Default entry should be valid");
-
-        let capability = WriteCapability::new_communal(namespace_id, subspace_id);
-        let secret = SubspaceSecret(SigningKey::from_bytes(&DEFAULT_NAMESPACE_SECRET_BYTES));
-
-        AuthorisationToken::new_for_entry(&entry, &capability, &secret)
-            .expect("Default authorisation token should be valid")
-    }
+    return build_default_authorisation_token();
 }
 
 /// Returns the [default payload digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
@@ -139,4 +108,15 @@ pub fn default_payload_digest() -> PayloadDigest {
 
     #[cfg(not(feature = "std"))]
     return PayloadDigest::from(DEFAULT_PAYLOAD_DIGEST_BYTES);
+}
+
+pub fn default_entry() -> Entry {
+    Entry::builder()
+        .default_namespace_id()
+        .default_subspace_id()
+        .path(Path::new())
+        .timestamp(0)
+        .default_payload()
+        .build()
+        .expect("Default entry should be valid")
 }
