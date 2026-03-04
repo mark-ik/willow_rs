@@ -1,3 +1,7 @@
+## 0.7.0
+
+Remove the `storage` module again; storage will only be provided in the `willow25` crate going forward.
+
 ## 0.6.1
 
 Add the `storage` module, with the most basic `Store` trait and a `MemoryStore`
