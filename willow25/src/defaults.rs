@@ -12,7 +12,7 @@
 //! let token = default_authorisation_token();
 //! ```
 
-use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
+use ed25519_dalek::{Signature, SECRET_KEY_LENGTH, SIGNATURE_LENGTH, SigningKey};
 use crate::prelude::*;
 use crate::authorisation::{WriteCapability, AuthorisationToken};
 #[cfg(feature = "std")]
@@ -29,6 +29,9 @@ const DEFAULT_PAYLOAD_DIGEST_BYTES: [u8; PAYLOAD_DIGEST_WIDTH] = [59, 99, 143, 2
 
 /// Since the default payload digest is the WILLIAM3 digest of the empty string, this constant is 0.
 pub const DEFAULT_PAYLOAD_LENGTH: u64 = 0;
+
+/// The [signature](https://willowprotocol.org/specs/meadowcap/index.html#mcat_sig) for the [`default_authorisation_token`] as bytes.
+const DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES: [u8; SIGNATURE_LENGTH] = [149, 102, 47, 26, 70, 113, 114, 184, 62, 108, 253, 99, 43, 252, 101, 159, 127, 61, 86, 248, 177, 195, 52, 183, 27, 177, 171, 79, 4, 66, 175, 75, 179, 71, 242, 237, 58, 151, 136, 166, 205, 102, 219, 6, 227, 87, 33, 155, 39, 237, 251, 112, 146, 95, 149, 84, 49, 246, 154, 78, 67, 190, 145, 0];
 
 
 fn build_default_authorisation_token() -> AuthorisationToken {
@@ -57,6 +60,8 @@ static DEFAULT_PAYLOAD_DIGEST: LazyLock<PayloadDigest> = LazyLock::new(|| Payloa
 
 #[cfg(feature = "std")]
 static DEFAULT_AUTHORISATION_TOKEN: LazyLock<AuthorisationToken> = LazyLock::new(build_default_authorisation_token);
+#[cfg(feature = "std")]
+static DEFAULT_AUTHORISATION_TOKEN_SIGNATURE: LazyLock<Signature> = LazyLock::new(|| Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES));
 
 /// Returns the [default_namespace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_namespace_id).
 pub fn default_namespace_id() -> NamespaceId {
@@ -100,6 +105,24 @@ pub fn default_authorisation_token() -> AuthorisationToken {
         DEFAULT_AUTHORISATION_TOKEN.clone()
     } else {
         build_default_authorisation_token()
+    }
+}
+
+/// Returns the [signature](https://willowprotocol.org/specs/meadowcap/index.html#mcat_sig) for the [`default_authorisation_token`].
+///
+/// ```
+/// use willow25::defaults::{default_authorisation_token, default_authorisation_token_signature};
+///
+/// let token = default_authorisation_token();
+/// let token_signature: ed25519_dalek::Signature = token.signature().clone().into();
+///
+/// assert_eq!(default_authorisation_token_signature(), token_signature.into());
+/// ```
+pub fn default_authorisation_token_signature() -> Signature {
+    if cfg!(feature = "std") {
+        *DEFAULT_AUTHORISATION_TOKEN_SIGNATURE
+    } else {
+        Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES)
     }
 }
 
