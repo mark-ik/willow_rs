@@ -63,47 +63,56 @@ static DEFAULT_AUTHORISATION_TOKEN: LazyLock<AuthorisationToken> = LazyLock::new
 
 /// Returns the [default_namespace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_namespace_id).
 pub fn default_namespace_id() -> NamespaceId {
-    if cfg!(feature = "std") {
-        DEFAULT_NAMESPACE_ID.clone()
-    } else {
-        NamespaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES)
-    }
+    #[cfg(feature = "std")]
+    return DEFAULT_NAMESPACE_ID.clone();
+
+    #[cfg(not(feature = "std"))]
+    return NamespaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES);
 }
 
 /// Returns the [default_subspace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_subspace_id).
 pub fn default_subspace_id() -> SubspaceId {
-    if cfg!(feature = "std") {
-        DEFAULT_SUBSPACE_ID.clone()
-    } else {
-        SubspaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES)
-    }
+    #[cfg(feature = "std")]
+    return DEFAULT_SUBSPACE_ID.clone();
+
+    #[cfg(not(feature = "std"))]
+    return SubspaceId::from_bytes(&DEFAULT_NAMESPACE_ID_BYTES);
 }
 
 /// Returns the default namespace secret, i.e. the secret key that corresponds to the [`default_namespace_id`].
 pub fn default_namespace_secret() -> NamespaceSecret {
-    if cfg!(feature = "std") {
-        DEFAULT_NAMESPACE_SECRET.clone()
-    } else {
-        NamespaceSecret(SigningKey::from_bytes(&DEFAULT_NAMESPACE_SECRET_BYTES))
-    }
+    #[cfg(feature = "std")]
+    return DEFAULT_NAMESPACE_SECRET.clone();
+
+    #[cfg(not(feature = "std"))]
+    return NamespaceSecret(SigningKey::from_bytes(&DEFAULT_NAMESPACE_SECRET_BYTES));
 }
 
 /// Returns the default subspace secret, i.e. the secret key that corresponds to the [`default_subspace_id`].
 pub fn default_subspace_secret() -> SubspaceSecret {
-    if cfg!(feature = "std") {
-        DEFAULT_SUBSPACE_SECRET.clone()
-    } else {
-        SubspaceSecret(SigningKey::from_bytes(&DEFAULT_NAMESPACE_SECRET_BYTES))
-    }
+    #[cfg(feature = "std")]
+    return DEFAULT_SUBSPACE_SECRET.clone();
+
+    #[cfg(not(feature = "std"))]
+    return SubspaceSecret(SigningKey::from_bytes(&DEFAULT_NAMESPACE_SECRET_BYTES));
+}
+
+/// Returns the [default_payload_digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
+pub fn default_payload_digest() -> PayloadDigest {
+    #[cfg(feature = "std")]
+    return DEFAULT_PAYLOAD_DIGEST.clone();
+
+    #[cfg(not(feature = "std"))]
+    return PayloadDigest::from(DEFAULT_PAYLOAD_DIGEST_BYTES);
 }
 
 /// Returns the [default_authorisation_token](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_authorisation_token).
 pub fn default_authorisation_token() -> AuthorisationToken {
-    if cfg!(feature = "std") {
-        DEFAULT_AUTHORISATION_TOKEN.clone()
-    } else {
-        build_default_authorisation_token()
-    }
+    #[cfg(feature = "std")]
+    return DEFAULT_AUTHORISATION_TOKEN.clone();
+
+    #[cfg(not(feature = "std"))]
+    return build_default_authorisation_token();
 }
 
 /// Returns the [signature](https://willowprotocol.org/specs/meadowcap/index.html#mcat_sig) for the [`default_authorisation_token`].
@@ -118,15 +127,6 @@ pub fn default_authorisation_token() -> AuthorisationToken {
 /// ```
 pub fn default_authorisation_token_signature() -> SubspaceSignature {
     SubspaceSignature::from(Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES))
-}
-
-/// Returns the [default_payload_digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
-pub fn default_payload_digest() -> PayloadDigest {
-    if cfg!(feature = "std") {
-        DEFAULT_PAYLOAD_DIGEST.clone()
-    } else {
-        PayloadDigest::from(DEFAULT_PAYLOAD_DIGEST_BYTES)
-    }
 }
 
 /// Returns the [default_entry](https://willowprotocol.org/misc-definitions/index.html#default_entry).
