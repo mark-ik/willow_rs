@@ -116,8 +116,8 @@ pub fn default_authorisation_token() -> AuthorisationToken {
 ///
 /// assert_eq!(default_authorisation_token_signature(), token_signature.into());
 /// ```
-pub fn default_authorisation_token_signature() -> Signature {
-    Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES)
+pub fn default_authorisation_token_signature() -> SubspaceSignature {
+    SubspaceSignature::from(Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES))
 }
 
 /// Returns the [default_payload_digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
