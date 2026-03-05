@@ -1,4 +1,10 @@
-# 0.4.0
+# 0.4.1
+
+Add the `defaults` module.
+
+Add the `storage` module.
+
+Add various encodings.
 
 #### Breaking
 
