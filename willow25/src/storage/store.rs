@@ -23,7 +23,7 @@ pub trait Store {
     async fn create_entry<Data, P>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &McIngredients,
     ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
@@ -39,7 +39,7 @@ pub trait Store {
     async fn create_entry_nondestructive<Data, P, H>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &McIngredients,
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
@@ -121,7 +121,7 @@ pub trait Store {
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
     ) -> Result<(), SetPayloadError<Self::InternalError, P::Error>>
     where
