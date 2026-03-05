@@ -60,8 +60,6 @@ static DEFAULT_PAYLOAD_DIGEST: LazyLock<PayloadDigest> = LazyLock::new(|| Payloa
 
 #[cfg(feature = "std")]
 static DEFAULT_AUTHORISATION_TOKEN: LazyLock<AuthorisationToken> = LazyLock::new(build_default_authorisation_token);
-#[cfg(feature = "std")]
-static DEFAULT_AUTHORISATION_TOKEN_SIGNATURE: LazyLock<Signature> = LazyLock::new(|| Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES));
 
 /// Returns the [default_namespace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_namespace_id).
 pub fn default_namespace_id() -> NamespaceId {
@@ -119,11 +117,7 @@ pub fn default_authorisation_token() -> AuthorisationToken {
 /// assert_eq!(default_authorisation_token_signature(), token_signature.into());
 /// ```
 pub fn default_authorisation_token_signature() -> Signature {
-    if cfg!(feature = "std") {
-        *DEFAULT_AUTHORISATION_TOKEN_SIGNATURE
-    } else {
-        Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES)
-    }
+    Signature::from_bytes(&DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES)
 }
 
 /// Returns the [default_payload_digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
