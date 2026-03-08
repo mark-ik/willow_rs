@@ -11,6 +11,8 @@ use ufotofu::prelude::*;
 /// Stores must implement [`Clone`], and the expectation is that cloning is cheap and that changes on one clone also affect all other clones. You perform concurrent operations on a store by cloning it and then performing the operations on different clones.
 ///
 /// Important: persistent stores are not required to persist mutations immediately. Call the [`Store::flush`] method to ensure that an operation is persisted.
+///
+/// Implementations of this trait ands its subtraits must guarantee not to panic, even under adversarial inputs. It must be save to call the methods of a store based on input from an untrusted peer over the network.
 pub trait Store {
     /// The type of errors the store implementation might yield on any operation.
     type InternalError;

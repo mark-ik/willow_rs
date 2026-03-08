@@ -1,3 +1,8 @@
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
+
+use bab_rs::generic::storage::single_slice_store::SliceStreamResumptionInfo;
+use bab_rs::generic::storage::units::{ChunkCount, ChunkIndex};
 use ufotofu::prelude::*;
 
 use bab_rs::generic::storage::verifiable_streaming::SliceStreamingOptions;
@@ -7,20 +12,85 @@ use crate::storage::Store;
 
 /// An extension of the basic [`Store`] trait, adding the ability to store partial payloads.
 ///
-/// More specifically, a [`PayloadPrefixStore`] stores one *prefix* of the payload of each entry. It cannot store multiple disjoint subslices of the payload, nor single subslices that aren't prefixes (i.e., don't start from the beginning of the payload). On the upside, these constraints make for a more simple API than if things were more flexible.
+/// More specifically, a [`PayloadPrefixStore`] stores one *prefix* of the payload of each entry. It cannot store multiple disjoint subslices of the payload, nor single subslices that aren't prefixes (i.e., sublices that don't start from the beginning of the payload). On the upside, these constraints make for a more simple API than if things were more flexible.
 ///
-/// A [`PayloadPrefixStore`] ensures that the prefixes it stores actually belong to the claimed payload, via the [WILLIAM3](https://worm-blossom.github.io/bab/#instantiations_william). Hence, to append data to a payload prefix, it does not suffice to supply merely the raw payload bytes to append: you have to supply a [WILLIAM3 verifiable slice stream](https://worm-blossom.github.io/bab/#slice_verification). See [TODO]
+/// A [`PayloadPrefixStore`] ensures that the prefixes it stores actually belong to the claimed payload, via the [WILLIAM3](https://worm-blossom.github.io/bab/#instantiations_william). Hence, to append data to a payload prefix, it does not suffice to supply merely the raw payload bytes to append: you have to supply a [WILLIAM3 verifiable slice stream](https://worm-blossom.github.io/bab/#slice_verification). See [`PayloadPrefixStore::append_to_payload_prefix`] for more information.
 pub trait PayloadPrefixStore: Store {
     /// Appends to the payload prefix stored for some entry, and verifies the integrity of the appended data.
     ///
-    /// [TODO] how do I know the `stream_options`? [TODO] describe exactly what `p` must produce.
+    /// The producer `p` must emit a [verifiable slice encoding](https://worm-blossom.github.io/bab/#baseline_slice) that starts at the first chunk not currently available in the store, and whose optimisations match those in the given `stream_options`.
+    ///
+    /// Use the [`PayloadPrefixStore::prefix_stream_resumption_info`] method to obtain information about how to request an appropriate verifiable slice encoding.
     async fn append_to_payload_prefix<K, P>(
+        &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         p: &mut P,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), i16>
+    ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
     where
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>;
+
+    /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available.
+    ///
+    /// Note that by the time you call a different method on this store, the number of available bytes may have changed again.
+    async fn length_of_payload_prefix<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+    ) -> Result<u64, Self::InternalError>
+    where
+        K: Keylike;
+
+    /// Returns the [`SliceStreamResumptionInfo`] describing what data to request from a peer to continue appending to the payload of an entry.
+    async fn prefix_stream_resumption_info<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+    ) -> Result<Option<SliceStreamResumptionInfo>, Self::InternalError>
+    where
+        K: Keylike;
+
+    /// Writes a verifiable WILLIAM3 slice stream of (part of) the available payload prefix into `c`.
+    ///
+    /// The `start` index is given in chunks. Signals unavailability of data by closing the consumer (after writing all bytes that *are* available); or also closes the consumer after all requested bytes where written into it.
+    ///
+    /// The `stream_options` determine which optimisations are performed to obtain the stream. The `length` is given in chunks, not bytes.
+    async fn get_verifiable_stream<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        c: &mut C,
+        start: ChunkIndex,
+        length: ChunkCount,
+        stream_options: SliceStreamingOptions,
+    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>;
+}
+
+/// Everything that can go wrong when calling [`PayloadPrefixStore::append_to_payload_prefix`].
+#[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub enum AppendToPayloadPrefixError<ProducerError, StoreError> {
+    /// The [`BulkProducer`] supplying the bytes of the verifiable slice stream emitted an error.
+    ProducerError(ProducerError),
+    /// The [`BulkProducer`] supplying the bytes of the verifiable slice stream ended unexpectedly (for example by ending in the middle of a transmitting chunk).
+    UnexpectedEndOfStream,
+    /// The bytes we received failed verification, they did not constitue a valid slice stream. Shame on the entity that supplied these bytes!
+    VerificationError,
+    /// The store encountered some other error.
+    StoreError(StoreError),
+}
+
+/// Everything that can go wrong when calling [`PayloadPrefixStore::get_verifiable_stream`].
+#[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub enum GetVerifiableStreamError<ConsumerError, StoreError> {
+    /// The [`BulkConsumer`] receiving the bytes of the verifiable slice stream emitted an error.
+    ConsumerError(ConsumerError),
+    /// The store encountered some other error.
+    StoreError(StoreError),
 }
