@@ -1,4 +1,5 @@
 use crate::{authorisation::McIngredients, prelude::*};
+use bab_rs::generic::storage::units::{ByteCount, ByteIndex};
 use core::ops::RangeBounds;
 use ufotofu::prelude::*;
 
@@ -12,7 +13,7 @@ use ufotofu::prelude::*;
 ///
 /// Important: persistent stores are not required to persist mutations immediately. Call the [`Store::flush`] method to ensure that an operation is persisted.
 ///
-/// Implementations of this trait ands its subtraits must guarantee not to panic, even under adversarial inputs. It must be save to call the methods of a store based on input from an untrusted peer over the network.
+/// Implementations of this trait ands its subtraits must guarantee not to panic unless explicitly speicfied otherwise, even under adversarial inputs. It must be save to call those methods of a store based on input from an untrusted peer over the network.
 pub trait Store {
     /// The type of errors the store implementation might yield on any operation.
     type InternalError;
@@ -85,27 +86,37 @@ pub trait Store {
         namespace_id: &NamespaceId,
     ) -> Result<(), Self::InternalError>;
 
-    /// Gets an entry (or `None` if there is none) together with a producer its payload (more specifically, the indicated `payload_slice`).
+    /// Gets an entry (or `None` if there is none).
     ///
     /// If the `expected_digest` is `Some(pd)`, then the addressed entry is only returned if its payload digest is `pd`. If the payload digest does not match, the method returns `Ok(None)`.
-    ///
-    /// If the start of the indicated payload slice is strictly greater than its end, or if its start is strictly greater than the length of the stored payload, the behaviour of this method is unspecified.
-    async fn get_entry<K, Slice>(
+    async fn get_entry<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        payload_slice: &Slice,
-    ) -> Result<
-        Option<(
-            AuthorisedEntry,
-            impl BulkProducer<Item = u8, Final = (), Error = PayloadProducerError<Self::InternalError>>,
-        )>,
-        Self::InternalError,
-    >
+    ) -> Result<Option<AuthorisedEntry>, Self::InternalError>
+    where
+        K: Keylike;
+
+    /// Gets an entry (or `None` if there is none), and writes a slice of its payload into the given consumer.
+    ///
+    /// If the `expected_digest` is `Some(pd)`, then the addressed entry is only returned if its payload digest is `pd`. If the payload digest does not match, the method returns `Ok(None)`.
+    ///
+    /// Writes as many bytes as available into `c`, and then closes it. Also closes `c` if the full requested slice was written into it. Immediately closes `c` if no matching entry is available (i.e., when reutrning `Ok(None`).
+    ///
+    /// If the start of the indicated payload slice is strictly greater than its end, or if its start is strictly greater than the length of the stored payload, the behaviour of this method is unspecified.
+    async fn get_entry_and_payload_slice<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        payload_slice_start: ByteIndex,
+        payload_slice_length: ByteCount,
+        c: &mut C,
+    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
     where
         K: Keylike,
-        Slice: RangeBounds<u64>;
+        C: BulkConsumer<Item = u8, Final = ()>;
 
     /// Returns a producer of all entries in some [`Area`] from the store.
     async fn get_area(
@@ -114,34 +125,22 @@ pub trait Store {
         area: Area,
     ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>;
 
-    /// Sets the payload of an entry, all at once, and overwriting any previously stored payload data.
-    ///
-    /// Returns `true` if everything worked, and `false`
-    ///
-    /// If the producer does not error, it must yield exactly `payload_length` many bytes and then the final `()` — otherwise, this method panics. The entry will only be created after the full payload has been obtained from the producer.
-    async fn set_payload<K, P>(
-        &mut self,
-        namespace_id: &NamespaceId,
-        key: &K,
-        payload_producer: &mut P,
-        payload_length: u64,
-    ) -> Result<(), SetPayloadError<Self::InternalError, P::Error>>
-    where
-        K: Keylike,
-        P: BulkProducer<Item = u8, Final = ()>;
-
     /// Writes a slice of the payload stored for some entry into the given [`BulkConsumer`].
     ///
     /// The requested slice starts at offset `start` (zero-indexed) and spans `length` many bytes. When the store does not have a requested payload byte available, it instead [closes](ConsumerExt::consume_final) `c`. The method returns how many payload bytes were successfully written into `c`.
+    ///
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., returns an error without closing `c`).
     async fn get_payload_slice<K, C>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
+        expected_digest: Option<PayloadDigest>,
         c: &mut C,
-        start: u64,
-        length: u64,
+        start: ByteIndex,
+        length: ByteCount,
     ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
+        K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>;
 
     /// Flushes all prior operations. If the backing storage is persistent, all mutations up to that point will have been successfully persisted after a successful flush.
@@ -159,15 +158,6 @@ pub enum NondestructiveInsert {
     Outdated,
 }
 
-/// The errors that can be encountered when producing a payload.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
-pub enum PayloadProducerError<StoreError> {
-    /// The store implementation encountered an internal error.
-    StoreError(StoreError),
-    /// The entry payload has been pruned or was forgotten.
-    PayloadWasRemoved,
-}
-
 /// The errors that can be encountered when creating an entry (from a producer emitting the payload).
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
 pub enum CreateEntryError<StoreError, ProducerError> {
@@ -181,21 +171,6 @@ pub enum CreateEntryError<StoreError, ProducerError> {
     AuthorisationTokenError(DoesNotAuthorise),
 }
 
-/// The errors that can be encountered when setting a payload (via [`Store::set_payload`]).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
-pub enum SetPayloadError<StoreError, ProducerError> {
-    /// The store implementation encountered an internal error.
-    StoreError(StoreError),
-    /// The payload producer produced a different number of bytes than the claimed length.
-    IncorrectPayloadLength,
-    /// The payload producer emitted an error.
-    ProducerError(ProducerError),
-    /// There was no entry in the store for the given namespace and key.
-    NoSuchEntry,
-    /// The length or digest of the payload did not match the [payload_length](Entrylike::payload_length) or [payload_digest](Entrylike::payload_digest) of the entry.
-    MismatchingPayload,
-}
-
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
 pub enum GetPayloadSliceError<StoreError, ConsumerError> {
@@ -205,4 +180,13 @@ pub enum GetPayloadSliceError<StoreError, ConsumerError> {
     ConsumerError(ConsumerError),
     /// There was no entry in the store for the given namespace and key.
     NoSuchEntry,
+}
+
+/// The errors that can be encountered by methods that interact with a store and write data into a consumer.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+pub enum StoreOrConsumerError<StoreError, ConsumerError> {
+    /// The store implementation encountered an internal error.
+    StoreError(StoreError),
+    /// The payload consumer emitted an error.
+    ConsumerError(ConsumerError),
 }

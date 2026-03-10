@@ -2,7 +2,7 @@
 use arbitrary::Arbitrary;
 
 use bab_rs::generic::storage::single_slice_store::SliceStreamResumptionInfo;
-use bab_rs::generic::storage::units::{ChunkCount, ChunkIndex};
+use bab_rs::generic::storage::units::{ByteCount, ChunkCount, ChunkIndex};
 use ufotofu::prelude::*;
 
 use bab_rs::generic::storage::verifiable_streaming::SliceStreamingOptions;
@@ -32,23 +32,29 @@ pub trait PayloadPrefixStore: Store {
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>;
 
-    /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available.
+    /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available, or `None` if no matching entry exists (or the `expected_digest` is a `Some` but does not match the payload digest of the entry).
     ///
     /// Note that by the time you call a different method on this store, the number of available bytes may have changed again.
+    ///
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
     async fn length_of_payload_prefix<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
-    ) -> Result<u64, Self::InternalError>
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<Option<ByteCount>, Self::InternalError>
     where
         K: Keylike;
 
-    /// Returns the [`SliceStreamResumptionInfo`] describing what data to request from a peer to continue appending to the payload of an entry.
+    /// Returns the [`PrefixStreamResumptionInfo`] describing what data to request from a peer to continue appending to the payload of an entry.
+    ///
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
     async fn prefix_stream_resumption_info<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
-    ) -> Result<Option<SliceStreamResumptionInfo>, Self::InternalError>
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<PrefixStreamResumptionInfo, Self::InternalError>
     where
         K: Keylike;
 
@@ -57,10 +63,13 @@ pub trait PayloadPrefixStore: Store {
     /// The `start` index is given in chunks. Signals unavailability of data by closing the consumer (after writing all bytes that *are* available); or also closes the consumer after all requested bytes where written into it.
     ///
     /// The `stream_options` determine which optimisations are performed to obtain the stream. The `length` is given in chunks, not bytes.
+    ///
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
     async fn get_verifiable_stream<K, C>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
+        expected_digest: Option<PayloadDigest>,
         c: &mut C,
         start: ChunkIndex,
         length: ChunkCount,
@@ -71,6 +80,14 @@ pub trait PayloadPrefixStore: Store {
         C: BulkConsumer<Item = u8, Final = ()>;
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub enum PrefixStreamResumptionInfo {
+    NoSuchEntry,
+    FullPayloadStored,
+    Info(SliceStreamResumptionInfo),
+}
+
 /// Everything that can go wrong when calling [`PayloadPrefixStore::append_to_payload_prefix`].
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
@@ -79,8 +96,10 @@ pub enum AppendToPayloadPrefixError<ProducerError, StoreError> {
     ProducerError(ProducerError),
     /// The [`BulkProducer`] supplying the bytes of the verifiable slice stream ended unexpectedly (for example by ending in the middle of a transmitting chunk).
     UnexpectedEndOfStream,
-    /// The bytes we received failed verification, they did not constitue a valid slice stream. Shame on the entity that supplied these bytes!
+    /// The bytes we received failed verification, they did not constitute a valid slice stream. Shame on the entity that supplied these bytes!
     VerificationError,
+    /// The store does not store a matching entry to whose payload to append in the first place.
+    NoSuchEntry,
     /// The store encountered some other error.
     StoreError(StoreError),
 }
@@ -93,4 +112,6 @@ pub enum GetVerifiableStreamError<ConsumerError, StoreError> {
     ConsumerError(ConsumerError),
     /// The store encountered some other error.
     StoreError(StoreError),
+    /// The store does not store a matching entry for whose payload to emit a stream in the first place..
+    NoSuchEntry,
 }
