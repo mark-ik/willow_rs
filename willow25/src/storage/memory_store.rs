@@ -206,8 +206,9 @@ impl Store for MemoryStore {
             Some(entry) => {
                 if let Some(expected) = expected_digest
                     && entry.payload_digest != expected
-                {}
-                todo!("the above looks buggy...");
+                {
+                    return Ok(false);
+                }
 
                 todo!("delete payload store");
                 Ok(subspace_store.entries.remove(key.path()).is_some())
