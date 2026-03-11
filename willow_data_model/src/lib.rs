@@ -21,8 +21,6 @@ pub mod groupings;
 
 pub mod authorisation;
 
-pub mod storage;
-
 #[cfg(feature = "dev")]
 pub mod test_parameters;
 
@@ -41,7 +39,6 @@ pub mod prelude {
         Component, InvalidComponentError, OwnedComponent, Path, PathBuilder, PathError,
         PathFromComponentsError,
     };
-    pub use super::storage::Store;
     pub use super::timestamp::Timestamp;
     pub use hifitime::prelude::*;
 

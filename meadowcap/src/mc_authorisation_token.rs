@@ -691,6 +691,7 @@ impl<
     }
 }
 
+#[cfg(feature= "dev")]
 impl<
     'a,
     const MCL: usize,

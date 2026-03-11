@@ -3,12 +3,39 @@ use std::convert::Infallible;
 use crate::{
     authorisation::PossiblyAuthorisedEntry,
     prelude::*,
-    storage::store::{CreateEntryError, NondestructiveInsert},
+    storage::{
+        AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
+        PayloadPrefixStore, PrefixStreamResumptionInfo, Store, StoreOrConsumerError,
+        store::{CreateEntryError, NondestructiveInsert},
+    },
+};
+use bab_rs::{
+    CHUNK_SIZE,
+    generic::storage::{
+        backend_memory::{InMemoryBackend, KeyState},
+        single_slice_store::SliceStreamResumptionInfo,
+        storage_backend::{InitialiseBackendError, WriteToConsumerError},
+        units::*,
+        verifiable_streaming::{
+            EmitSliceStreamError, IngestSliceStreamError, SliceStreamingOptions,
+        },
+    },
+    storage::SingleSliceStore,
 };
 use bytes::{Bytes, BytesMut};
 use frugal_async::Mutex;
 use std::{collections::BTreeMap, rc::Rc};
 use ufotofu::{prelude::*, producer::clone_from_owned_slice};
+
+/// All the data in a key ([`Keylike`]), but in owned form.
+///
+/// Using this is kinda hacky/inefficient, but the Bab APIs require it and there wasn't really a sensible way for adjusting them.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+pub(crate) struct OwnedNamespacedKey {
+    pub(crate) namespace_id: NamespaceId,
+    pub(crate) subspace_id: SubspaceId,
+    pub(crate) path: Path,
+}
 
 /// A non-persistent, in-memory Willow store implementation.
 #[derive(Debug)]
@@ -27,7 +54,7 @@ impl MemoryStore {
     async fn create_entry_impl<Data, P>(
         &mut self,
         data: &Data,
-        mut payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &crate::authorisation::McIngredients,
         nondestructive: bool,
@@ -36,34 +63,39 @@ impl MemoryStore {
         Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
-        let mut payload = BytesMut::with_capacity(payload_length as usize);
+        let mut store = self.rc.write().await;
 
-        let payload = loop {
-            match payload_producer
-                .expose_items_sync(|items| {
-                    payload.extend_from_slice(items);
-                    (items.len(), ())
-                })
-                .await
-            {
-                Ok(Left(())) => {}
-                Ok(Right(())) => {
-                    if payload.len() as u64 == payload_length {
-                        break payload.freeze();
-                    } else {
-                        return Err(CreateEntryError::IncorrectPayloadLength);
-                    }
-                }
-                Err(err) => return Err(CreateEntryError::ProducerError(err)),
-            }
+        let owned_key = OwnedNamespacedKey {
+            namespace_id: data.namespace_id().clone(),
+            subspace_id: data.subspace_id().clone(),
+            path: data.path().clone(),
         };
+
+        let (payload_store, digest) = SingleSliceStore::create_and_initialise(
+            &mut store.bab_key_state,
+            owned_key,
+            payload_length,
+            payload_producer,
+        )
+        .await
+        .map_err(
+            |err: InitialiseBackendError<_, (), <P as Producer>::Error>| match err {
+                InitialiseBackendError::StorageError(_infallible) => {
+                    unreachable!("in-memory backend is infallible")
+                }
+                InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
+                    Ok(_fin) => CreateEntryError::IncorrectPayloadLength,
+                    Err(err) => CreateEntryError::ProducerError(err),
+                },
+            },
+        )?;
 
         let entry: Entry = Entry::builder()
             .namespace_id(data.wdm_namespace_id().clone())
-            .subspace_id(data.wdm_subspace_id().clone())
+            .subspace_id(data.subspace_id().clone())
             .path(data.path().clone())
             .timestamp(data.wdm_timestamp())
-            .payload(&payload)
+            .payload(digest.as_bytes())
             .build()
             .unwrap();
 
@@ -71,9 +103,7 @@ impl MemoryStore {
             .into_authorised_entry(ingredients.capability(), ingredients.keypair())
             .map_err(CreateEntryError::AuthorisationTokenError)?;
 
-        let mut store = self.rc.write().await;
-
-        Ok(store.do_insert_entry(entry, nondestructive, Some(payload)))
+        Ok(store.do_insert_entry(entry, nondestructive, payload_store))
     }
 }
 
@@ -83,18 +113,18 @@ impl Default for MemoryStore {
     }
 }
 
-impl crate::storage::store::Store for MemoryStore {
+impl Store for MemoryStore {
     type InternalError = Infallible;
 
     async fn create_entry<Data, P>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &crate::authorisation::McIngredients,
     ) -> Result<
         Option<AuthorisedEntry>,
-        super::store::CreateEntryError<<Self as super::store::Store>::InternalError, P::Error>,
+        super::store::CreateEntryError<Self::InternalError, P::Error>,
     >
     where
         Data: ?Sized + Namespaced + Coordinatelike,
@@ -113,12 +143,12 @@ impl crate::storage::store::Store for MemoryStore {
     async fn create_entry_nondestructive<Data, P, H>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &crate::authorisation::McIngredients,
     ) -> Result<
         super::store::NondestructiveInsert,
-        super::store::CreateEntryError<<Self as super::store::Store>::InternalError, P::Error>,
+        super::store::CreateEntryError<Self::InternalError, P::Error>,
     >
     where
         Data: ?Sized + Namespaced + Coordinatelike,
@@ -128,13 +158,26 @@ impl crate::storage::store::Store for MemoryStore {
             .await
     }
 
-    async fn insert_entry(
-        &mut self,
-        entry: AuthorisedEntry,
-    ) -> Result<bool, <Self as super::store::Store>::InternalError> {
+    async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
         let mut store = self.rc.write().await;
 
-        match store.do_insert_entry(entry, false, None) {
+        let owned_key = OwnedNamespacedKey {
+            namespace_id: entry.namespace_id().clone(),
+            subspace_id: entry.subspace_id().clone(),
+            path: entry.path().clone(),
+        };
+
+        let payload_store = SingleSliceStore::create(
+            &mut store.bab_key_state,
+            owned_key,
+            entry.payload_digest().clone().into_bytes().into(),
+            entry.payload_length(),
+            0,
+            string_length_to_chunk_count::<CHUNK_SIZE>(entry.payload_length()),
+        )
+        .await?;
+
+        match store.do_insert_entry(entry, false, payload_store) {
             NondestructiveInsert::Outdated => Ok(false),
             NondestructiveInsert::Prevented => unreachable!(),
             NondestructiveInsert::Success(_yay) => Ok(true),
@@ -146,7 +189,7 @@ impl crate::storage::store::Store for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<bool, <Self as super::store::Store>::InternalError>
+    ) -> Result<bool, Self::InternalError>
     where
         K: Keylike,
     {
@@ -154,7 +197,7 @@ impl crate::storage::store::Store for MemoryStore {
 
         let namespace_store = store.get_or_create_namespace_store(namespace_id);
 
-        let subspace_store = namespace_store.get_or_create_subspace_store(key.wdm_subspace_id());
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         let found = subspace_store.entries.get(key.path());
 
@@ -164,7 +207,9 @@ impl crate::storage::store::Store for MemoryStore {
                 if let Some(expected) = expected_digest
                     && entry.payload_digest != expected
                 {}
+                todo!("the above looks buggy...");
 
+                todo!("delete payload store");
                 Ok(subspace_store.entries.remove(key.path()).is_some())
             }
         }
@@ -174,7 +219,7 @@ impl crate::storage::store::Store for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area: &Area,
-    ) -> Result<(), <Self as super::store::Store>::InternalError> {
+    ) -> Result<(), Self::InternalError> {
         let entries_to_forget = {
             let mut store = self.rc.write().await;
 
@@ -230,42 +275,29 @@ impl crate::storage::store::Store for MemoryStore {
     async fn forget_namespace(
         &mut self,
         namespace_id: &NamespaceId,
-    ) -> Result<(), <Self as super::store::Store>::InternalError> {
+    ) -> Result<(), Self::InternalError> {
         let mut store = self.rc.write().await;
 
+        todo!("delete payload stores");
         store.namespaces.remove(namespace_id);
 
         Ok(())
     }
 
-    async fn get_entry<K, Slice>(
+    async fn get_entry<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        payload_slice: &Slice,
-    ) -> Result<
-        Option<(
-            AuthorisedEntry,
-            impl ufotofu::BulkProducer<
-                Item = u8,
-                Final = (),
-                Error = super::store::PayloadProducerError<
-                    <Self as super::store::Store>::InternalError,
-                >,
-            >,
-        )>,
-        <Self as super::store::Store>::InternalError,
-    >
+    ) -> Result<Option<AuthorisedEntry>, Self::InternalError>
     where
         K: Keylike,
-        Slice: std::ops::RangeBounds<u64>,
     {
         let mut store = self.rc.write().await;
 
         let namespace_store = store.get_or_create_namespace_store(namespace_id);
 
-        let subspace_store = namespace_store.get_or_create_subspace_store(key.wdm_subspace_id());
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get(key.path()) {
             None => Ok(None),
@@ -278,7 +310,7 @@ impl crate::storage::store::Store for MemoryStore {
 
                 let entry = Entry::builder()
                     .namespace_id(namespace_id.clone())
-                    .subspace_id(key.wdm_subspace_id().clone())
+                    .subspace_id(key.subspace_id().clone())
                     .path(key.path().clone())
                     .timestamp(found.timestamp)
                     .payload_length(found.payload_length)
@@ -292,14 +324,70 @@ impl crate::storage::store::Store for MemoryStore {
                         .into_authorised_entry_unchecked()
                 };
 
-                Ok(Some((
-                    authed,
-                    clone_from_owned_slice(found.payload.slice((
-                        payload_slice.start_bound().map(|start| *start as usize),
-                        payload_slice.end_bound().map(|end| *end as usize),
-                    )))
-                    .to_map_error(|_| unreachable!()),
-                )))
+                Ok(Some(authed))
+            }
+        }
+    }
+
+    async fn get_entry_and_payload_slice<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        payload_slice_start: ByteIndex,
+        payload_slice_length: ByteCount,
+        c: &mut C,
+    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        // For the most part, this is the same as `get_entry`.
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => Ok(None),
+            Some(found) => {
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Ok(None);
+                }
+
+                let entry = Entry::builder()
+                    .namespace_id(namespace_id.clone())
+                    .subspace_id(key.subspace_id().clone())
+                    .path(key.path().clone())
+                    .timestamp(found.timestamp)
+                    .payload_length(found.payload_length)
+                    .payload_digest(found.payload_digest.clone())
+                    .build()
+                    .unwrap();
+
+                // SAFETY: we checked authorisation upon insertion.
+                let authed = unsafe {
+                    PossiblyAuthorisedEntry::new(entry, found.authorisation_token.clone())
+                        .into_authorised_entry_unchecked()
+                };
+
+                // Here we diverge from `get_entry`, to write the payload into `c`.
+                found
+                    .payload
+                    .get_data(c, payload_slice_start, payload_slice_length)
+                    .await
+                    .map_err(|err| match err {
+                        WriteToConsumerError::StorageError(_infallible) => unreachable!(),
+                        WriteToConsumerError::ConsumerError(err) => {
+                            StoreOrConsumerError::ConsumerError(err)
+                        }
+                    })?;
+                // Guess that was a rather short divergence.
+
+                Ok(Some(authed))
             }
         }
     }
@@ -308,11 +396,8 @@ impl crate::storage::store::Store for MemoryStore {
         &mut self,
         namespace_id: NamespaceId,
         area: Area,
-    ) -> impl ufotofu::Producer<
-        Item = AuthorisedEntry,
-        Final = (),
-        Error = <Self as super::store::Store>::InternalError,
-    > {
+    ) -> impl ufotofu::Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>
+    {
         let entries_to_produce = {
             let mut store = self.rc.write().await;
 
@@ -398,20 +483,235 @@ impl crate::storage::store::Store for MemoryStore {
             .to_map_error(|_| unreachable!())
     }
 
-    async fn flush(&mut self) -> Result<(), <Self as super::store::Store>::InternalError> {
+    async fn flush(&mut self) -> Result<(), Self::InternalError> {
         Ok(())
+    }
+
+    async fn get_payload_slice<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        c: &mut C,
+        start: ByteIndex,
+        length: ByteCount,
+    ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => {
+                return Err(GetPayloadSliceError::NoSuchEntry);
+            }
+            Some(found) => {
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Err(GetPayloadSliceError::NoSuchEntry);
+                }
+
+                let amount_written =
+                    found
+                        .payload
+                        .get_data(c, start, length)
+                        .await
+                        .map_err(|err| match err {
+                            WriteToConsumerError::ConsumerError(err) => {
+                                GetPayloadSliceError::ConsumerError(err)
+                            }
+                            WriteToConsumerError::StorageError(_infallible) => unreachable!(),
+                        })?;
+
+                return Ok(amount_written);
+            }
+        }
+    }
+}
+
+impl PayloadPrefixStore for MemoryStore {
+    async fn append_to_payload_prefix<K, P>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        p: &mut P,
+        stream_options: SliceStreamingOptions,
+    ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
+    where
+        K: Keylike,
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => {
+                return Err(AppendToPayloadPrefixError::NoSuchEntry);
+            }
+            Some(found) => {
+                found
+                    .payload
+                    .append_data(p, stream_options)
+                    .await
+                    .map_err(|err| match err {
+                        IngestSliceStreamError::ProducerError { producer_err, .. } => {
+                            AppendToPayloadPrefixError::ProducerError(producer_err)
+                        }
+                        IngestSliceStreamError::UnexpectedEndOfStream { .. } => {
+                            AppendToPayloadPrefixError::UnexpectedEndOfStream
+                        }
+                        IngestSliceStreamError::StorageBackendError {
+                            storage_error: _infallible,
+                            ..
+                        } => {
+                            unreachable!()
+                        }
+                        IngestSliceStreamError::VerificationError { .. } => {
+                            AppendToPayloadPrefixError::VerificationError
+                        }
+                    })?;
+
+                Ok(())
+            }
+        }
+    }
+
+    async fn length_of_payload_prefix<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<Option<ByteCount>, Self::InternalError>
+    where
+        K: Keylike,
+    {
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => {
+                return Ok(None);
+            }
+            Some(found) => {
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Ok(None);
+                }
+
+                match found.payload.metadata().slice_stream_resumption_info() {
+                    None => Ok(Some(found.payload_length)),
+                    Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                }
+            }
+        }
+    }
+
+    async fn prefix_stream_resumption_info<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<PrefixStreamResumptionInfo, Self::InternalError>
+    where
+        K: Keylike,
+    {
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => {
+                return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
+            }
+            Some(found) => {
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
+                }
+
+                match found.payload.metadata().slice_stream_resumption_info() {
+                    None => Ok(PrefixStreamResumptionInfo::FullPayloadStored),
+                    Some(info) => Ok(PrefixStreamResumptionInfo::Info(info)),
+                }
+            }
+        }
+    }
+
+    async fn get_verifiable_stream<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        c: &mut C,
+        start: ChunkIndex,
+        length: ChunkCount,
+        stream_options: SliceStreamingOptions,
+    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        let mut store = self.rc.write().await;
+
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+
+        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+
+        match subspace_store.entries.get_mut(key.path()) {
+            None => {
+                return Err(GetVerifiableStreamError::NoSuchEntry);
+            }
+            Some(found) => {
+                if let Some(expected) = expected_digest
+                    && found.payload_digest != expected
+                {
+                    return Err(GetVerifiableStreamError::NoSuchEntry);
+                }
+
+                found
+                    .payload
+                    .get_verifiable_stream(c, start, length, stream_options)
+                    .await
+                    .map_err(|err| match err {
+                        EmitSliceStreamError::ConsumerError(err) => {
+                            GetVerifiableStreamError::ConsumerError(err)
+                        }
+                        EmitSliceStreamError::StorageBackendError(_infallible) => unreachable!(),
+                    })?;
+
+                Ok(())
+            }
+        }
     }
 }
 
 #[derive(Debug)]
 struct Store_ {
     namespaces: BTreeMap<NamespaceId, NamespaceStore>,
+    bab_key_state: KeyState<OwnedNamespacedKey>,
 }
 
 impl Store_ {
     fn new() -> Self {
         Store_ {
             namespaces: BTreeMap::new(),
+            bab_key_state: KeyState::new(),
         }
     }
 
@@ -429,7 +729,7 @@ impl Store_ {
         &mut self,
         authorised_entry: AuthorisedEntry,
         prevent_pruning: bool,
-        payload: Option<Bytes>,
+        payload: SingleSliceStore<InMemoryBackend<OwnedNamespacedKey>>,
     ) -> NondestructiveInsert {
         let namespace_store = self.get_or_create_namespace_store(authorised_entry.namespace_id());
 
@@ -495,7 +795,7 @@ impl SubspaceStore {
         new_entry: &AuthorisedEntry,
         prevent_pruning: bool,
         do_insert_if_necessary: bool,
-        payload: Option<Bytes>,
+        payload: SingleSliceStore<InMemoryBackend<OwnedNamespacedKey>>,
     ) -> bool {
         // Does the new entry replace others?
         let prune_these: Vec<_> = self
@@ -514,6 +814,7 @@ impl SubspaceStore {
             true
         } else {
             for path_to_prune in prune_these {
+                todo!("delete payload store");
                 self.entries.remove(&path_to_prune);
             }
 
@@ -522,7 +823,7 @@ impl SubspaceStore {
                     new_entry.path().clone(),
                     ControlEntry {
                         authorisation_token: new_entry.authorisation_token().clone(),
-                        payload: payload.unwrap_or_default(),
+                        payload: payload,
                         payload_digest: new_entry.payload_digest().clone(),
                         payload_length: new_entry.payload_length(),
                         timestamp: new_entry.timestamp(),
@@ -541,7 +842,7 @@ struct ControlEntry {
     payload_length: u64,
     payload_digest: PayloadDigest,
     authorisation_token: AuthorisationToken,
-    payload: Bytes,
+    payload: SingleSliceStore<InMemoryBackend<OwnedNamespacedKey>>,
 }
 
 impl ControlEntry {
