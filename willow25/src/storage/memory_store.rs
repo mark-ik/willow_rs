@@ -485,6 +485,7 @@ impl Store for MemoryStore {
     }
 
     async fn flush(&mut self) -> Result<(), Self::InternalError> {
+        todo!("Does this need to iterate through all payloads and flush them? Doesn't really sound feasible, so probably need to flush them early in the methods that mutate them. Meh =S");
         Ok(())
     }
 
