@@ -5,8 +5,13 @@ use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
 use crate::storage::CreateEntryError;
 use crate::storage::NondestructiveInsert;
-use crate::storage::PayloadProducerError;
+use crate::storage::PayloadPrefixStore;
 use crate::storage::Store;
+use bab_rs::generic::storage::units::ByteCount;
+use bab_rs::generic::storage::units::ByteIndex;
+use bab_rs::generic::storage::units::ChunkCount;
+use bab_rs::generic::storage::units::ChunkIndex;
+use bab_rs::generic::storage::verifiable_streaming::SliceStreamingOptions;
 use base64::prelude::*;
 use fjall::Guard;
 use fjall::PersistMode;
@@ -25,6 +30,7 @@ pub struct PersistentStore {
 }
 
 impl PersistentStore {
+    /// Returns a new [`PersistentStore`] using the given [`Database`].
     pub fn new(database: Database) -> Self {
         Self { database }
     }
@@ -146,10 +152,10 @@ impl Store for PersistentStore {
     async fn create_entry<Data, P>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &McIngredients,
-    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<<Self as Store>::InternalError, P::Error>>
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
     where
         Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
@@ -198,7 +204,7 @@ impl Store for PersistentStore {
             ingredients.capability(),
             ingredients.keypair(),
         )
-        .map_err(|err| CreateEntryError::AuthorisationTokenError(err))?;
+        .map_err(CreateEntryError::AuthorisationTokenError)?;
 
         // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
         let authed_entry = unsafe {
@@ -214,7 +220,7 @@ impl Store for PersistentStore {
         let entry_value = encode_entry_values(
             authed_entry.payload_length(),
             authed_entry.payload_digest(),
-            &authed_entry.authorisation_token(),
+            authed_entry.authorisation_token(),
         )
         .await;
 
@@ -229,13 +235,13 @@ impl Store for PersistentStore {
     async fn create_entry_nondestructive<Data, P, H>(
         &mut self,
         data: &Data,
-        payload_producer: P,
+        payload_producer: &mut P,
         payload_length: u64,
         ingredients: &McIngredients,
-    ) -> Result<NondestructiveInsert, CreateEntryError<<Self as Store>::InternalError, P::Error>>
+    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
-        Data: ?Sized + crate::prelude::Namespaced + crate::prelude::Coordinatelike,
-        P: ufotofu::BulkProducer<Item = u8, Final = ()>,
+        Data: ?Sized + Namespaced + Coordinatelike,
+        P: BulkProducer<Item = u8, Final = ()>,
     {
         // Produce a payload digest.
 
@@ -269,7 +275,7 @@ impl Store for PersistentStore {
             .await
             .map_err(CreateEntryError::from)?;
 
-        if keys_to_prune.len() > 0 {
+        if keys_to_prune.is_empty() {
             return Ok(NondestructiveInsert::Prevented);
         }
 
@@ -280,7 +286,7 @@ impl Store for PersistentStore {
             ingredients.capability(),
             ingredients.keypair(),
         )
-        .map_err(|err| CreateEntryError::AuthorisationTokenError(err))?;
+        .map_err(CreateEntryError::AuthorisationTokenError)?;
 
         // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
         let authed_entry = unsafe {
@@ -296,7 +302,7 @@ impl Store for PersistentStore {
         let entry_value = encode_entry_values(
             authed_entry.payload_length(),
             authed_entry.payload_digest(),
-            &authed_entry.authorisation_token(),
+            authed_entry.authorisation_token(),
         )
         .await;
 
@@ -308,10 +314,7 @@ impl Store for PersistentStore {
         Ok(NondestructiveInsert::Success(authed_entry))
     }
 
-    async fn insert_entry(
-        &mut self,
-        entry: crate::prelude::AuthorisedEntry,
-    ) -> Result<bool, <Self as Store>::InternalError> {
+    async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
         // Produce a payload digest.
 
         let namespace_keyspace = self.namespace_keyspace(entry.namespace_id())?;
@@ -341,7 +344,7 @@ impl Store for PersistentStore {
         let entry_value = encode_entry_values(
             entry.payload_length(),
             entry.payload_digest(),
-            &entry.authorisation_token(),
+            entry.authorisation_token(),
         )
         .await;
 
@@ -358,7 +361,7 @@ impl Store for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<bool, <Self as Store>::InternalError>
+    ) -> Result<bool, Self::InternalError>
     where
         K: Keylike,
     {
@@ -398,7 +401,7 @@ impl Store for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area: &Area,
-    ) -> Result<(), <Self as Store>::InternalError> {
+    ) -> Result<(), Self::InternalError> {
         let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
 
         let entry_iterator = match area.subspace() {
@@ -428,7 +431,7 @@ impl Store for PersistentStore {
                 None => true,
             };
 
-            if prefix_matches == false {
+            if !prefix_matches {
                 continue;
             }
 
@@ -450,7 +453,7 @@ impl Store for PersistentStore {
     async fn forget_namespace(
         &mut self,
         namespace_id: &NamespaceId,
-    ) -> Result<(), <Self as Store>::InternalError> {
+    ) -> Result<(), Self::InternalError> {
         let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
 
         self.database.delete_keyspace(namespace_keyspace)
@@ -458,26 +461,14 @@ impl Store for PersistentStore {
         // TODO: Delete payloads - these might be in a different keyspace.
     }
 
-    async fn get_entry<K, Slice>(
+    async fn get_entry<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        payload_slice: &Slice,
-    ) -> Result<
-        Option<(
-            AuthorisedEntry,
-            impl BulkProducer<
-                Item = u8,
-                Final = (),
-                Error = PayloadProducerError<<Self as Store>::InternalError>,
-            >,
-        )>,
-        <Self as Store>::InternalError,
-    >
+    ) -> Result<Option<AuthorisedEntry>, Self::InternalError>
     where
         K: Keylike,
-        Slice: std::ops::RangeBounds<u64>,
     {
         let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
 
@@ -491,10 +482,10 @@ impl Store for PersistentStore {
 
             let (payload_length, payload_digest, token) = decode_entry_values(&entry_value).await;
 
-            if let Some(expected) = expected_digest {
-                if expected != payload_digest {
-                    return Ok(None);
-                }
+            if let Some(expected) = expected_digest
+                && expected != payload_digest
+            {
+                return Ok(None);
             }
 
             let (subspace_id, path, timestamp) = decode_spt_key(&entry_key).await;
@@ -515,27 +506,113 @@ impl Store for PersistentStore {
                 PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
             };
 
-            // TODO: Actually construct the bulk producer of the payload.
-
-            Ok(Some((authed_entry, todo!())))
+            Ok(Some(authed_entry))
         } else {
             Ok(None)
         }
+    }
+
+    async fn get_entry_and_payload_slice<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        payload_slice_start: ByteIndex,
+        payload_slice_length: ByteCount,
+        c: &mut C,
+    ) -> Result<Option<AuthorisedEntry>, super::StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        todo!()
     }
 
     async fn get_area(
         &mut self,
         namespace_id: NamespaceId,
         area: Area,
-    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = <Self as Store>::InternalError>
-    {
+    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError> {
         EntryProducer::new(namespace_id, self, area.into())
     }
 
-    async fn flush(&mut self) -> Result<(), <Self as Store>::InternalError> {
-        self.database.persist(PersistMode::SyncAll);
+    async fn get_payload_slice<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        c: &mut C,
+        start: ByteIndex,
+        length: ByteCount,
+    ) -> Result<u64, super::GetPayloadSliceError<Self::InternalError, C::Error>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        todo!()
+    }
+
+    async fn flush(&mut self) -> Result<(), Self::InternalError> {
+        self.database.persist(PersistMode::SyncAll)?;
 
         Ok(())
+    }
+}
+
+impl PayloadPrefixStore for PersistentStore {
+    async fn append_to_payload_prefix<K, P>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        p: &mut P,
+        stream_options: SliceStreamingOptions,
+    ) -> Result<(), super::AppendToPayloadPrefixError<P::Error, Self::InternalError>>
+    where
+        K: Keylike,
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        todo!()
+    }
+
+    async fn length_of_payload_prefix<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<Option<ByteCount>, Self::InternalError>
+    where
+        K: Keylike,
+    {
+        todo!()
+    }
+
+    async fn prefix_stream_resumption_info<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+    ) -> Result<super::PrefixStreamResumptionInfo, Self::InternalError>
+    where
+        K: Keylike,
+    {
+        todo!()
+    }
+
+    async fn get_verifiable_stream<K, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+        expected_digest: Option<PayloadDigest>,
+        c: &mut C,
+        start: ChunkIndex,
+        length: ChunkCount,
+        stream_options: SliceStreamingOptions,
+    ) -> Result<(), super::GetVerifiableStreamError<C::Error, Self::InternalError>>
+    where
+        K: Keylike,
+        C: BulkConsumer<Item = u8, Final = ()>,
+    {
+        todo!()
     }
 }
 
@@ -573,8 +650,8 @@ where
                 Some(iter) => iter.next(),
                 None => {
                     let range_start_key = encode_spt_key(
-                        &self.range.subspaces().start(),
-                        &self.range.paths().start(),
+                        self.range.subspaces().start(),
+                        self.range.paths().start(),
                         *self.range.times().start(),
                     )
                     .await;

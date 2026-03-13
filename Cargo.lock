@@ -113,6 +113,7 @@ dependencies = [
  "arrayref",
  "async-fs",
  "constant_time_eq",
+ "frugal_async",
  "futures-lite",
  "order_theory",
  "ufotofu",
