@@ -13,7 +13,6 @@ use bab_rs::{
     CHUNK_SIZE,
     generic::storage::{
         backend_memory::{InMemoryBackend, KeyState},
-        single_slice_store::SliceStreamResumptionInfo,
         storage_backend::{InitialiseBackendError, WriteToConsumerError},
         units::*,
         verifiable_streaming::{
@@ -22,10 +21,9 @@ use bab_rs::{
     },
     storage::SingleSliceStore,
 };
-use bytes::{Bytes, BytesMut};
 use frugal_async::Mutex;
 use std::{collections::BTreeMap, rc::Rc};
-use ufotofu::{prelude::*, producer::clone_from_owned_slice};
+use ufotofu::prelude::*;
 
 /// All the data in a key ([`Keylike`]), but in owned form.
 ///
@@ -206,11 +204,27 @@ impl Store for MemoryStore {
             Some(entry) => {
                 if let Some(expected) = expected_digest
                     && entry.payload_digest != expected
-                {}
-                todo!("the above looks buggy...");
+                {
+                    return Ok(false);
+                }
 
-                todo!("delete payload store");
-                Ok(subspace_store.entries.remove(key.path()).is_some())
+                let owned_key = OwnedNamespacedKey {
+                    namespace_id: namespace_id.clone(),
+                    subspace_id: key.subspace_id().clone(),
+                    path: key.path().clone(),
+                };
+
+                let removed_from_subspace_store =
+                    subspace_store.entries.remove(key.path()).is_some();
+
+                SingleSliceStore::<InMemoryBackend<_>>::delete(
+                    &mut store.bab_key_state,
+                    &owned_key,
+                )
+                .await
+                .map_err(|_infallible| unreachable!())?;
+
+                Ok(removed_from_subspace_store)
             }
         }
     }
@@ -278,7 +292,7 @@ impl Store for MemoryStore {
     ) -> Result<(), Self::InternalError> {
         let mut store = self.rc.write().await;
 
-        todo!("delete payload stores");
+        // A persistent store would also have to actively delete the Bab-based backing storage of all payloads.
         store.namespaces.remove(namespace_id);
 
         Ok(())
@@ -484,6 +498,7 @@ impl Store for MemoryStore {
     }
 
     async fn flush(&mut self) -> Result<(), Self::InternalError> {
+        // Note that this in-memory store has no need to ever flush payloads (flushing the in-memory backend of Bab is a no-op), but a persistent implementation *does* need to ensure that data is persisted. This could be accomplished either by maintaining a set of all payloads that require flushing and then draining that set here, or by eagerly flushing payload storage in every method that mutates a payload.
         Ok(())
     }
 
@@ -814,7 +829,7 @@ impl SubspaceStore {
             true
         } else {
             for path_to_prune in prune_these {
-                todo!("delete payload store");
+                // A persistent store would also have to actively delete the Bab-based backing storage of the payload.
                 self.entries.remove(&path_to_prune);
             }
 
