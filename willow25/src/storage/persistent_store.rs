@@ -5,9 +5,11 @@ use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
 use crate::storage::CreateEntryError;
+use crate::storage::GetPayloadSliceError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
 use crate::storage::Store;
+use crate::storage::StoreOrConsumerError;
 use bab_rs::generic::storage::storage_backend::OperationsError;
 use bab_rs::generic::storage::units::ByteCount;
 use bab_rs::generic::storage::units::ByteIndex;
@@ -656,12 +658,95 @@ impl Store for PersistentStore {
         payload_slice_start: ByteIndex,
         payload_slice_length: ByteCount,
         c: &mut C,
-    ) -> Result<Option<AuthorisedEntry>, super::StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
     where
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        todo!()
+        let namespace_keyspace = self
+            .namespace_keyspace(namespace_id)
+            .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
+
+        // Does entry prefixed with these key exist?
+        let subspace_path_prefix =
+            encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
+
+        // Then get it.
+        if let Some(guard) = self
+            .prefix_gt(&namespace_keyspace, &subspace_path_prefix)
+            .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?
+        {
+            let (entry_key, entry_value) = guard.into_inner().map_err(|err| {
+                StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err))
+            })?;
+
+            let (payload_length, payload_digest, token) = decode_entry_values(&entry_value).await;
+
+            if let Some(expected) = expected_digest
+                && expected != payload_digest
+            {
+                c.consume_final(())
+                    .await
+                    .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                return Ok(None);
+            }
+
+            let (subspace_id, path, timestamp) = decode_spt_key(&entry_key).await;
+
+            // We can unwrap here because we know we have all the details.
+            let entry = Entry::builder()
+                .namespace_id(namespace_id.clone())
+                .subspace_id(subspace_id.clone())
+                .path(path.clone())
+                .timestamp(timestamp)
+                .payload_length(payload_length)
+                .payload_digest(payload_digest)
+                .build()
+                .unwrap();
+
+            // We can unsafely authorise the entry here because we are only storing valid tokens.
+            let authed_entry = unsafe {
+                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
+            };
+
+            let payload_buf =
+                payload_key(self.payload_path.clone(), namespace_id, &subspace_id, &path).await;
+
+            let maybe_slice_store =
+                SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_buf)
+                    .await
+                    .map_err(|err| {
+                        StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
+                            OperationsError::Internal {
+                                err,
+                                is_fatal: false,
+                            },
+                        ))
+                    })?;
+
+            if let Some(mut store) = maybe_slice_store {
+                store
+                    .get_data(c, payload_slice_start, payload_slice_length)
+                    .await
+                    .map_err(|err| match err {
+                        WriteToConsumerError::StorageError(operations_error) => {
+                            StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
+                                operations_error,
+                            ))
+                        }
+                        WriteToConsumerError::ConsumerError(err) => {
+                            StoreOrConsumerError::ConsumerError(err)
+                        }
+                    })?;
+            }
+
+            Ok(Some(authed_entry))
+        } else {
+            c.consume_final(())
+                .await
+                .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+            Ok(None)
+        }
     }
 
     async fn get_area(
@@ -680,12 +765,62 @@ impl Store for PersistentStore {
         c: &mut C,
         start: ByteIndex,
         length: ByteCount,
-    ) -> Result<u64, super::GetPayloadSliceError<Self::InternalError, C::Error>>
+    ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        todo!()
+        let payload_buf = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        let maybe_slice_store =
+            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_buf)
+                .await
+                .map_err(|err| {
+                    GetPayloadSliceError::StoreError(PersistentStoreError::Filesystem(
+                        OperationsError::Internal {
+                            err,
+                            is_fatal: false,
+                        },
+                    ))
+                })?;
+
+        match maybe_slice_store {
+            Some(mut store) => {
+                if let Some(expected) = expected_digest
+                    && expected != PayloadDigest(store.metadata().digest().into())
+                {
+                    return Err(GetPayloadSliceError::NoSuchEntry);
+                }
+
+                store
+                    .get_data(c, start, length)
+                    .await
+                    .map_err(|err| match err {
+                        WriteToConsumerError::StorageError(operations_error) => {
+                            GetPayloadSliceError::StoreError(PersistentStoreError::Filesystem(
+                                operations_error,
+                            ))
+                        }
+                        WriteToConsumerError::ConsumerError(err) => {
+                            GetPayloadSliceError::ConsumerError(err)
+                        }
+                    })?;
+
+                Ok(length)
+            }
+            None => {
+                c.consume_final(())
+                    .await
+                    .map_err(|err| GetPayloadSliceError::ConsumerError(err))?;
+                Ok(0)
+            }
+        }
     }
 
     async fn flush(&mut self) -> Result<(), Self::InternalError> {
