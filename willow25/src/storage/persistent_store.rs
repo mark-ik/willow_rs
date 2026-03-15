@@ -250,7 +250,8 @@ impl Store for PersistentStore {
             .subspace_id(data.subspace_id().clone())
             .path(data.path().clone())
             .timestamp(data.timestamp())
-            .payload(digest.as_bytes())
+            .payload_digest(PayloadDigest(digest.into()))
+            .payload_length(payload_store.metadata().slice_length())
             .build()
             .unwrap();
 
@@ -312,7 +313,6 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-        // TODO: Also insert the payload.
 
         payload_store.flush().await?;
         batch.commit()?;
@@ -335,7 +335,21 @@ impl Store for PersistentStore {
 
         let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
 
-        let payload_digest: PayloadDigest = todo!();
+        let key = payload_key(
+            self.payload_path.clone(),
+            data.namespace_id(),
+            data.subspace_id(),
+            data.path(),
+        )
+        .await;
+
+        let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
+            &mut self.bab_key_state,
+            key,
+            payload_length,
+            payload_producer,
+        )
+        .await?;
 
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
@@ -343,14 +357,14 @@ impl Store for PersistentStore {
             .subspace_id(data.subspace_id().clone())
             .path(data.path().clone())
             .timestamp(data.timestamp())
-            .payload_length(payload_length)
-            .payload_digest(payload_digest)
+            .payload_digest(PayloadDigest(digest.into()))
+            .payload_length(payload_store.metadata().slice_length())
             .build()
             .unwrap();
 
         // Check if this entry would be pruned immediately.
         match self.will_be_pruned(&namespace_keyspace, &entry).await {
-            Ok(Some(newer)) => return Ok(NondestructiveInsert::Outdated),
+            Ok(Some(_newer)) => return Ok(NondestructiveInsert::Outdated),
             Err(err) => return Err(CreateEntryError::from(err)),
             Ok(None) => {
                 // It's fine, continue!
@@ -363,7 +377,7 @@ impl Store for PersistentStore {
             .await
             .map_err(CreateEntryError::from)?;
 
-        if keys_to_prune.is_empty() {
+        if !keys_to_prune.is_empty() {
             return Ok(NondestructiveInsert::Prevented);
         }
 
@@ -395,8 +409,8 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-        // TODO: Also insert the payload.
 
+        payload_store.flush().await?;
         batch.commit()?;
 
         Ok(NondestructiveInsert::Success(authed_entry))
@@ -410,7 +424,7 @@ impl Store for PersistentStore {
         // Check if this entry would be pruned immediately.
         match self.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(false),
-            Err(err) => return Err(err),
+            Err(err) => return Err(err.into()),
             Ok(None) => {
                 // It's fine, continue!
             }
@@ -423,9 +437,17 @@ impl Store for PersistentStore {
 
         let mut batch = self.database.batch();
 
-        for key in keys_to_prune {
-            batch.remove(&namespace_keyspace, key);
-            // TODO: Remove payload too.
+        for (fjall_key, payload_path_buf) in keys_to_prune {
+            batch.remove(&namespace_keyspace, fjall_key);
+
+            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+                .await
+                .map_err(|err| {
+                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    })
+                })?;
         }
 
         let entry_key = encode_spt_key(entry.subspace_id(), entry.path(), entry.timestamp()).await;
@@ -437,7 +459,6 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-        // TODO: Also insert the payload.
 
         batch.commit()?;
 

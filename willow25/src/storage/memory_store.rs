@@ -93,7 +93,8 @@ impl MemoryStore {
             .subspace_id(data.subspace_id().clone())
             .path(data.path().clone())
             .timestamp(data.wdm_timestamp())
-            .payload(digest.as_bytes())
+            .payload_digest(PayloadDigest(digest.into()))
+            .payload_length(payload_store.metadata().slice_length())
             .build()
             .unwrap();
 
