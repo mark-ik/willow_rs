@@ -409,7 +409,7 @@ impl Store for MemoryStore {
 
     async fn get_area(
         &mut self,
-        namespace_id: NamespaceId,
+        namespace_id: &NamespaceId,
         area: Area,
     ) -> impl ufotofu::Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>
     {

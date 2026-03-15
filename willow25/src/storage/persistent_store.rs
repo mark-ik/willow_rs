@@ -165,6 +165,27 @@ impl PersistentStore {
 
         Ok(keys_to_prune)
     }
+
+    async fn remove_payload(
+        &self,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+    ) -> Result<(), PersistentStoreError> {
+        let payload_path_buf =
+            payload_key(self.payload_path.clone(), namespace_id, subspace_id, path).await;
+
+        SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+            .await
+            .map_err(|err| {
+                PersistentStoreError::Filesystem(OperationsError::Internal {
+                    err,
+                    is_fatal: false,
+                })
+            })?;
+
+        Ok(())
+    }
 }
 
 impl<ProducerError> From<FjallError> for CreateEntryError<PersistentStoreError, ProducerError> {
@@ -495,22 +516,8 @@ impl Store for PersistentStore {
 
             namespace_keyspace.remove(entry_key)?;
 
-            let payload_path_buf = payload_key(
-                self.payload_path.clone(),
-                namespace_id,
-                key.subspace_id(),
-                key.path(),
-            )
-            .await;
-
-            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
-                .await
-                .map_err(|err| {
-                    PersistentStoreError::Filesystem(OperationsError::Internal {
-                        err,
-                        is_fatal: false,
-                    })
-                })?;
+            self.remove_payload(namespace_id, key.subspace_id(), key.path())
+                .await?;
 
             Ok(true)
         } else {
@@ -563,7 +570,8 @@ impl Store for PersistentStore {
             }
 
             batch.remove(&namespace_keyspace, key);
-            // TODO: Remove corresponding payload.
+            self.remove_payload(namespace_id, &subspace_id, &path)
+                .await?;
         }
 
         batch.commit()?;
@@ -577,9 +585,16 @@ impl Store for PersistentStore {
     ) -> Result<(), Self::InternalError> {
         let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
 
-        self.database.delete_keyspace(namespace_keyspace)
+        // First remove all payloads.
+        for guard in namespace_keyspace.iter() {
+            let key = guard.key()?;
+            let (subspace, path, _timestamp) = decode_spt_key(&key).await;
+            self.remove_payload(namespace_id, &subspace, &path).await?;
+        }
 
-        // TODO: Delete payloads - these might be in a different keyspace.
+        self.database.delete_keyspace(namespace_keyspace);
+
+        Ok(())
     }
 
     async fn get_entry<K>(
@@ -651,10 +666,10 @@ impl Store for PersistentStore {
 
     async fn get_area(
         &mut self,
-        namespace_id: NamespaceId,
+        namespace_id: &NamespaceId,
         area: Area,
     ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError> {
-        EntryProducer::new(namespace_id, self, area.into())
+        EntryProducer::new(namespace_id.clone(), self, area.into())
     }
 
     async fn get_payload_slice<K, C>(
@@ -763,7 +778,7 @@ where
 
     type Final = ();
 
-    type Error = FjallError;
+    type Error = PersistentStoreError;
 
     async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
         loop {

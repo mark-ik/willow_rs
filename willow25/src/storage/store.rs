@@ -121,7 +121,7 @@ pub trait Store {
     /// Returns a producer of all entries in some [`Area`] from the store.
     async fn get_area(
         &mut self,
-        namespace_id: NamespaceId,
+        namespace_id: &NamespaceId,
         area: Area,
     ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>;
 
