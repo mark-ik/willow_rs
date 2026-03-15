@@ -1,4 +1,5 @@
 use std::borrow::Borrow;
+use std::path::PathBuf;
 
 use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
@@ -7,11 +8,23 @@ use crate::storage::CreateEntryError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
 use crate::storage::Store;
+use bab_rs::generic::storage::storage_backend::OperationsError;
 use bab_rs::generic::storage::units::ByteCount;
 use bab_rs::generic::storage::units::ByteIndex;
 use bab_rs::generic::storage::units::ChunkCount;
 use bab_rs::generic::storage::units::ChunkIndex;
-use bab_rs::generic::storage::verifiable_streaming::SliceStreamingOptions;
+use bab_rs::{
+    CHUNK_SIZE,
+    generic::storage::{
+        backend_filesystem::{FileBackend, KeyState},
+        storage_backend::{InitialiseBackendError, WriteToConsumerError},
+        units::*,
+        verifiable_streaming::{
+            EmitSliceStreamError, IngestSliceStreamError, SliceStreamingOptions,
+        },
+    },
+    storage::SingleSliceStore,
+};
 use base64::prelude::*;
 use fjall::Guard;
 use fjall::PersistMode;
@@ -27,12 +40,18 @@ use ufotofu::producer::clone_from_slice;
 /// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) which persists Willow data to disk.
 pub struct PersistentStore {
     database: Database,
+    bab_key_state: KeyState,
+    payload_path: PathBuf,
 }
 
 impl PersistentStore {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
-    pub fn new(database: Database) -> Self {
-        Self { database }
+    pub fn new(database: Database, payload_path: String) -> Self {
+        Self {
+            database,
+            bab_key_state: KeyState::new(),
+            payload_path: PathBuf::from(payload_path),
+        }
     }
 
     fn namespace_keyspace(&self, namespace: &NamespaceId) -> Result<Keyspace, FjallError> {
@@ -99,19 +118,19 @@ impl PersistentStore {
         Ok(None)
     }
 
-    /// Returns a vec of Fjall keys representing entries which would be pruned by the given entry.
+    /// Returns a vec of pairs of Fjall keys and Pathbufs, representing entries which would be pruned by the given entry and their corresponding payload.
     async fn collect_keys_to_prune<E>(
         &self,
         namespace_keyspace: &Keyspace,
         entry: &E,
-    ) -> Result<Vec<fjall::Slice>, FjallError>
+    ) -> Result<Vec<(fjall::Slice, PathBuf)>, FjallError>
     where
         E: Entrylike,
     {
         let same_subspace_path_prefix =
             encode_subspace_path_key(entry.subspace_id(), entry.path(), false).await;
 
-        let mut keys_to_prune: Vec<fjall::Slice> = Vec::new();
+        let mut keys_to_prune: Vec<(fjall::Slice, PathBuf)> = Vec::new();
 
         for item in namespace_keyspace.prefix(same_subspace_path_prefix) {
             let (key, value) = item.into_inner()?;
@@ -123,8 +142,8 @@ impl PersistentStore {
             // We unwrap here because we should only be persisting valid entries.
             let other_entry = Entry::builder()
                 .namespace_id(entry.namespace_id().clone())
-                .subspace_id(other_subspace)
-                .path(other_path)
+                .subspace_id(other_subspace.clone())
+                .path(other_path.clone())
                 .timestamp(other_timestamp)
                 .payload_length(other_payload_length)
                 .payload_digest(other_payload_digest)
@@ -132,7 +151,15 @@ impl PersistentStore {
                 .unwrap();
 
             if entry.is_newer_than(&other_entry) {
-                keys_to_prune.push(key)
+                let buf = payload_key(
+                    self.payload_path.clone(),
+                    entry.namespace_id(),
+                    &other_subspace,
+                    &other_path,
+                )
+                .await;
+
+                keys_to_prune.push((key, buf))
             }
         }
 
@@ -140,14 +167,51 @@ impl PersistentStore {
     }
 }
 
-impl<ProducerError> From<FjallError> for CreateEntryError<FjallError, ProducerError> {
+impl<ProducerError> From<FjallError> for CreateEntryError<PersistentStoreError, ProducerError> {
     fn from(value: FjallError) -> Self {
-        CreateEntryError::StoreError(value)
+        CreateEntryError::StoreError(PersistentStoreError::Fjall(value))
     }
 }
 
+impl<ProducerError> From<OperationsError<std::io::Error>>
+    for CreateEntryError<PersistentStoreError, ProducerError>
+{
+    fn from(value: OperationsError<std::io::Error>) -> Self {
+        CreateEntryError::StoreError(PersistentStoreError::Filesystem(value))
+    }
+}
+
+impl From<FjallError> for PersistentStoreError {
+    fn from(value: FjallError) -> Self {
+        PersistentStoreError::Fjall(value)
+    }
+}
+
+impl<ProducerError> From<InitialiseBackendError<std::io::Error, (), ProducerError>>
+    for CreateEntryError<PersistentStoreError, ProducerError>
+{
+    fn from(value: InitialiseBackendError<std::io::Error, (), ProducerError>) -> Self {
+        match value {
+            InitialiseBackendError::StorageError(operations_error) => {
+                CreateEntryError::StoreError(PersistentStoreError::Filesystem(operations_error))
+            }
+            InitialiseBackendError::InsufficientNumberOfBytesError(produce_at_least_error) => {
+                match produce_at_least_error.reason {
+                    Ok(_fin) => CreateEntryError::IncorrectPayloadLength,
+                    Err(err) => CreateEntryError::ProducerError(err),
+                }
+            }
+        }
+    }
+}
+
+enum PersistentStoreError {
+    Fjall(FjallError),
+    Filesystem(OperationsError<std::io::Error>),
+}
+
 impl Store for PersistentStore {
-    type InternalError = FjallError;
+    type InternalError = PersistentStoreError;
 
     async fn create_entry<Data, P>(
         &mut self,
@@ -164,7 +228,21 @@ impl Store for PersistentStore {
 
         let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
 
-        let payload_digest: PayloadDigest = todo!();
+        let key = payload_key(
+            self.payload_path.clone(),
+            data.namespace_id(),
+            data.subspace_id(),
+            data.path(),
+        )
+        .await;
+
+        let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
+            &mut self.bab_key_state,
+            key,
+            payload_length,
+            payload_producer,
+        )
+        .await?;
 
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
@@ -172,14 +250,13 @@ impl Store for PersistentStore {
             .subspace_id(data.subspace_id().clone())
             .path(data.path().clone())
             .timestamp(data.timestamp())
-            .payload_length(payload_length)
-            .payload_digest(payload_digest)
+            .payload(digest.as_bytes())
             .build()
             .unwrap();
 
         // Check if this entry would be pruned immediately.
         match self.will_be_pruned(&namespace_keyspace, &entry).await {
-            Ok(Some(newer)) => return Ok(None),
+            Ok(Some(_newer)) => return Ok(None),
             Err(err) => return Err(CreateEntryError::from(err)),
             Ok(None) => {
                 // It's fine, continue!
@@ -194,9 +271,19 @@ impl Store for PersistentStore {
 
         let mut batch = self.database.batch();
 
-        for key in keys_to_prune {
-            batch.remove(&namespace_keyspace, key);
-            // TODO: Remove payload too.
+        for (fjall_key, payload_path_buf) in keys_to_prune {
+            batch.remove(&namespace_keyspace, fjall_key);
+
+            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+                .await
+                .map_err(|err| {
+                    CreateEntryError::StoreError(PersistentStoreError::Filesystem(
+                        OperationsError::Internal {
+                            err,
+                            is_fatal: false,
+                        },
+                    ))
+                })?;
         }
 
         let auth_token = AuthorisationToken::new_for_entry(
@@ -227,6 +314,7 @@ impl Store for PersistentStore {
         batch.insert(&namespace_keyspace, entry_key, entry_value);
         // TODO: Also insert the payload.
 
+        payload_store.flush().await?;
         batch.commit()?;
 
         Ok(Some(authed_entry))
@@ -720,6 +808,41 @@ where
 
 fn namespace_to_base64(namespace: &NamespaceId) -> String {
     BASE64_STANDARD.encode(namespace.as_bytes())
+}
+
+async fn payload_key(
+    mut root: PathBuf,
+    namespace: &NamespaceId,
+    subspace: &SubspaceId,
+    path: &Path,
+) -> PathBuf {
+    let namespace_component = base32::encode(
+        base32::Alphabet::Rfc4648 { padding: false },
+        &namespace.to_bytes(),
+    );
+
+    root.push(namespace_component);
+
+    let subspace_component = base32::encode(
+        base32::Alphabet::Rfc4648 { padding: false },
+        &subspace.to_bytes(),
+    );
+
+    root.push(subspace_component);
+
+    let mut encoded_bytes_vec = Vec::new();
+    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
+
+    path.encode(&mut consumer).await.unwrap();
+
+    let path_component = base32::encode(
+        base32::Alphabet::Rfc4648 { padding: false },
+        &encoded_bytes_vec,
+    );
+
+    root.push(path_component);
+
+    root
 }
 
 async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp) -> Vec<u8> {
