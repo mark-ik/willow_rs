@@ -493,12 +493,24 @@ impl Store for PersistentStore {
                 }
             }
 
-            let mut batch = self.database.batch();
+            namespace_keyspace.remove(entry_key)?;
 
-            batch.remove(&namespace_keyspace, entry_key);
-            // TODO: Remove corresponding payload too.
+            let payload_path_buf = payload_key(
+                self.payload_path.clone(),
+                namespace_id,
+                key.subspace_id(),
+                key.path(),
+            )
+            .await;
 
-            batch.commit()?;
+            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+                .await
+                .map_err(|err| {
+                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    })
+                })?;
 
             Ok(true)
         } else {
