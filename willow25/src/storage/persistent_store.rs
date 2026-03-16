@@ -191,6 +191,33 @@ impl PersistentStore {
 
         Ok(())
     }
+
+    /// Try and load a [`SingleSliceStore`] for a given namespace and key.
+    async fn load_payload<K>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        key: &K,
+    ) -> Result<Option<SingleSliceStore<FileBackend>>, PersistentStoreError>
+    where
+        K: Keylike,
+    {
+        let payload_key = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
+            .await
+            .map_err(|err| {
+                PersistentStoreError::Filesystem(OperationsError::Internal {
+                    err,
+                    is_fatal: false,
+                })
+            })
+    }
 }
 
 impl<ProducerError> From<FjallError> for CreateEntryError<PersistentStoreError, ProducerError> {
@@ -843,30 +870,15 @@ impl PayloadPrefixStore for PersistentStore {
         key: &K,
         p: &mut P,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), super::AppendToPayloadPrefixError<P::Error, Self::InternalError>>
+    ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
     where
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
-        let payload_key = payload_key(
-            self.payload_path.clone(),
-            namespace_id,
-            key.subspace_id(),
-            key.path(),
-        )
-        .await;
-
-        let maybe_slice_store =
-            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
-                .await
-                .map_err(|err| {
-                    AppendToPayloadPrefixError::StoreError(PersistentStoreError::Filesystem(
-                        OperationsError::Internal {
-                            err,
-                            is_fatal: false,
-                        },
-                    ))
-                })?;
+        let maybe_slice_store = self
+            .load_payload(namespace_id, key)
+            .await
+            .map_err(AppendToPayloadPrefixError::StoreError)?;
 
         if let Some(mut store) = maybe_slice_store {
             store
@@ -904,23 +916,7 @@ impl PayloadPrefixStore for PersistentStore {
     where
         K: Keylike,
     {
-        let payload_key = payload_key(
-            self.payload_path.clone(),
-            namespace_id,
-            key.subspace_id(),
-            key.path(),
-        )
-        .await;
-
-        let maybe_slice_store =
-            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
-                .await
-                .map_err(|err| {
-                    PersistentStoreError::Filesystem(OperationsError::Internal {
-                        err,
-                        is_fatal: false,
-                    })
-                })?;
+        let maybe_slice_store = self.load_payload(namespace_id, key).await?;
 
         if let Some(store) = maybe_slice_store {
             if let Some(expected) = expected_digest
@@ -947,23 +943,7 @@ impl PayloadPrefixStore for PersistentStore {
     where
         K: Keylike,
     {
-        let payload_key = payload_key(
-            self.payload_path.clone(),
-            namespace_id,
-            key.subspace_id(),
-            key.path(),
-        )
-        .await;
-
-        let maybe_slice_store =
-            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
-                .await
-                .map_err(|err| {
-                    PersistentStoreError::Filesystem(OperationsError::Internal {
-                        err,
-                        is_fatal: false,
-                    })
-                })?;
+        let maybe_slice_store = self.load_payload(namespace_id, key).await?;
 
         if let Some(store) = maybe_slice_store {
             if let Some(expected) = expected_digest
@@ -990,30 +970,15 @@ impl PayloadPrefixStore for PersistentStore {
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), super::GetVerifiableStreamError<C::Error, Self::InternalError>>
+    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        let payload_key = payload_key(
-            self.payload_path.clone(),
-            namespace_id,
-            key.subspace_id(),
-            key.path(),
-        )
-        .await;
-
-        let maybe_slice_store =
-            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
-                .await
-                .map_err(|err| {
-                    GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(
-                        OperationsError::Internal {
-                            err,
-                            is_fatal: false,
-                        },
-                    ))
-                })?;
+        let maybe_slice_store = self
+            .load_payload(namespace_id, key)
+            .await
+            .map_err(GetVerifiableStreamError::StoreError)?;
 
         if let Some(mut store) = maybe_slice_store {
             if let Some(expected) = expected_digest
