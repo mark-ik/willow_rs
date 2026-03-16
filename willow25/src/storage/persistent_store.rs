@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
+use crate::storage::AppendToPayloadPrefixError;
 use crate::storage::CreateEntryError;
 use crate::storage::GetPayloadSliceError;
 use crate::storage::NondestructiveInsert;
@@ -169,7 +170,7 @@ impl PersistentStore {
     }
 
     async fn remove_payload(
-        &self,
+        &mut self,
         namespace_id: &NamespaceId,
         subspace_id: &SubspaceId,
         path: &Path,
@@ -842,7 +843,51 @@ impl PayloadPrefixStore for PersistentStore {
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
-        todo!()
+        let payload_key = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        let maybe_slice_store =
+            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
+                .await
+                .map_err(|err| {
+                    AppendToPayloadPrefixError::StoreError(PersistentStoreError::Filesystem(
+                        OperationsError::Internal {
+                            err,
+                            is_fatal: false,
+                        },
+                    ))
+                })?;
+
+        if let Some(mut store) = maybe_slice_store {
+            store
+                .append_data(p, stream_options)
+                .await
+                .map_err(|err| match err {
+                    IngestSliceStreamError::ProducerError { producer_err, .. } => {
+                        AppendToPayloadPrefixError::ProducerError(producer_err)
+                    }
+                    IngestSliceStreamError::UnexpectedEndOfStream { .. } => {
+                        AppendToPayloadPrefixError::UnexpectedEndOfStream
+                    }
+                    IngestSliceStreamError::StorageBackendError { storage_error, .. } => {
+                        AppendToPayloadPrefixError::StoreError(PersistentStoreError::Filesystem(
+                            storage_error,
+                        ))
+                    }
+                    IngestSliceStreamError::VerificationError { .. } => {
+                        AppendToPayloadPrefixError::VerificationError
+                    }
+                })?;
+
+            Ok(())
+        } else {
+            Err(AppendToPayloadPrefixError::NoSuchEntry)
+        }
     }
 
     async fn length_of_payload_prefix<K>(
