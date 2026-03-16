@@ -7,8 +7,10 @@ use crate::prelude::*;
 use crate::storage::AppendToPayloadPrefixError;
 use crate::storage::CreateEntryError;
 use crate::storage::GetPayloadSliceError;
+use crate::storage::GetVerifiableStreamError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
+use crate::storage::PrefixStreamResumptionInfo;
 use crate::storage::Store;
 use crate::storage::StoreOrConsumerError;
 use bab_rs::generic::storage::storage_backend::OperationsError;
@@ -229,8 +231,11 @@ impl<ProducerError> From<InitialiseBackendError<std::io::Error, (), ProducerErro
     }
 }
 
-enum PersistentStoreError {
+/// The kinds of error a [`PersistentStore`] can return.
+pub enum PersistentStoreError {
+    /// An error caused by the underlying [`Database`].
     Fjall(FjallError),
+    /// An error caused by the underlying Bab storage using [`FileBackend`].
     Filesystem(OperationsError<std::io::Error>),
 }
 
@@ -595,7 +600,7 @@ impl Store for PersistentStore {
             self.remove_payload(namespace_id, &subspace, &path).await?;
         }
 
-        self.database.delete_keyspace(namespace_keyspace);
+        self.database.delete_keyspace(namespace_keyspace)?;
 
         Ok(())
     }
@@ -688,7 +693,7 @@ impl Store for PersistentStore {
             {
                 c.consume_final(())
                     .await
-                    .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                    .map_err(StoreOrConsumerError::ConsumerError)?;
                 return Ok(None);
             }
 
@@ -745,7 +750,7 @@ impl Store for PersistentStore {
         } else {
             c.consume_final(())
                 .await
-                .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                .map_err(StoreOrConsumerError::ConsumerError)?;
             Ok(None)
         }
     }
@@ -818,7 +823,7 @@ impl Store for PersistentStore {
             None => {
                 c.consume_final(())
                     .await
-                    .map_err(|err| GetPayloadSliceError::ConsumerError(err))?;
+                    .map_err(GetPayloadSliceError::ConsumerError)?;
                 Ok(0)
             }
         }
@@ -899,7 +904,38 @@ impl PayloadPrefixStore for PersistentStore {
     where
         K: Keylike,
     {
-        todo!()
+        let payload_key = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        let maybe_slice_store =
+            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
+                .await
+                .map_err(|err| {
+                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    })
+                })?;
+
+        if let Some(store) = maybe_slice_store {
+            if let Some(expected) = expected_digest
+                && PayloadDigest(store.metadata().digest().into()) != expected
+            {
+                return Ok(None);
+            }
+
+            match store.metadata().slice_stream_resumption_info() {
+                None => return Ok(Some(store.metadata().string_length())),
+                Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+            }
+        }
+
+        Ok(None)
     }
 
     async fn prefix_stream_resumption_info<K>(
@@ -907,11 +943,42 @@ impl PayloadPrefixStore for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<super::PrefixStreamResumptionInfo, Self::InternalError>
+    ) -> Result<PrefixStreamResumptionInfo, Self::InternalError>
     where
         K: Keylike,
     {
-        todo!()
+        let payload_key = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        let maybe_slice_store =
+            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
+                .await
+                .map_err(|err| {
+                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    })
+                })?;
+
+        if let Some(store) = maybe_slice_store {
+            if let Some(expected) = expected_digest
+                && PayloadDigest(store.metadata().digest().into()) != expected
+            {
+                return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
+            }
+
+            match store.metadata().slice_stream_resumption_info() {
+                None => return Ok(PrefixStreamResumptionInfo::FullPayloadStored),
+                Some(info) => return Ok(PrefixStreamResumptionInfo::Info(info)),
+            }
+        }
+
+        Ok(PrefixStreamResumptionInfo::NoSuchEntry)
     }
 
     async fn get_verifiable_stream<K, C>(
@@ -928,7 +995,47 @@ impl PayloadPrefixStore for PersistentStore {
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        todo!()
+        let payload_key = payload_key(
+            self.payload_path.clone(),
+            namespace_id,
+            key.subspace_id(),
+            key.path(),
+        )
+        .await;
+
+        let maybe_slice_store =
+            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
+                .await
+                .map_err(|err| {
+                    GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(
+                        OperationsError::Internal {
+                            err,
+                            is_fatal: false,
+                        },
+                    ))
+                })?;
+
+        if let Some(mut store) = maybe_slice_store {
+            if let Some(expected) = expected_digest
+                && PayloadDigest(store.metadata().digest().into()) != expected
+            {
+                return Err(GetVerifiableStreamError::NoSuchEntry);
+            }
+
+            store
+                .get_verifiable_stream(c, start, length, stream_options)
+                .await
+                .map_err(|err| match err {
+                    EmitSliceStreamError::ConsumerError(err) => {
+                        GetVerifiableStreamError::ConsumerError(err)
+                    }
+                    EmitSliceStreamError::StorageBackendError(err) => {
+                        GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(err))
+                    }
+                })?;
+        }
+
+        Err(GetVerifiableStreamError::NoSuchEntry)
     }
 }
 
