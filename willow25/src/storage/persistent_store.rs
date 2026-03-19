@@ -1,5 +1,6 @@
 use std::borrow::Borrow;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
@@ -34,6 +35,7 @@ use base64::prelude::*;
 use fjall::Guard;
 use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
+use frugal_async::Mutex;
 use order_theory::GreatestElement;
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
@@ -44,12 +46,36 @@ use ufotofu::producer::clone_from_slice;
 
 /// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) which persists Willow data to disk.
 pub struct PersistentStore {
+    rc: Rc<Mutex<InnerPersistentStore_>>,
+}
+
+impl PersistentStore {
+    /// Returns a new [`PersistentStore`] using the given [`Database`].
+    pub fn new(database: Database, payload_path: String) -> Self {
+        Self {
+            rc: Rc::new(Mutex::new(InnerPersistentStore_::new(
+                database,
+                payload_path,
+            ))),
+        }
+    }
+}
+
+impl Clone for PersistentStore {
+    fn clone(&self) -> Self {
+        Self {
+            rc: self.rc.clone(),
+        }
+    }
+}
+
+struct InnerPersistentStore_ {
     database: Database,
     bab_key_state: KeyState,
     payload_path: PathBuf,
 }
 
-impl PersistentStore {
+impl InnerPersistentStore_ {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
     pub fn new(database: Database, payload_path: String) -> Self {
         Self {
@@ -282,10 +308,12 @@ impl Store for PersistentStore {
     {
         // Produce a payload digest.
 
-        let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
 
         let key = payload_key(
-            self.payload_path.clone(),
+            store.payload_path.clone(),
             data.namespace_id(),
             data.subspace_id(),
             data.path(),
@@ -293,7 +321,7 @@ impl Store for PersistentStore {
         .await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
-            &mut self.bab_key_state,
+            &mut store.bab_key_state,
             key,
             payload_length,
             payload_producer,
@@ -312,7 +340,7 @@ impl Store for PersistentStore {
             .unwrap();
 
         // Check if this entry would be pruned immediately.
-        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+        match store.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(None),
             Err(err) => return Err(CreateEntryError::from(err)),
             Ok(None) => {
@@ -321,17 +349,17 @@ impl Store for PersistentStore {
         }
 
         // Check if this entry will prune any other entries.
-        let keys_to_prune = self
+        let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await
             .map_err(CreateEntryError::from)?;
 
-        let mut batch = self.database.batch();
+        let mut batch = store.database.batch();
 
         for (fjall_key, payload_path_buf) in keys_to_prune {
             batch.remove(&namespace_keyspace, fjall_key);
 
-            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+            SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
                     CreateEntryError::StoreError(PersistentStoreError::Filesystem(
@@ -389,10 +417,12 @@ impl Store for PersistentStore {
     {
         // Produce a payload digest.
 
-        let namespace_keyspace = self.namespace_keyspace(data.namespace_id())?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
 
         let key = payload_key(
-            self.payload_path.clone(),
+            store.payload_path.clone(),
             data.namespace_id(),
             data.subspace_id(),
             data.path(),
@@ -400,7 +430,7 @@ impl Store for PersistentStore {
         .await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
-            &mut self.bab_key_state,
+            &mut store.bab_key_state,
             key,
             payload_length,
             payload_producer,
@@ -419,7 +449,7 @@ impl Store for PersistentStore {
             .unwrap();
 
         // Check if this entry would be pruned immediately.
-        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+        match store.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(NondestructiveInsert::Outdated),
             Err(err) => return Err(CreateEntryError::from(err)),
             Ok(None) => {
@@ -428,7 +458,7 @@ impl Store for PersistentStore {
         }
 
         // Check if this entry will prune any other entries.
-        let keys_to_prune = self
+        let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await
             .map_err(CreateEntryError::from)?;
@@ -437,7 +467,7 @@ impl Store for PersistentStore {
             return Ok(NondestructiveInsert::Prevented);
         }
 
-        let mut batch = self.database.batch();
+        let mut batch = store.database.batch();
 
         let auth_token = AuthorisationToken::new_for_entry(
             &entry,
@@ -475,10 +505,12 @@ impl Store for PersistentStore {
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
         // Produce a payload digest.
 
-        let namespace_keyspace = self.namespace_keyspace(entry.namespace_id())?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(entry.namespace_id())?;
 
         // Check if this entry would be pruned immediately.
-        match self.will_be_pruned(&namespace_keyspace, &entry).await {
+        match store.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(false),
             Err(err) => return Err(err.into()),
             Ok(None) => {
@@ -487,16 +519,16 @@ impl Store for PersistentStore {
         }
 
         // Check if this entry will prune any other entries.
-        let keys_to_prune = self
+        let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await?;
 
-        let mut batch = self.database.batch();
+        let mut batch = store.database.batch();
 
         for (fjall_key, payload_path_buf) in keys_to_prune {
             batch.remove(&namespace_keyspace, fjall_key);
 
-            SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
+            SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
                     PersistentStoreError::Filesystem(OperationsError::Internal {
@@ -530,14 +562,16 @@ impl Store for PersistentStore {
     where
         K: Keylike,
     {
-        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         // Does entry prefixed with these key exist?
         let subspace_path_prefix =
             encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
 
         // Then remove it.
-        if let Some(guard) = self.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
+        if let Some(guard) = store.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
             let (entry_key, entry_value) = guard.into_inner()?;
 
             if let Some(expected) = expected_digest {
@@ -551,7 +585,8 @@ impl Store for PersistentStore {
 
             namespace_keyspace.remove(entry_key)?;
 
-            self.remove_payload(namespace_id, key.subspace_id(), key.path())
+            store
+                .remove_payload(namespace_id, key.subspace_id(), key.path())
                 .await?;
 
             Ok(true)
@@ -565,7 +600,9 @@ impl Store for PersistentStore {
         namespace_id: &NamespaceId,
         area: &Area,
     ) -> Result<(), Self::InternalError> {
-        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         let entry_iterator = match area.subspace() {
             Some(subspace) => {
@@ -580,7 +617,7 @@ impl Store for PersistentStore {
             }
         };
 
-        let mut batch = self.database.batch();
+        let mut batch = store.database.batch();
 
         for guard in entry_iterator {
             let (key, _value) = guard.into_inner()?;
@@ -605,7 +642,8 @@ impl Store for PersistentStore {
             }
 
             batch.remove(&namespace_keyspace, key);
-            self.remove_payload(namespace_id, &subspace_id, &path)
+            store
+                .remove_payload(namespace_id, &subspace_id, &path)
                 .await?;
         }
 
@@ -618,16 +656,18 @@ impl Store for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
     ) -> Result<(), Self::InternalError> {
-        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         // First remove all payloads.
         for guard in namespace_keyspace.iter() {
             let key = guard.key()?;
             let (subspace, path, _timestamp) = decode_spt_key(&key).await;
-            self.remove_payload(namespace_id, &subspace, &path).await?;
+            store.remove_payload(namespace_id, &subspace, &path).await?;
         }
 
-        self.database.delete_keyspace(namespace_keyspace)?;
+        store.database.delete_keyspace(namespace_keyspace)?;
 
         Ok(())
     }
@@ -641,14 +681,16 @@ impl Store for PersistentStore {
     where
         K: Keylike,
     {
-        let namespace_keyspace = self.namespace_keyspace(namespace_id)?;
+        let store = self.rc.write().await;
+
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         // Does entry prefixed with these key exist?
         let subspace_path_prefix =
             encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
 
         // Then get it.
-        if let Some(guard) = self.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
+        if let Some(guard) = store.prefix_gt(&namespace_keyspace, &subspace_path_prefix)? {
             let (entry_key, entry_value) = guard.into_inner()?;
 
             let (payload_length, payload_digest, token) = decode_entry_values(&entry_value).await;
@@ -696,7 +738,9 @@ impl Store for PersistentStore {
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        let namespace_keyspace = self
+        let mut store = self.rc.write().await;
+
+        let namespace_keyspace = store
             .namespace_keyspace(namespace_id)
             .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
 
@@ -705,7 +749,7 @@ impl Store for PersistentStore {
             encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
 
         // Then get it.
-        if let Some(guard) = self
+        if let Some(guard) = store
             .prefix_gt(&namespace_keyspace, &subspace_path_prefix)
             .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?
         {
@@ -742,11 +786,16 @@ impl Store for PersistentStore {
                 PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
             };
 
-            let payload_buf =
-                payload_key(self.payload_path.clone(), namespace_id, &subspace_id, &path).await;
+            let payload_buf = payload_key(
+                store.payload_path.clone(),
+                namespace_id,
+                &subspace_id,
+                &path,
+            )
+            .await;
 
             let maybe_slice_store =
-                SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_buf)
+                SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &payload_buf)
                     .await
                     .map_err(|err| {
                         StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
@@ -803,8 +852,10 @@ impl Store for PersistentStore {
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
+        let mut store = self.rc.write().await;
+
         let payload_buf = payload_key(
-            self.payload_path.clone(),
+            store.payload_path.clone(),
             namespace_id,
             key.subspace_id(),
             key.path(),
@@ -812,7 +863,7 @@ impl Store for PersistentStore {
         .await;
 
         let maybe_slice_store =
-            SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_buf)
+            SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &payload_buf)
                 .await
                 .map_err(|err| {
                     GetPayloadSliceError::StoreError(PersistentStoreError::Filesystem(
@@ -857,7 +908,9 @@ impl Store for PersistentStore {
     }
 
     async fn flush(&mut self) -> Result<(), Self::InternalError> {
-        self.database.persist(PersistMode::SyncAll)?;
+        let store = self.rc.write().await;
+
+        store.database.persist(PersistMode::SyncAll)?;
 
         Ok(())
     }
@@ -875,7 +928,9 @@ impl PayloadPrefixStore for PersistentStore {
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
-        let maybe_slice_store = self
+        let mut rc_store = self.rc.write().await;
+
+        let maybe_slice_store = rc_store
             .load_payload(namespace_id, key)
             .await
             .map_err(AppendToPayloadPrefixError::StoreError)?;
@@ -916,7 +971,9 @@ impl PayloadPrefixStore for PersistentStore {
     where
         K: Keylike,
     {
-        let maybe_slice_store = self.load_payload(namespace_id, key).await?;
+        let mut rc_store = self.rc.write().await;
+
+        let maybe_slice_store = rc_store.load_payload(namespace_id, key).await?;
 
         if let Some(store) = maybe_slice_store {
             if let Some(expected) = expected_digest
@@ -943,7 +1000,9 @@ impl PayloadPrefixStore for PersistentStore {
     where
         K: Keylike,
     {
-        let maybe_slice_store = self.load_payload(namespace_id, key).await?;
+        let mut rc_store = self.rc.write().await;
+
+        let maybe_slice_store = rc_store.load_payload(namespace_id, key).await?;
 
         if let Some(store) = maybe_slice_store {
             if let Some(expected) = expected_digest
@@ -975,7 +1034,9 @@ impl PayloadPrefixStore for PersistentStore {
         K: Keylike,
         C: BulkConsumer<Item = u8, Final = ()>,
     {
-        let maybe_slice_store = self
+        let mut rc_store = self.rc.write().await;
+
+        let maybe_slice_store = rc_store
             .load_payload(namespace_id, key)
             .await
             .map_err(GetVerifiableStreamError::StoreError)?;
@@ -1054,8 +1115,10 @@ where
                     let time_end = self.range.times().end().unwrap_or(&greatest_timestamp);
                     let range_end_key = encode_spt_key(subspace_end, path_end, *time_end).await;
 
+                    let store = self.store.borrow().rc.write().await;
+
                     let namespace_keyspace =
-                        self.store.borrow().namespace_keyspace(&self.namespace_id)?;
+                        store.borrow().namespace_keyspace(&self.namespace_id)?;
 
                     let mut new_iter = namespace_keyspace.range(range_start_key..=range_end_key);
 

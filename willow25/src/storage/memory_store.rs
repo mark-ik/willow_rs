@@ -852,6 +852,14 @@ impl SubspaceStore {
     }
 }
 
+impl Clone for MemoryStore {
+    fn clone(&self) -> Self {
+        Self {
+            rc: self.rc.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct ControlEntry {
     timestamp: Timestamp,
