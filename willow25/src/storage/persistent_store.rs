@@ -1198,6 +1198,7 @@ async fn payload_key(
     root
 }
 
+/// Encodes a key of subspace + path + timestamp, in that order.
 async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp) -> Vec<u8> {
     let mut encoded_bytes_vec = Vec::new();
     let mut consumer = (&mut encoded_bytes_vec).into_consumer();
