@@ -680,7 +680,7 @@ impl Store for PersistentStore {
 
         let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
-        // Does entry prefixed with these key exist?
+        // Does an entry prefixed with this subspace + path exist?
         let subspace_path_prefix =
             encode_subspace_path_key(key.subspace_id(), key.path(), true).await;
 
