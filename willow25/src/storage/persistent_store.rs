@@ -655,7 +655,7 @@ impl Store for PersistentStore {
 
         let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
-        // First remove all payloads.
+        // First remove all payloads in this namespace.
         for guard in namespace_keyspace.iter() {
             let key = guard.key()?;
             let (subspace, path, _timestamp) = decode_spt_key(&key).await;
