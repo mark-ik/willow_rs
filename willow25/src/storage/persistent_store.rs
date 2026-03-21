@@ -826,7 +826,7 @@ impl Store for PersistentStore {
 
     async fn get_area(
         &mut self,
-        namespace_id: &NamespaceId,
+        namespace_id: NamespaceId,
         area: Area,
     ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError> {
         EntryProducer::new(namespace_id.clone(), self, area.into())
