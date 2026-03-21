@@ -287,7 +287,7 @@ impl<ProducerError> From<InitialiseBackendError<std::io::Error, (), ProducerErro
 pub enum PersistentStoreError {
     /// An error caused by the underlying [`Database`].
     Fjall(FjallError),
-    /// An error caused by the underlying Bab storage using [`FileBackend`].
+    /// An error caused by the underlying Bab storage.
     Filesystem(OperationsError<std::io::Error>),
 }
 
