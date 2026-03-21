@@ -136,11 +136,10 @@ impl InnerPersistentStore_ {
                 .unwrap();
 
             if entry.path().is_prefixed_by(other_entry.path()) && other_entry.is_newer_than(entry) {
-                // Unsafely create authed entry because we trust we only persist authorised entries
-                let authed = unsafe {
-                    PossiblyAuthorisedEntry::new(other_entry, other_auth_token)
-                        .into_authorised_entry_unchecked()
-                };
+                // unwrap because we trust we only persist authorised entries
+                let authed = PossiblyAuthorisedEntry::new(other_entry, other_auth_token)
+                    .into_authorised_entry()
+                    .unwrap();
 
                 return Ok(Some(authed));
             }
@@ -378,10 +377,10 @@ impl Store for PersistentStore {
         )
         .map_err(CreateEntryError::AuthorisationTokenError)?;
 
-        // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
-        let authed_entry = unsafe {
-            PossiblyAuthorisedEntry::new(entry, auth_token).into_authorised_entry_unchecked()
-        };
+        // We can unwrap here as we verified authenticity when constructing the auth_token just above.
+        let authed_entry = PossiblyAuthorisedEntry::new(entry, auth_token)
+            .into_authorised_entry()
+            .unwrap();
 
         let entry_key = encode_spt_key(
             authed_entry.subspace_id(),
@@ -476,10 +475,10 @@ impl Store for PersistentStore {
         )
         .map_err(CreateEntryError::AuthorisationTokenError)?;
 
-        // We can unsafely make an authorised entry here as we verified authenticity when constructing the auth_token just above.
-        let authed_entry = unsafe {
-            PossiblyAuthorisedEntry::new(entry, auth_token).into_authorised_entry_unchecked()
-        };
+        // We can unwrap here as we verified authenticity when constructing the auth_token just above.
+        let authed_entry = PossiblyAuthorisedEntry::new(entry, auth_token)
+            .into_authorised_entry()
+            .unwrap();
 
         let entry_key = encode_spt_key(
             authed_entry.subspace_id(),
@@ -714,10 +713,10 @@ impl Store for PersistentStore {
                 .build()
                 .unwrap();
 
-            // We can unsafely authorise the entry here because we are only storing valid tokens.
-            let authed_entry = unsafe {
-                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
-            };
+            // We can unwrap the entry here because we are only storing valid tokens.
+            let authed_entry = PossiblyAuthorisedEntry::new(entry, token)
+                .into_authorised_entry()
+                .unwrap();
 
             Ok(Some(authed_entry))
         } else {
@@ -781,10 +780,10 @@ impl Store for PersistentStore {
                 .build()
                 .unwrap();
 
-            // We can unsafely authorise the entry here because we are only storing valid tokens.
-            let authed_entry = unsafe {
-                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
-            };
+            // We can unwrap here because we are only storing valid tokens.
+            let authed_entry = PossiblyAuthorisedEntry::new(entry, token)
+                .into_authorised_entry()
+                .unwrap();
 
             let payload_buf =
                 payload_key(store.payload_dir.clone(), namespace_id, &subspace_id, &path).await;
@@ -1147,10 +1146,10 @@ where
                         continue;
                     }
 
-                    // We can unsafely authorise this entry because we don't store invalid entries.
-                    let authed_entry = unsafe {
-                        PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
-                    };
+                    // We can uwrap this entry because we don't store invalid entries.
+                    let authed_entry = PossiblyAuthorisedEntry::new(entry, token)
+                        .into_authorised_entry()
+                        .unwrap();
 
                     return Ok(Either::Left(authed_entry));
                 }
