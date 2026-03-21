@@ -1198,7 +1198,7 @@ async fn payload_key(
     root
 }
 
-/// Encodes a key of subspace + path + timestamp, in that order.
+/// Encodes a key of subspace + path + timestamp (in that order)
 async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp) -> Vec<u8> {
     let mut encoded_bytes_vec = Vec::new();
     let mut consumer = (&mut encoded_bytes_vec).into_consumer();
@@ -1214,6 +1214,7 @@ async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp
     key_vec
 }
 
+/// Decodes a key of subspace + path + timestamp (in that order)
 async fn decode_spt_key(key: &fjall::Slice) -> (SubspaceId, Path, Timestamp) {
     let subspace_slice: [u8; 32] = key[0..SUBSPACE_ID_WIDTH].try_into().unwrap();
 
@@ -1221,7 +1222,7 @@ async fn decode_spt_key(key: &fjall::Slice) -> (SubspaceId, Path, Timestamp) {
 
     let mut producer = clone_from_slice(&key[SUBSPACE_ID_WIDTH..]);
 
-    // We unwrap here because we're the one's encoding these things, so we're the only ones who could screw it up.
+    // We unwrap here because we're the ones encoding these things, so we're the only ones who could screw it up. That or file corruption.
     let path = Path::decode(&mut producer).await.unwrap();
 
     let timestamp = compact_u64::cu64_decode_standalone(&mut producer)
