@@ -157,6 +157,49 @@ impl Store for MemoryStore {
             .await
     }
 
+    async fn insert_entry_with_payload(
+        &mut self,
+        entry: AuthorisedEntry,
+        payload_producer: &mut P,
+        payload_length: u64,
+    ) -> Result<bool, Self::InternalError>
+    where
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let mut store = self.rc.write().await;
+
+        let owned_key = OwnedNamespacedKey {
+            namespace_id: data.namespace_id().clone(),
+            subspace_id: data.subspace_id().clone(),
+            path: data.path().clone(),
+        };
+
+        let (payload_store, digest) = SingleSliceStore::create_and_initialise(
+            &mut store.bab_key_state,
+            owned_key,
+            payload_length,
+            payload_producer,
+        )
+        .await
+        .map_err(
+            |err: InitialiseBackendError<_, (), <P as Producer>::Error>| match err {
+                InitialiseBackendError::StorageError(_infallible) => {
+                    unreachable!("in-memory backend is infallible")
+                }
+                InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
+                    Ok(_fin) => CreateEntryError::IncorrectPayloadLength,
+                    Err(err) => CreateEntryError::ProducerError(err),
+                },
+            },
+        )?;
+
+        match store.do_insert_entry(entry, nondestructive, payload_store) {
+            NondestructiveInsert::Success(yay) => Ok(Some(yay)),
+            NondestructiveInsert::Outdated => Ok(None),
+            NondestructiveInsert::Prevented => unreachable!(),
+        }
+    }
+
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
         let mut store = self.rc.write().await;
 

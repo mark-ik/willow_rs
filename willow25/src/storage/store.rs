@@ -22,7 +22,7 @@ pub trait Store {
     ///
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
     ///
-    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method panics. The entry will only be created after the full payload has been obtained from the producer.
+    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
     async fn create_entry<Data, P>(
         &mut self,
         data: &Data,
@@ -38,7 +38,7 @@ pub trait Store {
     ///
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, the store remains unchanged
     ///
-    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method panics.
+    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
     async fn create_entry_nondestructive<Data, P, H>(
         &mut self,
         data: &Data,
@@ -48,6 +48,20 @@ pub trait Store {
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
         Data: ?Sized + Namespaced + Coordinatelike,
+        P: BulkProducer<Item = u8, Final = ()>;
+
+    /// Inserts a given [`AuthorisedEntry`] together with its payload into the store.
+    ///
+    /// The payload must be available completely via the given producer: if the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
+    ///
+    /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(false)` (without producing any items from `p`), otherwise `Ok(true)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
+    async fn insert_entry_with_payload(
+        &mut self,
+        entry: AuthorisedEntry,
+        payload_producer: &mut P,
+        payload_length: u64,
+    ) -> Result<bool, Self::InternalError>
+    where
         P: BulkProducer<Item = u8, Final = ()>;
 
     /// Inserts a given [`AuthorisedEntry`] into the store.
