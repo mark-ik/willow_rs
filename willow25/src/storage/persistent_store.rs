@@ -305,8 +305,6 @@ impl Store for PersistentStore {
         Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
-        // Produce a payload digest.
-
         let mut store = self.rc.write().await;
 
         let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
