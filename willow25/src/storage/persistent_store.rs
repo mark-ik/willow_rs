@@ -41,6 +41,7 @@ use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
 use ufotofu::codec::Decodable;
 use ufotofu::codec::Encodable;
+use ufotofu::codec::EncodableExt;
 use ufotofu::prelude::*;
 use ufotofu::producer::clone_from_slice;
 
@@ -1185,10 +1186,7 @@ async fn payload_key(
 
     root.push(subspace_component);
 
-    let mut encoded_bytes_vec = Vec::new();
-    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
-
-    path.encode(&mut consumer).await.unwrap();
+    let encoded_bytes_vec = path.new_vec_storing_encoding().await;
 
     let path_component = base32::encode(
         base32::Alphabet::Rfc4648 { padding: false },
