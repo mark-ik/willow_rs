@@ -781,20 +781,22 @@ impl Store for PersistentStore {
                 .into_authorised_entry()
                 .unwrap();
 
-            let payload_buf =
+            let payload_location_buf =
                 payload_key(store.payload_dir.clone(), namespace_id, &subspace_id, &path).await;
 
-            let maybe_slice_store =
-                SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &payload_buf)
-                    .await
-                    .map_err(|err| {
-                        StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
-                            OperationsError::Internal {
-                                err,
-                                is_fatal: false,
-                            },
-                        ))
-                    })?;
+            let maybe_slice_store = SingleSliceStore::<FileBackend>::load(
+                &mut store.bab_key_state,
+                &payload_location_buf,
+            )
+            .await
+            .map_err(|err| {
+                StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
+                    OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    },
+                ))
+            })?;
 
             if let Some(mut store) = maybe_slice_store {
                 store
