@@ -72,16 +72,16 @@ impl Clone for PersistentStore {
 struct InnerPersistentStore_ {
     database: Database,
     bab_key_state: KeyState,
-    payload_path: PathBuf,
+    payload_dir: PathBuf,
 }
 
 impl InnerPersistentStore_ {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
-    pub fn new(database: Database, payload_path: String) -> Self {
+    pub fn new(database: Database, payload_dir: String) -> Self {
         Self {
             database,
             bab_key_state: KeyState::new(),
-            payload_path: PathBuf::from(payload_path),
+            payload_dir: PathBuf::from(payload_dir),
         }
     }
 
@@ -183,7 +183,7 @@ impl InnerPersistentStore_ {
 
             if entry.is_newer_than(&other_entry) {
                 let buf = payload_key(
-                    self.payload_path.clone(),
+                    self.payload_dir.clone(),
                     entry.namespace_id(),
                     &other_subspace,
                     &other_path,
@@ -204,7 +204,7 @@ impl InnerPersistentStore_ {
         path: &Path,
     ) -> Result<(), PersistentStoreError> {
         let payload_path_buf =
-            payload_key(self.payload_path.clone(), namespace_id, subspace_id, path).await;
+            payload_key(self.payload_dir.clone(), namespace_id, subspace_id, path).await;
 
         SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
             .await
@@ -228,7 +228,7 @@ impl InnerPersistentStore_ {
         K: Keylike,
     {
         let payload_key = payload_key(
-            self.payload_path.clone(),
+            self.payload_dir.clone(),
             namespace_id,
             key.subspace_id(),
             key.path(),
@@ -313,7 +313,7 @@ impl Store for PersistentStore {
         let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
 
         let key = payload_key(
-            store.payload_path.clone(),
+            store.payload_dir.clone(),
             data.namespace_id(),
             data.subspace_id(),
             data.path(),
@@ -422,7 +422,7 @@ impl Store for PersistentStore {
         let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
 
         let key = payload_key(
-            store.payload_path.clone(),
+            store.payload_dir.clone(),
             data.namespace_id(),
             data.subspace_id(),
             data.path(),
@@ -786,13 +786,8 @@ impl Store for PersistentStore {
                 PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
             };
 
-            let payload_buf = payload_key(
-                store.payload_path.clone(),
-                namespace_id,
-                &subspace_id,
-                &path,
-            )
-            .await;
+            let payload_buf =
+                payload_key(store.payload_dir.clone(), namespace_id, &subspace_id, &path).await;
 
             let maybe_slice_store =
                 SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &payload_buf)
@@ -855,7 +850,7 @@ impl Store for PersistentStore {
         let mut store = self.rc.write().await;
 
         let payload_buf = payload_key(
-            store.payload_path.clone(),
+            store.payload_dir.clone(),
             namespace_id,
             key.subspace_id(),
             key.path(),
