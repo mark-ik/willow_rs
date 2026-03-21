@@ -500,8 +500,6 @@ impl Store for PersistentStore {
     }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
-        // Produce a payload digest.
-
         let mut store = self.rc.write().await;
 
         let namespace_keyspace = store.namespace_keyspace(entry.namespace_id())?;
