@@ -60,7 +60,7 @@ pub trait Store {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, Self::InternalError>
+    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
     where
         P: BulkProducer<Item = u8, Final = ()>;
 
@@ -172,7 +172,7 @@ pub enum NondestructiveInsert {
     Outdated,
 }
 
-/// The errors that can be encountered when creating an entry (from a producer emitting the payload).
+/// The errors that can be encountered when creating an entry (from a producer emitting the payload and the ingredients for authorising it).
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
 pub enum CreateEntryError<StoreError, ProducerError> {
     /// The store implementation encountered an internal error.
@@ -183,6 +183,31 @@ pub enum CreateEntryError<StoreError, ProducerError> {
     ProducerError(ProducerError),
     /// Could not create an authorisation token for the created entry.
     AuthorisationTokenError(DoesNotAuthorise),
+}
+
+/// The errors that can be encountered when inserting an authorised entry together with its payload.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+pub enum InsertEntryErrorWithPayload<StoreError, ProducerError> {
+    /// The store implementation encountered an internal error.
+    StoreError(StoreError),
+    /// The payload producer produced a different number of bytes than the claimed length.
+    IncorrectPayloadLength,
+    /// The payload producer emitted an error.
+    ProducerError(ProducerError),
+}
+
+impl<StoreError, ProducerError> From<InsertEntryErrorWithPayload<StoreError, ProducerError>>
+    for CreateEntryError<StoreError, ProducerError>
+{
+    fn from(value: InsertEntryErrorWithPayload<StoreError, ProducerError>) -> Self {
+        match value {
+            InsertEntryErrorWithPayload::StoreError(err) => CreateEntryError::StoreError(err),
+            InsertEntryErrorWithPayload::IncorrectPayloadLength => {
+                CreateEntryError::IncorrectPayloadLength
+            }
+            InsertEntryErrorWithPayload::ProducerError(err) => CreateEntryError::ProducerError(err),
+        }
+    }
 }
 
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).

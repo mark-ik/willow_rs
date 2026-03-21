@@ -194,8 +194,8 @@ impl Store for MemoryStore {
         )?;
 
         match store.do_insert_entry(entry, nondestructive, payload_store) {
-            NondestructiveInsert::Success(yay) => Ok(Some(yay)),
-            NondestructiveInsert::Outdated => Ok(None),
+            NondestructiveInsert::Success(_) => Ok(true),
+            NondestructiveInsert::Outdated => Ok(false),
             NondestructiveInsert::Prevented => unreachable!(),
         }
     }
