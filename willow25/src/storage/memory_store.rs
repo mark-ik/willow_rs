@@ -5,7 +5,8 @@ use crate::{
     prelude::*,
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
-        PayloadPrefixStore, PrefixStreamResumptionInfo, Store, StoreOrConsumerError,
+        InsertEntryErrorWithPayload, PayloadPrefixStore, PrefixStreamResumptionInfo, Store,
+        StoreOrConsumerError,
         store::{CreateEntryError, NondestructiveInsert},
     },
 };
@@ -155,6 +156,57 @@ impl Store for MemoryStore {
     {
         self.create_entry_impl(data, payload_producer, payload_length, ingredients, true)
             .await
+    }
+
+    async fn insert_entry_with_payload<P>(
+        &mut self,
+        entry: AuthorisedEntry,
+        payload_producer: &mut P,
+        payload_length: u64,
+    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
+    where
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let mut store = self.rc.write().await;
+
+        if store.will_be_pruned(&entry) {
+            return Ok(false);
+        }
+
+        let owned_key = OwnedNamespacedKey {
+            namespace_id: entry.namespace_id().clone(),
+            subspace_id: entry.subspace_id().clone(),
+            path: entry.path().clone(),
+        };
+
+        let (payload_store, digest) = SingleSliceStore::create_and_initialise(
+            &mut store.bab_key_state,
+            owned_key,
+            payload_length,
+            payload_producer,
+        )
+        .await
+        .map_err(
+            |err: InitialiseBackendError<_, (), <P as Producer>::Error>| match err {
+                InitialiseBackendError::StorageError(_infallible) => {
+                    unreachable!("in-memory backend is infallible")
+                }
+                InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
+                    Ok(_fin) => InsertEntryErrorWithPayload::IncorrectPayloadLength,
+                    Err(err) => InsertEntryErrorWithPayload::ProducerError(err),
+                },
+            },
+        )?;
+
+        if &PayloadDigest(digest.into()) != entry.payload_digest() {
+            return Err(InsertEntryErrorWithPayload::IncorrectPayloadDigest);
+        }
+
+        match store.do_insert_entry(entry, false, payload_store) {
+            NondestructiveInsert::Success(_) => Ok(true),
+            NondestructiveInsert::Outdated => Ok(false),
+            NondestructiveInsert::Prevented => unreachable!(),
+        }
     }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
@@ -739,6 +791,25 @@ impl Store_ {
         }
 
         self.namespaces.get_mut(namespace_id).unwrap()
+    }
+
+    //
+    fn will_be_pruned(&mut self, authorised_entry: &AuthorisedEntry) -> bool {
+        let namespace_store = self.get_or_create_namespace_store(authorised_entry.namespace_id());
+
+        let subspace_store =
+            namespace_store.get_or_create_subspace_store(authorised_entry.subspace_id());
+
+        // Is the inserted entry redundant? If so, return early.
+        for (path, entry) in subspace_store.entries.iter() {
+            if path.is_prefix_of(authorised_entry.path())
+                && entry.is_newer_than(authorised_entry.entry())
+            {
+                return true;
+            }
+        }
+
+        false
     }
 
     fn do_insert_entry(

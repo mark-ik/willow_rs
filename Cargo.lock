@@ -116,7 +116,7 @@ dependencies = [
  "frugal_async",
  "futures-lite",
  "order_theory",
- "ufotofu",
+ "ufotofu 0.11.0",
  "zeroize",
 ]
 
@@ -225,12 +225,12 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
 name = "compact_u64"
-version = "0.3.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc8168132fcc79680d4186cb9e3292d1168296ae0a4bc132856efe43497960f4"
+checksum = "f402b2319291636a987a7ceed4bca25d03e11dfa91285ca6e95c54ffe3b975e0"
 dependencies = [
  "arbitrary",
- "ufotofu",
+ "ufotofu 0.11.0",
 ]
 
 [[package]]
@@ -860,7 +860,7 @@ dependencies = [
  "order_theory",
  "pollster",
  "signature",
- "ufotofu",
+ "ufotofu 0.11.0",
  "willow-data-model",
 ]
 
@@ -1322,6 +1322,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ufotofu"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "711afd7dd2d6e1bfc91640c4c4359d256e19fd321f292f9e33590e209b321234"
+dependencies = [
+ "arbitrary",
+ "derive_builder",
+ "either",
+ "fairly_unsafe_cell",
+ "frugal_async",
+ "libfuzzer-sys",
+ "ufotofu_macros",
+]
+
+[[package]]
 name = "ufotofu_macros"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1445,7 +1460,7 @@ dependencies = [
  "order_theory",
  "pollster",
  "signature",
- "ufotofu",
+ "ufotofu 0.11.0",
 ]
 
 [[package]]
@@ -1471,7 +1486,7 @@ dependencies = [
  "rand",
  "rand_core",
  "signature",
- "ufotofu",
+ "ufotofu 0.11.0",
  "willow-data-model",
  "willow25-macros",
 ]
@@ -1495,7 +1510,7 @@ dependencies = [
  "order_theory",
  "pollster",
  "signature",
- "ufotofu",
+ "ufotofu 0.8.8",
  "willow-data-model",
  "willow25",
 ]

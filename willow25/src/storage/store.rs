@@ -22,7 +22,7 @@ pub trait Store {
     ///
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
     ///
-    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method panics. The entry will only be created after the full payload has been obtained from the producer.
+    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
     async fn create_entry<Data, P>(
         &mut self,
         data: &Data,
@@ -38,7 +38,7 @@ pub trait Store {
     ///
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, the store remains unchanged
     ///
-    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method panics.
+    /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
     async fn create_entry_nondestructive<Data, P, H>(
         &mut self,
         data: &Data,
@@ -48,6 +48,20 @@ pub trait Store {
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
         Data: ?Sized + Namespaced + Coordinatelike,
+        P: BulkProducer<Item = u8, Final = ()>;
+
+    /// Inserts a given [`AuthorisedEntry`] together with its payload into the store.
+    ///
+    /// The payload must be available completely via the given producer: if the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
+    ///
+    /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(false)` (without producing any items from `p`), otherwise `Ok(true)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
+    async fn insert_entry_with_payload<P>(
+        &mut self,
+        entry: AuthorisedEntry,
+        payload_producer: &mut P,
+        payload_length: u64,
+    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
+    where
         P: BulkProducer<Item = u8, Final = ()>;
 
     /// Inserts a given [`AuthorisedEntry`] into the store.
@@ -158,7 +172,7 @@ pub enum NondestructiveInsert {
     Outdated,
 }
 
-/// The errors that can be encountered when creating an entry (from a producer emitting the payload).
+/// The errors that can be encountered when creating an entry (from a producer emitting the payload and the ingredients for authorising it).
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
 pub enum CreateEntryError<StoreError, ProducerError> {
     /// The store implementation encountered an internal error.
@@ -169,6 +183,19 @@ pub enum CreateEntryError<StoreError, ProducerError> {
     ProducerError(ProducerError),
     /// Could not create an authorisation token for the created entry.
     AuthorisationTokenError(DoesNotAuthorise),
+}
+
+/// The errors that can be encountered when inserting an authorised entry together with its payload.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+pub enum InsertEntryErrorWithPayload<StoreError, ProducerError> {
+    /// The store implementation encountered an internal error.
+    StoreError(StoreError),
+    /// The payload producer produced a different number of bytes than the claimed length.
+    IncorrectPayloadLength,
+    /// The payload producer emitted an error.
+    ProducerError(ProducerError),
+    /// The payload produced produced a bytestring with a different digest than the claimed payload digest.
+    IncorrectPayloadDigest,
 }
 
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).
