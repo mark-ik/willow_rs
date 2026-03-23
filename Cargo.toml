@@ -10,6 +10,3 @@ type_complexity = "allow"
 [workspace.lints.rust]
 missing_docs = "warn"
 async_fn_in_trait = "allow"
-
-[patch.crates-io]
-bab_rs = { path = "../bab_rs" }
