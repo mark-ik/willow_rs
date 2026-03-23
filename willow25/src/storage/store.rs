@@ -55,7 +55,7 @@ pub trait Store {
     /// The payload must be available completely via the given producer: if the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
     ///
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(false)` (without producing any items from `p`), otherwise `Ok(true)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
-    async fn insert_entry_with_payload(
+    async fn insert_entry_with_payload<P>(
         &mut self,
         entry: AuthorisedEntry,
         payload_producer: &mut P,
@@ -194,20 +194,8 @@ pub enum InsertEntryErrorWithPayload<StoreError, ProducerError> {
     IncorrectPayloadLength,
     /// The payload producer emitted an error.
     ProducerError(ProducerError),
-}
-
-impl<StoreError, ProducerError> From<InsertEntryErrorWithPayload<StoreError, ProducerError>>
-    for CreateEntryError<StoreError, ProducerError>
-{
-    fn from(value: InsertEntryErrorWithPayload<StoreError, ProducerError>) -> Self {
-        match value {
-            InsertEntryErrorWithPayload::StoreError(err) => CreateEntryError::StoreError(err),
-            InsertEntryErrorWithPayload::IncorrectPayloadLength => {
-                CreateEntryError::IncorrectPayloadLength
-            }
-            InsertEntryErrorWithPayload::ProducerError(err) => CreateEntryError::ProducerError(err),
-        }
-    }
+    /// The payload produced produced a bytestring with a different digest than the claimed payload digest.
+    IncorrectPayloadDigest,
 }
 
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).

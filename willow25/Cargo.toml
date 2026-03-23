@@ -27,14 +27,14 @@ order_theory = "0.1.6"
 const-hex = { version = "1.17.0", default-features = false }
 hifitime = { version = "4.2.2", default-features = false }
 bab_rs = "0.4.3"
-ufotofu = "0.8.6"
+ufotofu = "0.11.0"
 signature = "2.2.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 constant_time_eq = { version = "0.4.2", default-features = false }
 rand_core = "0.6.4"
 bytes = { version = "1.10.1", default-features = false }
 frugal_async = "0.1.0"
-compact_u64 = "0.3.0"
+compact_u64 = "0.5.0"
 fjall = "3.0.3"
 base64 = "0.22.1"
 base32 = "0.5.1"
