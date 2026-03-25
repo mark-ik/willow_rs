@@ -58,13 +58,13 @@ pub trait PayloadPrefixStore: Store {
     where
         K: Keylike;
 
-    /// Writes a verifiable WILLIAM3 slice stream of (part of) the available payload prefix into `c`.
+    /// Writes a verifiable WILLIAM3 slice stream of (part of) the available payload prefix into `c`, and returns how many bytes were written into `c`.
     ///
-    /// The `start` index is given in chunks. Signals unavailability of data by closing the consumer (after writing all bytes that *are* available); or also closes the consumer after all requested bytes where written into it.
+    /// The `start` index is given in chunks.
     ///
     /// The `stream_options` determine which optimisations are performed to obtain the stream. The `length` is given in chunks, not bytes.
     ///
-    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found.
     async fn get_verifiable_stream<K, C>(
         &mut self,
         namespace_id: &NamespaceId,
@@ -74,10 +74,10 @@ pub trait PayloadPrefixStore: Store {
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
+    ) -> Result<ByteCount, GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>;
+        C: BulkConsumer<Item = u8>;
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]

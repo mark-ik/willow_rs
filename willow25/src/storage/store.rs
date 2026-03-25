@@ -116,7 +116,7 @@ pub trait Store {
     ///
     /// If the `expected_digest` is `Some(pd)`, then the addressed entry is only returned if its payload digest is `pd`. If the payload digest does not match, the method returns `Ok(None)`.
     ///
-    /// Writes as many bytes as available into `c`, and then closes it. Also closes `c` if the full requested slice was written into it. Immediately closes `c` if no matching entry is available (i.e., when reutrning `Ok(None`).
+    /// Writes as many bytes as available into `c`. Returns the entry, and how many bytes were written into `c`.
     ///
     /// If the start of the indicated payload slice is strictly greater than its end, or if its start is strictly greater than the length of the stored payload, the behaviour of this method is unspecified.
     async fn get_entry_and_payload_slice<K, C>(
@@ -127,10 +127,13 @@ pub trait Store {
         payload_slice_start: ByteIndex,
         payload_slice_length: ByteCount,
         c: &mut C,
-    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<
+        Option<(AuthorisedEntry, ByteCount)>,
+        StoreOrConsumerError<Self::InternalError, C::Error>,
+    >
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>;
+        C: BulkConsumer<Item = u8>;
 
     /// Returns a producer of all entries in some [`Area`] from the store.
     async fn get_area(
@@ -141,9 +144,9 @@ pub trait Store {
 
     /// Writes a slice of the payload stored for some entry into the given [`BulkConsumer`].
     ///
-    /// The requested slice starts at offset `start` (zero-indexed) and spans `length` many bytes. When the store does not have a requested payload byte available, it instead [closes](ConsumerExt::consume_final) `c`. The method returns how many payload bytes were successfully written into `c`.
+    /// The requested slice starts at offset `start` (zero-indexed) and spans `length` many bytes. The method returns how many payload bytes were successfully written into `c`.
     ///
-    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., returns an error without closing `c`).
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found.
     async fn get_payload_slice<K, C>(
         &mut self,
         namespace_id: &NamespaceId,
@@ -155,7 +158,7 @@ pub trait Store {
     ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>;
+        C: BulkConsumer<Item = u8>;
 
     /// Flushes all prior operations. If the backing storage is persistent, all mutations up to that point will have been successfully persisted after a successful flush.
     async fn flush(&mut self) -> Result<(), Self::InternalError>;

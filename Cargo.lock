@@ -106,9 +106,9 @@ checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 
 [[package]]
 name = "bab_rs"
-version = "0.5.0-alpha.2"
+version = "0.5.0-alpha.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07025b0d21879ec0bb165dec206e857230ba4f3fff003d73baf1d9c940b2f933"
+checksum = "7a4b97d6c134f662c4682bba58f72a7c9b2555b49ab3629b66f57fd8c9a3c76c"
 dependencies = [
  "anyhash",
  "arbitrary",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "willow25"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhash",
  "arbitrary",

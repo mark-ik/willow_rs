@@ -404,10 +404,13 @@ impl Store for MemoryStore {
         payload_slice_start: ByteIndex,
         payload_slice_length: ByteCount,
         c: &mut C,
-    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<
+        Option<(AuthorisedEntry, ByteCount)>,
+        StoreOrConsumerError<Self::InternalError, C::Error>,
+    >
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         // For the most part, this is the same as `get_entry`.
         let mut store = self.rc.write().await;
@@ -442,7 +445,7 @@ impl Store for MemoryStore {
                 };
 
                 // Here we diverge from `get_entry`, to write the payload into `c`.
-                found
+                let bytecount = found
                     .payload
                     .get_data(c, payload_slice_start, payload_slice_length)
                     .await
@@ -454,7 +457,7 @@ impl Store for MemoryStore {
                     })?;
                 // Guess that was a rather short divergence.
 
-                Ok(Some(authed))
+                Ok(Some((authed, bytecount)))
             }
         }
     }
@@ -566,7 +569,7 @@ impl Store for MemoryStore {
     ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -730,10 +733,10 @@ impl PayloadPrefixStore for MemoryStore {
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
+    ) -> Result<ByteCount, GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -752,7 +755,7 @@ impl PayloadPrefixStore for MemoryStore {
                     return Err(GetVerifiableStreamError::NoSuchEntry);
                 }
 
-                found
+                let bytecount = found
                     .payload
                     .get_verifiable_stream(c, start, length, stream_options)
                     .await
@@ -763,7 +766,7 @@ impl PayloadPrefixStore for MemoryStore {
                         EmitSliceStreamError::StorageBackendError(_infallible) => unreachable!(),
                     })?;
 
-                Ok(())
+                Ok(bytecount)
             }
         }
     }
