@@ -1,19 +1,31 @@
 use arbitrary::Arbitrary;
 use willow25::{
     authorisation::McIngredients,
-    entry::{NamespaceId, SubspaceId},
+    entry::{NamespaceId, PayloadDigest, SubspaceId, SubspaceSecret, SubspaceSignature},
     paths::Path,
     storage::Store,
 };
 
 #[derive(Arbitrary, Debug)]
+pub struct PayloadMode {
+    // Use the correct digest if this is `None`.
+    digest: Option<PayloadDigest>,
+    // Usee the correct length if this is `None`.
+    length: Option<u64>,
+}
+
+#[derive(Arbitrary, Debug)]
 pub enum StoreOp {
     CreateEntry {
         namespace_id: NamespaceId,
-        subspace_id: SubspaceId,
+        // If `None`, then uses the public key of the `authorising_keypair`.
+        subspace_id: Option<SubspaceId>,
         path: Path,
         payload: Box<[u8]>,
-        ingredients: McIngredients,
+        payload_mode: PayloadMode,
+        authorising_keypair: SubspaceSecret,
+        // If `None`, then computes the correct signature via the `authorising_keypair`.
+        signature: Option<SubspaceSignature>,
     },
     // Old stuff below
     // IngestEntry {
@@ -77,10 +89,21 @@ where
                 subspace_id,
                 path,
                 payload,
-                ingredients,
+                payload_mode,
+                authorising_keypair,
+                signature,
             } => {
                 //
                 todo!();
+
+                // namespace_id: NamespaceId,
+                // // If `None`, then uses the public key of the `authorising_keypair`.
+                // subspace_id: Option<SubspaceId>,
+                // path: Path,
+                // payload: Box<[u8]>,
+                // authorising_keypair: SubspaceSecret,
+                // // If `None`, then computes the correct signature via the `authorising_keypair`.
+                // signature: Option<SubspaceSignature>,
             }
         }
     }
