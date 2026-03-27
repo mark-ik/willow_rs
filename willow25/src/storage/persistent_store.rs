@@ -796,10 +796,13 @@ impl Store for PersistentStore {
         payload_slice_start: ByteIndex,
         payload_slice_length: ByteCount,
         c: &mut C,
-    ) -> Result<Option<AuthorisedEntry>, StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<
+        Option<(AuthorisedEntry, ByteCount)>,
+        StoreOrConsumerError<Self::InternalError, C::Error>,
+    >
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -825,9 +828,6 @@ impl Store for PersistentStore {
             if let Some(expected) = expected_digest
                 && expected != payload_digest
             {
-                c.consume_final(())
-                    .await
-                    .map_err(StoreOrConsumerError::ConsumerError)?;
                 return Ok(None);
             }
 
@@ -866,8 +866,8 @@ impl Store for PersistentStore {
                 ))
             })?;
 
-            if let Some(mut store) = maybe_slice_store {
-                store
+            let byte_count = if let Some(mut store) = maybe_slice_store {
+                let byte_count = store
                     .get_data(c, payload_slice_start, payload_slice_length)
                     .await
                     .map_err(|err| match err {
@@ -880,13 +880,14 @@ impl Store for PersistentStore {
                             StoreOrConsumerError::ConsumerError(err)
                         }
                     })?;
-            }
 
-            Ok(Some(authed_entry))
+                byte_count
+            } else {
+                0
+            };
+
+            return Ok(Some((authed_entry, byte_count)));
         } else {
-            c.consume_final(())
-                .await
-                .map_err(StoreOrConsumerError::ConsumerError)?;
             Ok(None)
         }
     }
