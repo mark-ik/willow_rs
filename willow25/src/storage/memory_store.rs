@@ -49,9 +49,12 @@ impl MemoryStore {
         }
     }
 
-    async fn create_entry_impl<Data, P>(
+    async fn create_entry_impl<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
         write_capability: &WriteCapability,
@@ -59,15 +62,14 @@ impl MemoryStore {
         nondestructive: bool,
     ) -> Result<NondestructiveInsert, CreateEntryError<Infallible, P::Error>>
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
         let mut store = self.rc.write().await;
 
         let owned_key = OwnedNamespacedKey {
-            namespace_id: data.namespace_id().clone(),
-            subspace_id: data.subspace_id().clone(),
-            path: data.path().clone(),
+            namespace_id: namespace_id.clone(),
+            subspace_id: subspace_id.clone(),
+            path: path.clone(),
         };
 
         let (payload_store, digest) = SingleSliceStore::create_and_initialise(
@@ -90,10 +92,10 @@ impl MemoryStore {
         )?;
 
         let entry: Entry = Entry::builder()
-            .namespace_id(data.wdm_namespace_id().clone())
-            .subspace_id(data.subspace_id().clone())
-            .path(data.path().clone())
-            .timestamp(data.wdm_timestamp())
+            .namespace_id(namespace_id.clone())
+            .subspace_id(subspace_id.clone())
+            .path(path.clone())
+            .timestamp(timestamp)
             .payload(digest.as_bytes())
             .build()
             .unwrap();
@@ -115,9 +117,12 @@ impl Default for MemoryStore {
 impl Store for MemoryStore {
     type InternalError = Infallible;
 
-    async fn create_entry<Data, P>(
+    async fn create_entry<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
         write_capability: &WriteCapability,
@@ -127,12 +132,14 @@ impl Store for MemoryStore {
         super::store::CreateEntryError<Self::InternalError, P::Error>,
     >
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: ufotofu::BulkProducer<Item = u8, Final = ()>,
     {
         match self
             .create_entry_impl(
-                data,
+                namespace_id,
+                subspace_id,
+                path,
+                timestamp,
                 payload_producer,
                 payload_length,
                 write_capability,
@@ -147,9 +154,12 @@ impl Store for MemoryStore {
         }
     }
 
-    async fn create_entry_nondestructive<Data, P, H>(
+    async fn create_entry_nondestructive<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
         write_capability: &WriteCapability,
@@ -159,11 +169,13 @@ impl Store for MemoryStore {
         super::store::CreateEntryError<Self::InternalError, P::Error>,
     >
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: ufotofu::BulkProducer<Item = u8, Final = ()>,
     {
         self.create_entry_impl(
-            data,
+            namespace_id,
+            subspace_id,
+            path,
+            timestamp,
             payload_producer,
             payload_length,
             write_capability,
