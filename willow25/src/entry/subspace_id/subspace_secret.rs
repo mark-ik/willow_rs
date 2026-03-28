@@ -51,14 +51,23 @@ impl SubspaceSecret {
         SubspaceId::from_ed25519_verifying_key(self.0.verifying_key())
     }
 
+    /// Converts `self` into the underlying byte array.
+    ///
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    pub fn into_bytes(self) -> [u8; SECRET_KEY_LENGTH] {
+        self.0.to_bytes()
+    }
+
+    /// Returns a reference to the underlying byte array.
+    ///
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    pub fn as_bytes(&self) -> &[u8; SECRET_KEY_LENGTH] {
+        self.0.as_bytes()
+    }
+
     /// Return a new [`SubspaceSecret`] constructed from a  [`SECRET_KEY_LENGTH`]-length array of bytes.
     pub fn from_bytes(bytes: &[u8; SECRET_KEY_LENGTH]) -> Self {
         Self(SigningKey::from_bytes(bytes))
-    }
-
-    /// Returns the bytes of the secret key.
-    pub fn to_bytes(&self) -> [u8; SECRET_KEY_LENGTH] {
-        self.0.to_bytes()
     }
 }
 
