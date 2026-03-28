@@ -3,7 +3,7 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
 use rand_core::CryptoRngCore;
 use signature::{Keypair, Signer};
 
@@ -49,6 +49,16 @@ impl SubspaceSecret {
     /// ```
     pub fn corresponding_subspace_id(&self) -> SubspaceId {
         SubspaceId::from_ed25519_verifying_key(self.0.verifying_key())
+    }
+
+    /// Return a new [`SubspaceSecret`] constructed from a  [`SECRET_KEY_LENGTH`]-length array of bytes.
+    pub fn from_bytes(bytes: &[u8; SECRET_KEY_LENGTH]) -> Self {
+        Self(SigningKey::from_bytes(bytes))
+    }
+
+    /// Returns the bytes of the secret key.
+    pub fn to_bytes(&self) -> [u8; SECRET_KEY_LENGTH] {
+        self.0.to_bytes()
     }
 }
 
