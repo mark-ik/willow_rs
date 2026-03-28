@@ -1,31 +1,33 @@
 use arbitrary::Arbitrary;
-use willow25::{
-    authorisation::McIngredients,
-    entry::{NamespaceId, PayloadDigest, SubspaceId, SubspaceSecret, SubspaceSignature},
-    paths::Path,
-    storage::Store,
-};
+use ufotofu::producer::clone_from_owned_slice;
+use willow25::{prelude::*, storage::CreateEntryError};
+// use willow25::{
+//     authorisation::McIngredients,
+//     entry::{NamespaceId, PayloadDigest, SubspaceId, SubspaceSecret, SubspaceSignature},
+//     paths::Path,
+//     storage::Store,
+// };
 
-#[derive(Arbitrary, Debug)]
-pub struct PayloadMode {
-    // Use the correct digest if this is `None`.
-    digest: Option<PayloadDigest>,
-    // Usee the correct length if this is `None`.
-    length: Option<u64>,
-}
+use crate::test_parameters::{TestNamespace, TestSubspace};
+
+// // Use the correct digest if this is `None`.
+// digest: Option<PayloadDigest>,
+// // Use the correct length if this is `None`.
+// length: Option<u64>,
 
 #[derive(Arbitrary, Debug)]
 pub enum StoreOp {
     CreateEntry {
-        namespace_id: NamespaceId,
-        // If `None`, then uses the public key of the `authorising_keypair`.
-        subspace_id: Option<SubspaceId>,
+        namespace_id: TestNamespace,
+        subspace_id: TestSubspace,
         path: Path,
+        timestamp: Timestamp,
         payload: Box<[u8]>,
-        payload_mode: PayloadMode,
-        authorising_keypair: SubspaceSecret,
-        // If `None`, then computes the correct signature via the `authorising_keypair`.
-        signature: Option<SubspaceSignature>,
+        // Use the correct length if this is `None`.
+        length: Option<u64>,
+        write_capability: WriteCapability,
+        secret: SubspaceSecret,
+        nondestructive: bool,
     },
     // Old stuff below
     // IngestEntry {
@@ -75,8 +77,11 @@ pub enum StoreOp {
 }
 
 /// Panics if and only if the two stores do not exhibit equivalent behaviour upon executing the given `ops`.
-pub async fn check_store_equality<Store1, Store2>(store1: Store1, store2: Store2, ops: &[StoreOp])
-where
+pub async fn assert_store_equality<Store1, Store2>(
+    store1: &mut Store1,
+    store2: &mut Store2,
+    ops: &[StoreOp],
+) where
     Store1: Store,
     Store2: Store,
     Store1::InternalError: std::fmt::Debug,
@@ -88,22 +93,139 @@ where
                 namespace_id,
                 subspace_id,
                 path,
+                timestamp,
                 payload,
-                payload_mode,
-                authorising_keypair,
-                signature,
+                length,
+                write_capability,
+                secret,
+                nondestructive,
             } => {
-                //
-                todo!();
+                let namespace_id = namespace_id.id();
+                let subspace_id = subspace_id.id();
 
-                // namespace_id: NamespaceId,
-                // // If `None`, then uses the public key of the `authorising_keypair`.
-                // subspace_id: Option<SubspaceId>,
-                // path: Path,
-                // payload: Box<[u8]>,
-                // authorising_keypair: SubspaceSecret,
-                // // If `None`, then computes the correct signature via the `authorising_keypair`.
-                // signature: Option<SubspaceSignature>,
+                let mut payload_producer1 = clone_from_owned_slice(payload.clone());
+                let mut payload_producer2 = clone_from_owned_slice(payload.clone());
+                let payload_length = length.unwrap_or_else(|| payload.len() as u64);
+
+                if *nondestructive {
+                    match (
+                        store1
+                            .create_entry_nondestructive(
+                                &namespace_id,
+                                &subspace_id,
+                                path,
+                                *timestamp,
+                                &mut payload_producer1,
+                                payload_length,
+                                write_capability,
+                                secret,
+                            )
+                            .await,
+                        store2
+                            .create_entry_nondestructive(
+                                &namespace_id,
+                                &subspace_id,
+                                path,
+                                *timestamp,
+                                &mut payload_producer2,
+                                payload_length,
+                                write_capability,
+                                secret,
+                            )
+                            .await,
+                    ) {
+                        (
+                            Err(CreateEntryError::IncorrectPayloadLength),
+                            Err(CreateEntryError::IncorrectPayloadLength),
+                        ) => { /* yay */ }
+                        (Err(CreateEntryError::ProducerError(_)), _)
+                        | (_, Err(CreateEntryError::ProducerError(_))) => {
+                            unreachable!("infallible")
+                        }
+                        (Err(CreateEntryError::StoreError(err)), _) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (_, Err(CreateEntryError::StoreError(err))) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (
+                            Err(CreateEntryError::AuthorisationTokenError),
+                            Err(CreateEntryError::AuthorisationTokenError),
+                        ) => { /* yay */ }
+                        (Err(err1), Err(err2)) => {
+                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
+                        }
+                        (Ok(ok), Err(err)) => panic!(
+                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                        ),
+                        (Err(err), Ok(ok)) => panic!(
+                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                        ),
+                        (Ok(yay1), Ok(yay2)) => assert_eq!(
+                            yay1, yay2,
+                            "Called create_entry_nondestructive on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        ),
+                    }
+                } else {
+                    match (
+                        store1
+                            .create_entry(
+                                &namespace_id,
+                                &subspace_id,
+                                path,
+                                *timestamp,
+                                &mut payload_producer1,
+                                payload_length,
+                                write_capability,
+                                secret,
+                            )
+                            .await,
+                        store2
+                            .create_entry(
+                                &namespace_id,
+                                &subspace_id,
+                                path,
+                                *timestamp,
+                                &mut payload_producer2,
+                                payload_length,
+                                write_capability,
+                                secret,
+                            )
+                            .await,
+                    ) {
+                        (
+                            Err(CreateEntryError::IncorrectPayloadLength),
+                            Err(CreateEntryError::IncorrectPayloadLength),
+                        ) => { /* yay */ }
+                        (Err(CreateEntryError::ProducerError(_)), _)
+                        | (_, Err(CreateEntryError::ProducerError(_))) => {
+                            unreachable!("infallible")
+                        }
+                        (Err(CreateEntryError::StoreError(err)), _) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (_, Err(CreateEntryError::StoreError(err))) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (
+                            Err(CreateEntryError::AuthorisationTokenError),
+                            Err(CreateEntryError::AuthorisationTokenError),
+                        ) => { /* yay */ }
+                        (Err(err1), Err(err2)) => {
+                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
+                        }
+                        (Ok(ok), Err(err)) => panic!(
+                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                        ),
+                        (Err(err), Ok(ok)) => panic!(
+                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                        ),
+                        (Ok(yay1), Ok(yay2)) => assert_eq!(
+                            yay1, yay2,
+                            "Called create_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        ),
+                    }
+                }
             }
         }
     }

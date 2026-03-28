@@ -102,7 +102,7 @@ impl MemoryStore {
 
         let entry = entry
             .into_authorised_entry(write_capability, secret)
-            .map_err(CreateEntryError::AuthorisationTokenError)?;
+            .map_err(|_| CreateEntryError::AuthorisationTokenError)?;
 
         Ok(store.do_insert_entry(entry, nondestructive, payload_store))
     }

@@ -176,7 +176,7 @@ pub enum CreateEntryError<StoreError, ProducerError> {
     /// The payload producer emitted an error.
     ProducerError(ProducerError),
     /// Could not create an authorisation token for the created entry.
-    AuthorisationTokenError(DoesNotAuthorise),
+    AuthorisationTokenError,
 }
 
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).
