@@ -187,8 +187,8 @@ pub use willow25_macros::component_internal;
 #[doc(hidden)]
 pub use willow25_macros::path_internal;
 
-pub mod defaults;
 pub mod authorisation;
+pub mod defaults;
 pub mod entry;
 pub mod groupings;
 pub mod paths;
@@ -210,6 +210,7 @@ pub mod prelude {
     pub use super::entry::*;
     pub use super::groupings::*;
     pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
+    pub use super::storage::{PayloadPrefixStore, Store};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
     pub use meadowcap::DoesNotAuthorise;

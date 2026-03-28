@@ -1,6 +1,5 @@
-use crate::{authorisation::McIngredients, prelude::*};
+use crate::prelude::*;
 use bab_rs::generic::storage::units::{ByteCount, ByteIndex};
-use core::ops::RangeBounds;
 use ufotofu::prelude::*;
 
 /// The most basic trait describing storage for [`Entry`](Entries).
@@ -28,7 +27,8 @@ pub trait Store {
         data: &Data,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
     where
         Data: ?Sized + Namespaced + Coordinatelike,
@@ -44,7 +44,8 @@ pub trait Store {
         data: &Data,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
         Data: ?Sized + Namespaced + Coordinatelike,

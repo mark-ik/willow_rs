@@ -54,7 +54,8 @@ impl MemoryStore {
         data: &Data,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &crate::authorisation::McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
         nondestructive: bool,
     ) -> Result<NondestructiveInsert, CreateEntryError<Infallible, P::Error>>
     where
@@ -98,7 +99,7 @@ impl MemoryStore {
             .unwrap();
 
         let entry = entry
-            .into_authorised_entry(ingredients.capability(), ingredients.keypair())
+            .into_authorised_entry(write_capability, secret)
             .map_err(CreateEntryError::AuthorisationTokenError)?;
 
         Ok(store.do_insert_entry(entry, nondestructive, payload_store))
@@ -119,7 +120,8 @@ impl Store for MemoryStore {
         data: &Data,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &crate::authorisation::McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<
         Option<AuthorisedEntry>,
         super::store::CreateEntryError<Self::InternalError, P::Error>,
@@ -129,7 +131,14 @@ impl Store for MemoryStore {
         P: ufotofu::BulkProducer<Item = u8, Final = ()>,
     {
         match self
-            .create_entry_impl(data, payload_producer, payload_length, ingredients, false)
+            .create_entry_impl(
+                data,
+                payload_producer,
+                payload_length,
+                write_capability,
+                secret,
+                false,
+            )
             .await?
         {
             NondestructiveInsert::Success(yay) => Ok(Some(yay)),
@@ -143,7 +152,8 @@ impl Store for MemoryStore {
         data: &Data,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &crate::authorisation::McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<
         super::store::NondestructiveInsert,
         super::store::CreateEntryError<Self::InternalError, P::Error>,
@@ -152,8 +162,15 @@ impl Store for MemoryStore {
         Data: ?Sized + Namespaced + Coordinatelike,
         P: ufotofu::BulkProducer<Item = u8, Final = ()>,
     {
-        self.create_entry_impl(data, payload_producer, payload_length, ingredients, true)
-            .await
+        self.create_entry_impl(
+            data,
+            payload_producer,
+            payload_length,
+            write_capability,
+            secret,
+            true,
+        )
+        .await
     }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
