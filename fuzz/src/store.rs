@@ -23,8 +23,7 @@ pub enum StoreOp {
         path: Path,
         timestamp: Timestamp,
         payload: Box<[u8]>,
-        // Use the correct length if this is `None`.
-        length: Option<u64>,
+        use_correct_length: bool,
         write_capability: WriteCapability,
         secret: SubspaceSecret,
         nondestructive: bool,
@@ -95,7 +94,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                 path,
                 timestamp,
                 payload,
-                length,
+                use_correct_length,
                 write_capability,
                 secret,
                 nondestructive,
@@ -105,7 +104,11 @@ pub async fn assert_store_equality<Store1, Store2>(
 
                 let mut payload_producer1 = clone_from_owned_slice(payload.clone());
                 let mut payload_producer2 = clone_from_owned_slice(payload.clone());
-                let payload_length = length.unwrap_or_else(|| payload.len() as u64);
+                let payload_length = if *use_correct_length {
+                    payload.len() as u64
+                } else {
+                    17
+                };
 
                 if *nondestructive {
                     match (
