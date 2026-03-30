@@ -93,10 +93,10 @@ impl MemoryStore {
         )?;
 
         let entry: Entry = Entry::builder()
-            .namespace_id(data.wdm_namespace_id().clone())
-            .subspace_id(data.subspace_id().clone())
-            .path(data.path().clone())
-            .timestamp(data.wdm_timestamp())
+            .namespace_id(namespace_id.clone())
+            .subspace_id(subspace_id.clone())
+            .path(path.clone())
+            .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_store.metadata().slice_length())
             .build()

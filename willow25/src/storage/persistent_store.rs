@@ -295,28 +295,25 @@ pub enum PersistentStoreError {
 impl Store for PersistentStore {
     type InternalError = PersistentStoreError;
 
-    async fn create_entry<Data, P>(
+    async fn create_entry<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
         let mut store = self.rc.write().await;
 
-        let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
-        let key = payload_key(
-            store.payload_dir.clone(),
-            data.namespace_id(),
-            data.subspace_id(),
-            data.path(),
-        )
-        .await;
+        let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
@@ -328,10 +325,10 @@ impl Store for PersistentStore {
 
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
-            .namespace_id(data.namespace_id().clone())
-            .subspace_id(data.subspace_id().clone())
-            .path(data.path().clone())
-            .timestamp(data.timestamp())
+            .namespace_id(namespace_id.clone())
+            .subspace_id(subspace_id.clone())
+            .path(path.clone())
+            .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_store.metadata().slice_length())
             .build()
@@ -369,12 +366,8 @@ impl Store for PersistentStore {
                 })?;
         }
 
-        let auth_token = AuthorisationToken::new_for_entry(
-            &entry,
-            ingredients.capability(),
-            ingredients.keypair(),
-        )
-        .map_err(CreateEntryError::AuthorisationTokenError)?;
+        let auth_token = AuthorisationToken::new_for_entry(&entry, write_capability, secret)
+            .map_err(|_| CreateEntryError::AuthorisationTokenError)?;
 
         // We can unwrap here as we verified authenticity when constructing the auth_token just above.
         let authed_entry = PossiblyAuthorisedEntry::new(entry, auth_token)
@@ -402,30 +395,27 @@ impl Store for PersistentStore {
         Ok(Some(authed_entry))
     }
 
-    async fn create_entry_nondestructive<Data, P, H>(
+    async fn create_entry_nondestructive<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>,
     {
         // Produce a payload digest.
 
         let mut store = self.rc.write().await;
 
-        let namespace_keyspace = store.namespace_keyspace(data.namespace_id())?;
+        let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
-        let key = payload_key(
-            store.payload_dir.clone(),
-            data.namespace_id(),
-            data.subspace_id(),
-            data.path(),
-        )
-        .await;
+        let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
@@ -437,10 +427,10 @@ impl Store for PersistentStore {
 
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
-            .namespace_id(data.namespace_id().clone())
-            .subspace_id(data.subspace_id().clone())
-            .path(data.path().clone())
-            .timestamp(data.timestamp())
+            .namespace_id(namespace_id.clone())
+            .subspace_id(subspace_id.clone())
+            .path(path.clone())
+            .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_store.metadata().slice_length())
             .build()
@@ -467,12 +457,8 @@ impl Store for PersistentStore {
 
         let mut batch = store.database.batch();
 
-        let auth_token = AuthorisationToken::new_for_entry(
-            &entry,
-            ingredients.capability(),
-            ingredients.keypair(),
-        )
-        .map_err(CreateEntryError::AuthorisationTokenError)?;
+        let auth_token = AuthorisationToken::new_for_entry(&entry, write_capability, secret)
+            .map_err(|_| CreateEntryError::AuthorisationTokenError)?;
 
         // We can unwrap here as we verified authenticity when constructing the auth_token just above.
         let authed_entry = PossiblyAuthorisedEntry::new(entry, auth_token)
@@ -911,7 +897,7 @@ impl Store for PersistentStore {
     ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -959,12 +945,7 @@ impl Store for PersistentStore {
 
                 Ok(length)
             }
-            None => {
-                c.consume_final(())
-                    .await
-                    .map_err(GetPayloadSliceError::ConsumerError)?;
-                Ok(0)
-            }
+            None => Ok(0),
         }
     }
 
@@ -1090,10 +1071,10 @@ impl PayloadPrefixStore for PersistentStore {
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
-    ) -> Result<(), GetVerifiableStreamError<C::Error, Self::InternalError>>
+    ) -> Result<ByteCount, GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,
-        C: BulkConsumer<Item = u8, Final = ()>,
+        C: BulkConsumer<Item = u8>,
     {
         let mut rc_store = self.rc.write().await;
 
