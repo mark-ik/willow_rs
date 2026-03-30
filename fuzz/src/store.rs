@@ -18,14 +18,12 @@ use crate::test_parameters::{TestNamespace, TestSubspace};
 #[derive(Arbitrary, Debug)]
 pub enum StoreOp {
     CreateEntry {
-        namespace_id: TestNamespace,
-        subspace_id: TestSubspace,
+        namespace: TestNamespace,
+        subspace: TestSubspace,
         path: Path,
         timestamp: Timestamp,
         payload: Box<[u8]>,
         use_correct_length: bool,
-        write_capability: WriteCapability,
-        secret: SubspaceSecret,
         nondestructive: bool,
     },
     // Old stuff below
@@ -89,18 +87,25 @@ pub async fn assert_store_equality<Store1, Store2>(
     for op in ops.iter() {
         match op {
             StoreOp::CreateEntry {
-                namespace_id,
-                subspace_id,
+                namespace,
+                subspace,
                 path,
                 timestamp,
                 payload,
                 use_correct_length,
-                write_capability,
-                secret,
                 nondestructive,
             } => {
-                let namespace_id = namespace_id.id();
-                let subspace_id = subspace_id.id();
+                let namespace_id = namespace.id();
+                let namespace_secret = namespace.secret();
+
+                let subspace_id = subspace.id();
+                let subspace_secret = subspace.secret();
+
+                let write_capability = if namespace_id.is_communal() {
+                    WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone())
+                } else {
+                    WriteCapability::new_owned(&namespace_secret, subspace_id.clone())
+                };
 
                 let mut payload_producer1 = clone_from_owned_slice(payload.clone());
                 let mut payload_producer2 = clone_from_owned_slice(payload.clone());
@@ -120,8 +125,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                                 *timestamp,
                                 &mut payload_producer1,
                                 payload_length,
-                                write_capability,
-                                secret,
+                                &write_capability,
+                                &subspace_secret,
                             )
                             .await,
                         store2
@@ -132,8 +137,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                                 *timestamp,
                                 &mut payload_producer2,
                                 payload_length,
-                                write_capability,
-                                secret,
+                                &write_capability,
+                                &subspace_secret,
                             )
                             .await,
                     ) {
@@ -179,8 +184,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                                 *timestamp,
                                 &mut payload_producer1,
                                 payload_length,
-                                write_capability,
-                                secret,
+                                &write_capability,
+                                &subspace_secret,
                             )
                             .await,
                         store2
@@ -191,8 +196,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                                 *timestamp,
                                 &mut payload_producer2,
                                 payload_length,
-                                write_capability,
-                                secret,
+                                &write_capability,
+                                &subspace_secret,
                             )
                             .await,
                     ) {
