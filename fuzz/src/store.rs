@@ -1,14 +1,8 @@
 use arbitrary::Arbitrary;
 use ufotofu::producer::clone_from_owned_slice;
 use willow25::{prelude::*, storage::CreateEntryError};
-// use willow25::{
-//     authorisation::McIngredients,
-//     entry::{NamespaceId, PayloadDigest, SubspaceId, SubspaceSecret, SubspaceSignature},
-//     paths::Path,
-//     storage::Store,
-// };
 
-use crate::test_parameters::{TestNamespace, TestSubspace};
+use crate::test_parameters::{TestDigest, TestNamespace, TestPayload, TestSubspace};
 
 // // Use the correct digest if this is `None`.
 // digest: Option<PayloadDigest>,
@@ -22,7 +16,7 @@ pub enum StoreOp {
         subspace: TestSubspace,
         path: Path,
         timestamp: Timestamp,
-        payload: Box<[u8]>,
+        payload: TestPayload,
         use_correct_length: bool,
         nondestructive: bool,
     },
@@ -31,8 +25,7 @@ pub enum StoreOp {
         subspace: TestSubspace,
         path: Path,
         timestamp: Timestamp,
-        payload_digest: TestDigest,
-        payload_length: u64,
+        payload: TestPayload,
         use_correct_length: bool,
         nondestructive: bool,
     },
@@ -245,6 +238,15 @@ pub async fn assert_store_equality<Store1, Store2>(
                     }
                 }
             }
+            StoreOp::InsertEntry {
+                namespace,
+                subspace,
+                path,
+                timestamp,
+                payload,
+                use_correct_length,
+                nondestructive,
+            } => todo!(),
         }
     }
 

@@ -1,7 +1,8 @@
 use arbitrary::Arbitrary;
 use ed25519_dalek::SigningKey;
 use willow25::entry::{
-    NAMESPACE_ID_WIDTH, NamespaceId, NamespaceSecret, SUBSPACE_ID_WIDTH, SubspaceId, SubspaceSecret,
+    NAMESPACE_ID_WIDTH, NamespaceId, NamespaceSecret, PayloadDigest, SUBSPACE_ID_WIDTH, SubspaceId,
+    SubspaceSecret,
 };
 
 /// This module provides utilities for selecting namespaces and subspaces out of only a small pool of possible values, to make it more likely to trigger interesting test cases when fuzzing.
@@ -99,6 +100,39 @@ impl TestSubspace {
             TestSubspace::Betty => SubspaceSecret::from(SigningKey::from_bytes(&BETTY_SK)),
             TestSubspace::Gemma => SubspaceSecret::from(SigningKey::from_bytes(&GEMMA_SK)),
             TestSubspace::Dalton => SubspaceSecret::from(SigningKey::from_bytes(&DALTON_SK)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
+#[allow(missing_docs)]
+pub enum TestPayload {
+    A,
+    B,
+    C,
+    Arbitrary(Box<[u8]>),
+}
+
+impl TestDigest {
+    pub fn digest(&self) -> PayloadDigest {
+        let mut digest = William3Digest::from([0; 32]);
+
+        match self {
+            TestPayload::A => bab_rs::batch_hash(&[0], &mut digest),
+            TestPayload::B => bab_rs::batch_hash(&[0, 1], &mut digest),
+            TestPayload::C => bab_rs::batch_hash(&[0, 1, 2], &mut digest),
+            TestPayload::Arbitrary(data) => bab_rs::batch_hash(&data[..], &mut digest),
+        }
+
+        digest.into()
+    }
+
+    pub fn length(&self) -> u64 {
+        match self {
+            TestPayload::A => 1,
+            TestPayload::B => 2,
+            TestPayload::C => 3,
+            TestPayload::Arbitrary(data) => data.len() as u64,
         }
     }
 }

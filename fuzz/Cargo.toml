@@ -19,6 +19,7 @@ order_theory = { version = "0.1.6", features = ["dev"] }
 ufotofu = { version = "0.11.0", features = ["dev"] }
 signature = "2.2.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
+bab_rs = "0.4.3"
 
 [[bin]]
 name = "entry_codec"
