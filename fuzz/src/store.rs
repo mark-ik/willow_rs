@@ -241,15 +241,15 @@ pub async fn assert_store_equality<Store1, Store2>(
                     }
                 }
             }
-            StoreOp::InsertEntry {
-                namespace,
-                subspace,
-                path,
-                timestamp,
-                payload,
-                use_correct_length,
-                nondestructive,
-            } => todo!(),
+            // StoreOp::InsertEntry {
+            //     namespace,
+            //     subspace,
+            //     path,
+            //     timestamp,
+            //     payload,
+            //     use_correct_length,
+            //     nondestructive,
+            // } => todo!(),
         }
     }
 
