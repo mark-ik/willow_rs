@@ -1,4 +1,5 @@
 use arbitrary::Arbitrary;
+use bab_rs::William3Digest;
 use ed25519_dalek::SigningKey;
 use willow25::entry::{
     NAMESPACE_ID_WIDTH, NamespaceId, NamespaceSecret, PayloadDigest, SUBSPACE_ID_WIDTH, SubspaceId,
@@ -104,7 +105,7 @@ impl TestSubspace {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Arbitrary)]
 #[allow(missing_docs)]
 pub enum TestPayload {
     A,
@@ -113,7 +114,7 @@ pub enum TestPayload {
     Arbitrary(Box<[u8]>),
 }
 
-impl TestDigest {
+impl TestPayload {
     pub fn digest(&self) -> PayloadDigest {
         let mut digest = William3Digest::from([0; 32]);
 
@@ -124,10 +125,20 @@ impl TestDigest {
             TestPayload::Arbitrary(data) => bab_rs::batch_hash(&data[..], &mut digest),
         }
 
+        // digest.as_bytes().into()
         digest.into()
     }
 
-    pub fn length(&self) -> u64 {
+    pub fn data(self) -> Box<[u8]> {
+        match self {
+            TestPayload::A => vec![0].into_boxed_slice(),
+            TestPayload::B => vec![0, 1].into_boxed_slice(),
+            TestPayload::C => vec![0, 1, 2].into_boxed_slice(),
+            TestPayload::Arbitrary(data) => data,
+        }
+    }
+
+    pub fn len(&self) -> u64 {
         match self {
             TestPayload::A => 1,
             TestPayload::B => 2,

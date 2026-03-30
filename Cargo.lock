@@ -106,19 +106,6 @@ checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 
 [[package]]
 name = "bab_rs"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60117cbe6f0d0b322978c0f83f9b9c37e5ac5a0340239489247e423d191f642c"
-dependencies = [
- "anyhash",
- "arrayref",
- "constant_time_eq",
- "order_theory",
- "zeroize",
-]
-
-[[package]]
-name = "bab_rs"
 version = "0.5.0-alpha.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a4b97d6c134f662c4682bba58f72a7c9b2555b49ab3629b66f57fd8c9a3c76c"
@@ -1469,7 +1456,7 @@ version = "0.5.0"
 dependencies = [
  "anyhash",
  "arbitrary",
- "bab_rs 0.5.0-alpha.3",
+ "bab_rs",
  "base32",
  "base64",
  "bytes",
@@ -1505,7 +1492,7 @@ name = "willow_fuzz"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
- "bab_rs 0.4.3",
+ "bab_rs",
  "ed25519-dalek",
  "libfuzzer-sys",
  "meadowcap",

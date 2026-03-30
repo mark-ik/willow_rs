@@ -2,7 +2,7 @@ use arbitrary::Arbitrary;
 use ufotofu::producer::clone_from_owned_slice;
 use willow25::{prelude::*, storage::CreateEntryError};
 
-use crate::test_parameters::{TestDigest, TestNamespace, TestPayload, TestSubspace};
+use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace};
 
 // // Use the correct digest if this is `None`.
 // digest: Option<PayloadDigest>,
@@ -110,8 +110,10 @@ pub async fn assert_store_equality<Store1, Store2>(
                     WriteCapability::new_owned(&namespace_secret, subspace_id.clone())
                 };
 
-                let mut payload_producer1 = clone_from_owned_slice(payload.clone());
-                let mut payload_producer2 = clone_from_owned_slice(payload.clone());
+                let payload_data = payload.clone().data();
+
+                let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
+                let mut payload_producer2 = clone_from_owned_slice(payload_data);
                 let payload_length = if *use_correct_length {
                     payload.len() as u64
                 } else {
