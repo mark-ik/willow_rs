@@ -32,11 +32,13 @@ use bab_rs::{
     storage::SingleSliceStore,
 };
 use base64::prelude::*;
+use fjall::DatabaseBuilder;
 use fjall::Guard;
 use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
 use frugal_async::Mutex;
 use order_theory::GreatestElement;
+use std::path;
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
 use ufotofu::codec::Decodable;
@@ -52,12 +54,26 @@ pub struct PersistentStore {
 
 impl PersistentStore {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
-    pub fn new(database: Database, payload_path: String) -> Self {
-        Self {
-            rc: Rc::new(Mutex::new(InnerPersistentStore_::new(
-                database,
-                payload_path,
-            ))),
+    pub fn new<P>(path: P) -> Result<Self, FjallError>
+    where
+        P: AsRef<path::Path>,
+    {
+        let mut db_path = path.as_ref().to_path_buf().clone();
+        db_path.push(path::Path::new("db"));
+
+        match Database::builder(db_path.as_path()).open() {
+            Ok(database) => {
+                let mut payload_path_buf = path.as_ref().to_path_buf().clone();
+                payload_path_buf.push(path::Path::new("payloads"));
+
+                Ok(Self {
+                    rc: Rc::new(Mutex::new(InnerPersistentStore_::new(
+                        database,
+                        &payload_path_buf.as_path(),
+                    ))),
+                })
+            }
+            Err(err) => Err(err),
         }
     }
 }
@@ -78,11 +94,14 @@ struct InnerPersistentStore_ {
 
 impl InnerPersistentStore_ {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
-    pub fn new(database: Database, payload_dir: String) -> Self {
+    pub fn new<P>(database: Database, payload_dir: &P) -> Self
+    where
+        P: AsRef<path::Path>,
+    {
         Self {
             database,
             bab_key_state: KeyState::new(),
-            payload_dir: PathBuf::from(payload_dir),
+            payload_dir: payload_dir.as_ref().to_path_buf(),
         }
     }
 
@@ -284,6 +303,7 @@ impl<ProducerError> From<InitialiseBackendError<std::io::Error, (), ProducerErro
     }
 }
 
+#[derive(Debug)]
 /// The kinds of error a [`PersistentStore`] can return.
 pub enum PersistentStoreError {
     /// An error caused by the underlying [`Database`].
@@ -853,7 +873,7 @@ impl Store for PersistentStore {
             })?;
 
             let byte_count = if let Some(mut store) = maybe_slice_store {
-                let byte_count = store
+                store
                     .get_data(c, payload_slice_start, payload_slice_length)
                     .await
                     .map_err(|err| match err {
@@ -865,14 +885,12 @@ impl Store for PersistentStore {
                         WriteToConsumerError::ConsumerError(err) => {
                             StoreOrConsumerError::ConsumerError(err)
                         }
-                    })?;
-
-                byte_count
+                    })?
             } else {
                 0
             };
 
-            return Ok(Some((authed_entry, byte_count)));
+            Ok(Some((authed_entry, byte_count)))
         } else {
             Ok(None)
         }

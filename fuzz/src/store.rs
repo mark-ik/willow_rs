@@ -1,5 +1,6 @@
 use arbitrary::Arbitrary;
 use ufotofu::producer::clone_from_owned_slice;
+use willow_data_model::prelude::TestDigest;
 use willow25::{prelude::*, storage::CreateEntryError};
 
 use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace};
@@ -20,7 +21,7 @@ pub enum StoreOp {
         use_correct_length: bool,
         nondestructive: bool,
     },
-    InsertEntry {
+    /* InsertEntry {
         namespace: TestNamespace,
         subspace: TestSubspace,
         path: Path,
@@ -28,7 +29,7 @@ pub enum StoreOp {
         payload: TestPayload,
         use_correct_length: bool,
         nondestructive: bool,
-    },
+    }, */
     // Old stuff below
     // IngestEntry {
     //     authorised_entry: AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>,
