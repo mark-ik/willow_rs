@@ -1,5 +1,6 @@
 use arbitrary::Arbitrary;
 use ufotofu::producer::clone_from_owned_slice;
+use willow_data_model::prelude::TestDigest;
 use willow25::{prelude::*, storage::CreateEntryError};
 // use willow25::{
 //     authorisation::McIngredients,
@@ -26,7 +27,7 @@ pub enum StoreOp {
         use_correct_length: bool,
         nondestructive: bool,
     },
-    InsertEntry {
+    /* InsertEntry {
         namespace: TestNamespace,
         subspace: TestSubspace,
         path: Path,
@@ -35,7 +36,7 @@ pub enum StoreOp {
         payload_length: u64,
         use_correct_length: bool,
         nondestructive: bool,
-    },
+    }, */
     // Old stuff below
     // IngestEntry {
     //     authorised_entry: AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>,
