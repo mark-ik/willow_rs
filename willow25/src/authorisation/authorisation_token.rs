@@ -275,7 +275,6 @@ impl wdm::AuthorisationToken<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDige
 wrapper! {
     /// Only needed if you work with fully generic code from the [`willow_data_model`] crate; the ingredients for the [`willow_data_model::authorisation::AuthorisationToken`] impl of [`AuthorisationToken`].
     #[derive(PartialEq, Eq, Clone)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
     McIngredients; meadowcap::McIngredients<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, SubspaceSecret>
 }
 

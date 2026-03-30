@@ -1,6 +1,5 @@
-use crate::{authorisation::McIngredients, prelude::*};
+use crate::prelude::*;
 use bab_rs::generic::storage::units::{ByteCount, ByteIndex};
-use core::ops::RangeBounds;
 use ufotofu::prelude::*;
 
 /// The most basic trait describing storage for [`Entry`](Entries).
@@ -23,15 +22,18 @@ pub trait Store {
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
     ///
     /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
-    async fn create_entry<Data, P>(
+    async fn create_entry<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>;
 
     /// Creates an [`Entry`] with the given data and payload, and atomically inserts the payload and entry into the store, unless it would prune one or more older entries.
@@ -39,15 +41,18 @@ pub trait Store {
     /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(None)`. If the new entry prefix-prunes older entries in the store, the store remains unchanged
     ///
     /// If the producer does not error, it must yield exactly `payload_length` many items and then the final `()` — otherwise, this method errors. The entry will only be created after the full payload has been obtained from the producer.
-    async fn create_entry_nondestructive<Data, P, H>(
+    async fn create_entry_nondestructive<P>(
         &mut self,
-        data: &Data,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
         payload_producer: &mut P,
         payload_length: u64,
-        ingredients: &McIngredients,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
     ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
     where
-        Data: ?Sized + Namespaced + Coordinatelike,
         P: BulkProducer<Item = u8, Final = ()>;
 
     /// Inserts a given [`AuthorisedEntry`] together with its payload into the store.
@@ -185,7 +190,7 @@ pub enum CreateEntryError<StoreError, ProducerError> {
     /// The payload producer emitted an error.
     ProducerError(ProducerError),
     /// Could not create an authorisation token for the created entry.
-    AuthorisationTokenError(DoesNotAuthorise),
+    AuthorisationTokenError,
 }
 
 /// The errors that can be encountered when inserting an authorised entry together with its payload.
