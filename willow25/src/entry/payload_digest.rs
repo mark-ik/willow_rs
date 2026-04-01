@@ -68,21 +68,21 @@ impl PayloadDigest {
 
     /// Converts `self` into the underlying byte array.
     ///
-    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak any secrets.
     pub fn into_bytes(self) -> [u8; PAYLOAD_DIGEST_WIDTH] {
         self.0.into_bytes()
     }
 
     /// Returns a reference to the underlying byte array.
     ///
-    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak any secrets.
     pub fn as_bytes(&self) -> &[u8; PAYLOAD_DIGEST_WIDTH] {
         self.0.as_bytes()
     }
 
     /// Returns a mutable reference to the underlying byte array.
     ///
-    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak values secrets.
+    /// This type deliberately does not provide this functionality through a trait, in order to make it less likely to leak any secrets.
     pub fn as_mut_bytes(&mut self) -> &mut [u8; PAYLOAD_DIGEST_WIDTH] {
         self.0.as_mut_bytes()
     }
