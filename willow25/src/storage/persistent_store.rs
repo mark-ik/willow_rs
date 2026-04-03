@@ -9,7 +9,7 @@ use crate::storage::AppendToPayloadPrefixError;
 use crate::storage::CreateEntryError;
 use crate::storage::GetPayloadSliceError;
 use crate::storage::GetVerifiableStreamError;
-use crate::storage::InsertEntryErrorWithPayload;
+use crate::storage::InsertEntryWithPayloadError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
 use crate::storage::PrefixStreamResumptionInfo;
@@ -560,7 +560,7 @@ impl Store for PersistentStore {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
+    ) -> Result<bool, InsertEntryWithPayloadError<Self::InternalError, P::Error>>
     where
         P: BulkProducer<Item = u8, Final = ()>,
     {
@@ -569,14 +569,14 @@ impl Store for PersistentStore {
         let namespace_keyspace = store
             .namespace_keyspace(entry.namespace_id())
             .map_err(|err| {
-                InsertEntryErrorWithPayload::StoreError(PersistentStoreError::Fjall(err))
+                InsertEntryWithPayloadError::StoreError(PersistentStoreError::Fjall(err))
             })?;
 
         // Check if this entry would be pruned immediately.
         match store.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(false),
             Err(err) => {
-                return Err(InsertEntryErrorWithPayload::StoreError(
+                return Err(InsertEntryWithPayloadError::StoreError(
                     PersistentStoreError::Fjall(err),
                 ));
             }
@@ -602,21 +602,21 @@ impl Store for PersistentStore {
         .await
         .map_err(|err| match err {
             InitialiseBackendError::StorageError(operations_error) => {
-                InsertEntryErrorWithPayload::StoreError(PersistentStoreError::Filesystem(
+                InsertEntryWithPayloadError::StoreError(PersistentStoreError::Filesystem(
                     operations_error,
                 ))
             }
             InitialiseBackendError::InsufficientNumberOfBytesError(_) => {
-                InsertEntryErrorWithPayload::IncorrectPayloadLength
+                InsertEntryWithPayloadError::IncorrectPayloadLength
             }
         })?;
 
         if &PayloadDigest(digest.into()) != entry.payload_digest() {
-            return Err(InsertEntryErrorWithPayload::IncorrectPayloadDigest);
+            return Err(InsertEntryWithPayloadError::IncorrectPayloadDigest);
         }
 
         payload_store.flush().await.map_err(|err| {
-            InsertEntryErrorWithPayload::StoreError(PersistentStoreError::Filesystem(err))
+            InsertEntryWithPayloadError::StoreError(PersistentStoreError::Filesystem(err))
         })?;
 
         Ok(true)

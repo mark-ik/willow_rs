@@ -5,7 +5,7 @@ use crate::{
     prelude::*,
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryErrorWithPayload, PayloadPrefixStore, PrefixStreamResumptionInfo, Store,
+        InsertEntryWithPayloadError, PayloadPrefixStore, PrefixStreamResumptionInfo, Store,
         StoreOrConsumerError,
         store::{CreateEntryError, NondestructiveInsert},
     },
@@ -192,7 +192,7 @@ impl Store for MemoryStore {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
+    ) -> Result<bool, InsertEntryWithPayloadError<Self::InternalError, P::Error>>
     where
         P: BulkProducer<Item = u8, Final = ()>,
     {
@@ -221,14 +221,14 @@ impl Store for MemoryStore {
                     unreachable!("in-memory backend is infallible")
                 }
                 InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
-                    Ok(_fin) => InsertEntryErrorWithPayload::IncorrectPayloadLength,
-                    Err(err) => InsertEntryErrorWithPayload::ProducerError(err),
+                    Ok(_fin) => InsertEntryWithPayloadError::IncorrectPayloadLength,
+                    Err(err) => InsertEntryWithPayloadError::ProducerError(err),
                 },
             },
         )?;
 
         if &PayloadDigest(digest.into()) != entry.payload_digest() {
-            return Err(InsertEntryErrorWithPayload::IncorrectPayloadDigest);
+            return Err(InsertEntryWithPayloadError::IncorrectPayloadDigest);
         }
 
         match store.do_insert_entry(entry, false, payload_store) {

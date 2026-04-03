@@ -1,10 +1,7 @@
 use arbitrary::Arbitrary;
 use bab_rs::William3Digest;
 use ed25519_dalek::SigningKey;
-use willow25::entry::{
-    NAMESPACE_ID_WIDTH, NamespaceId, NamespaceSecret, PayloadDigest, SUBSPACE_ID_WIDTH, SubspaceId,
-    SubspaceSecret,
-};
+use willow25::prelude::*;
 
 /// This module provides utilities for selecting namespaces and subspaces out of only a small pool of possible values, to make it more likely to trigger interesting test cases when fuzzing.
 
@@ -102,6 +99,14 @@ impl TestSubspace {
             TestSubspace::Gemma => SubspaceSecret::from(SigningKey::from_bytes(&GEMMA_SK)),
             TestSubspace::Dalton => SubspaceSecret::from(SigningKey::from_bytes(&DALTON_SK)),
         }
+    }
+}
+
+pub fn write_cap(namespace: &TestNamespace, subspace_id: &SubspaceId) -> WriteCapability {
+    if namespace.id().is_communal() {
+        WriteCapability::new_communal(namespace.id(), subspace_id.clone())
+    } else {
+        WriteCapability::new_owned(&namespace.secret(), subspace_id.clone())
     }
 }
 

@@ -1,14 +1,11 @@
 use arbitrary::Arbitrary;
 use ufotofu::producer::clone_from_owned_slice;
-use willow_data_model::prelude::TestDigest;
-use willow25::{prelude::*, storage::CreateEntryError};
+use willow25::{
+    prelude::*,
+    storage::{CreateEntryError, InsertEntryWithPayloadError},
+};
 
-use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace};
-
-// // Use the correct digest if this is `None`.
-// digest: Option<PayloadDigest>,
-// // Use the correct length if this is `None`.
-// length: Option<u64>,
+use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace, write_cap};
 
 #[derive(Arbitrary, Debug)]
 pub enum StoreOp {
@@ -21,15 +18,16 @@ pub enum StoreOp {
         use_correct_length: bool,
         nondestructive: bool,
     },
-    /* InsertEntry {
+    InsertEntry {
         namespace: TestNamespace,
         subspace: TestSubspace,
         path: Path,
         timestamp: Timestamp,
         payload: TestPayload,
+        insert_with_payload: bool,
         use_correct_length: bool,
-        nondestructive: bool,
-    }, */
+        use_correct_digest: bool,
+    },
     // Old stuff below
     // IngestEntry {
     //     authorised_entry: AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>,
@@ -100,16 +98,11 @@ pub async fn assert_store_equality<Store1, Store2>(
                 nondestructive,
             } => {
                 let namespace_id = namespace.id();
-                let namespace_secret = namespace.secret();
 
                 let subspace_id = subspace.id();
                 let subspace_secret = subspace.secret();
 
-                let write_capability = if namespace_id.is_communal() {
-                    WriteCapability::new_communal(namespace_id.clone(), subspace_id.clone())
-                } else {
-                    WriteCapability::new_owned(&namespace_secret, subspace_id.clone())
-                };
+                let write_capability = write_cap(namespace, &subspace_id);
 
                 let payload_data = payload.clone().data();
 
@@ -170,10 +163,10 @@ pub async fn assert_store_equality<Store1, Store2>(
                             panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
                         }
                         (Ok(ok), Err(err)) => panic!(
-                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -229,10 +222,10 @@ pub async fn assert_store_equality<Store1, Store2>(
                             panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
                         }
                         (Ok(ok), Err(err)) => panic!(
-                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Ok, second store an error:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -241,15 +234,124 @@ pub async fn assert_store_equality<Store1, Store2>(
                     }
                 }
             }
-            // StoreOp::InsertEntry {
-            //     namespace,
-            //     subspace,
-            //     path,
-            //     timestamp,
-            //     payload,
-            //     use_correct_length,
-            //     nondestructive,
-            // } => todo!(),
+            StoreOp::InsertEntry {
+                namespace,
+                subspace,
+                path,
+                timestamp,
+                payload,
+                insert_with_payload,
+                use_correct_length,
+                use_correct_digest,
+            } => {
+                let namespace_id = namespace.id();
+
+                let subspace_id = subspace.id();
+                let subspace_secret = subspace.secret();
+
+                let payload_data = payload.clone().data();
+
+                let payload_length = if *use_correct_length {
+                    payload.len() as u64
+                } else {
+                    17
+                };
+                let payload_digest = if *use_correct_digest {
+                    payload.digest()
+                } else {
+                    PayloadDigest::from([17; 32])
+                };
+
+                let entry: Entry = Entry::builder()
+                    .namespace_id(namespace_id.clone())
+                    .subspace_id(subspace_id.clone())
+                    .path(path.clone())
+                    .timestamp(*timestamp)
+                    .payload_digest(payload_digest)
+                    .payload_length(payload_length)
+                    .build()
+                    .unwrap();
+
+                let write_capability = write_cap(namespace, &subspace_id);
+                let subspace_secret = subspace.secret();
+
+                let entry = entry
+                    .into_authorised_entry(&write_capability, &subspace_secret)
+                    .unwrap();
+
+                if *insert_with_payload {
+                    let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
+                    let mut payload_producer2 = clone_from_owned_slice(payload_data);
+
+                    match (
+                        store1
+                            .insert_entry_with_payload(
+                                entry.clone(),
+                                &mut payload_producer1,
+                                payload_length,
+                            )
+                            .await,
+                        store2
+                            .insert_entry_with_payload(
+                                entry.clone(),
+                                &mut payload_producer2,
+                                payload_length,
+                            )
+                            .await,
+                    ) {
+                        (
+                            Err(InsertEntryWithPayloadError::IncorrectPayloadLength),
+                            Err(InsertEntryWithPayloadError::IncorrectPayloadLength),
+                        ) => { /* yay */ }
+                        (Err(InsertEntryWithPayloadError::ProducerError(_)), _)
+                        | (_, Err(InsertEntryWithPayloadError::ProducerError(_))) => {
+                            unreachable!("infallible")
+                        }
+                        (Err(InsertEntryWithPayloadError::StoreError(err)), _) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (_, Err(InsertEntryWithPayloadError::StoreError(err))) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (
+                            Err(InsertEntryWithPayloadError::IncorrectPayloadDigest),
+                            Err(InsertEntryWithPayloadError::IncorrectPayloadDigest),
+                        ) => { /* yay */ }
+                        (Err(err1), Err(err2)) => {
+                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
+                        }
+                        (Ok(ok), Err(err)) => panic!(
+                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
+                        ),
+                        (Err(err), Ok(ok)) => panic!(
+                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                        ),
+                        (Ok(yay1), Ok(yay2)) => assert_eq!(
+                            yay1, yay2,
+                            "Called insert_entry_with_payload on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        ),
+                    }
+                } else {
+                    match (
+                        store1.insert_entry(entry.clone()).await,
+                        store2.insert_entry(entry.clone()).await,
+                    ) {
+                        (Err(err1), Err(err2)) => {
+                            panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                        }
+                        (Ok(ok), Err(err)) => panic!(
+                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
+                        ),
+                        (Err(err), Ok(ok)) => panic!(
+                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                        ),
+                        (Ok(yay1), Ok(yay2)) => assert_eq!(
+                            yay1, yay2,
+                            "Called insert_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        ),
+                    }
+                }
+            }
         }
     }
 

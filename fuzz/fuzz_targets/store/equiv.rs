@@ -1,7 +1,4 @@
 #![no_main]
-
-use std::path::Path;
-
 use libfuzzer_sys::fuzz_target;
 
 use willow_fuzz::store::*;

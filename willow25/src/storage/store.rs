@@ -65,7 +65,7 @@ pub trait Store {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, InsertEntryErrorWithPayload<Self::InternalError, P::Error>>
+    ) -> Result<bool, InsertEntryWithPayloadError<Self::InternalError, P::Error>>
     where
         P: BulkProducer<Item = u8, Final = ()>;
 
@@ -195,7 +195,7 @@ pub enum CreateEntryError<StoreError, ProducerError> {
 
 /// The errors that can be encountered when inserting an authorised entry together with its payload.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
-pub enum InsertEntryErrorWithPayload<StoreError, ProducerError> {
+pub enum InsertEntryWithPayloadError<StoreError, ProducerError> {
     /// The store implementation encountered an internal error.
     StoreError(StoreError),
     /// The payload producer produced a different number of bytes than the claimed length.
