@@ -160,7 +160,7 @@ pub trait Store {
         c: &mut C,
         start: ByteIndex,
         length: ByteCount,
-    ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
+    ) -> Result<ByteCount, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
         C: BulkConsumer<Item = u8>;

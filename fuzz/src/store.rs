@@ -1,8 +1,9 @@
 use arbitrary::Arbitrary;
+use ufotofu::prelude::*;
 use ufotofu::producer::clone_from_owned_slice;
 use willow25::{
     prelude::*,
-    storage::{CreateEntryError, InsertEntryWithPayloadError},
+    storage::{CreateEntryError, InsertEntryWithPayloadError, StoreOrConsumerError},
 };
 
 use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace, write_cap};
@@ -28,51 +29,33 @@ pub enum StoreOp {
         use_correct_length: bool,
         use_correct_digest: bool,
     },
-    // Old stuff below
-    // IngestEntry {
-    //     authorised_entry: AuthorisedEntry<MCL, MCC, MPL, N, S, PD, AT>,
-    //     prevent_pruning: bool,
-    //     origin: EntryOrigin,
-    // },
-    // AppendPayload {
-    //     subspace: S,
-    //     path: Path<MCL, MCC, MPL>,
-    //     expected_digest: Option<PD>,
-    //     data: Vec<u8>,
-    // },
-    // ForgetEntry {
-    //     subspace_id: S,
-    //     path: Path<MCL, MCC, MPL>,
-    //     expected_digest: Option<PD>,
-    // },
-    // ForgetArea {
-    //     area: Area<MCL, MCC, MPL, S>,
-    //     protected: Option<Area<MCL, MCC, MPL, S>>,
-    // },
-    // ForgetPayload {
-    //     subspace_id: S,
-    //     path: Path<MCL, MCC, MPL>,
-    //     expected_digest: Option<PD>,
-    // },
-    // ForgetAreaPayloads {
-    //     area: Area<MCL, MCC, MPL, S>,
-    //     protected: Option<Area<MCL, MCC, MPL, S>>,
-    // },
-    // GetPayload {
-    //     subspace: S,
-    //     path: Path<MCL, MCC, MPL>,
-    //     offset: u64,
-    //     expected_digest: Option<PD>,
-    // },
-    // GetEntry {
-    //     subspace_id: S,
-    //     path: Path<MCL, MCC, MPL>,
-    //     ignore: QueryIgnoreParams,
-    // },
-    // QueryArea {
-    //     area: Area<MCL, MCC, MPL, S>,
-    //     ignore: QueryIgnoreParams,
-    // },
+    ForgetEntry {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+    },
+    ForgetArea {
+        namespace: TestNamespace,
+        area: Area,
+    },
+    ForgetNamespace {
+        namespace: TestNamespace,
+    },
+    GetEntry {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+    },
+    GetEntryAndPayloadSlice {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+        start: u64,
+        length: u64,
+    },
 }
 
 /// Panics if and only if the two stores do not exhibit equivalent behaviour upon executing the given `ops`.
@@ -247,7 +230,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                 let namespace_id = namespace.id();
 
                 let subspace_id = subspace.id();
-                let subspace_secret = subspace.secret();
 
                 let payload_data = payload.clone().data();
 
@@ -349,6 +331,189 @@ pub async fn assert_store_equality<Store1, Store2>(
                             yay1, yay2,
                             "Called insert_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
                         ),
+                    }
+                }
+            }
+            StoreOp::ForgetEntry {
+                namespace,
+                subspace,
+                path,
+                payload,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+
+                match (
+                    store1
+                        .forget_entry(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                    store2
+                        .forget_entry(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called forget_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::ForgetArea { namespace, area } => {
+                let namespace_id = namespace.id();
+
+                match (
+                    store1.forget_area(&namespace_id, area).await,
+                    store2.forget_area(&namespace_id, area).await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called forget_area on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::ForgetNamespace { namespace } => {
+                let namespace_id = namespace.id();
+
+                match (
+                    store1.forget_namespace(&namespace_id).await,
+                    store2.forget_namespace(&namespace_id).await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called forget_namespace on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::GetEntry {
+                namespace,
+                subspace,
+                path,
+                payload,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+
+                match (
+                    store1
+                        .get_entry(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                    store2
+                        .get_entry(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called get_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::GetEntryAndPayloadSlice {
+                namespace,
+                subspace,
+                path,
+                payload,
+                start,
+                length,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+
+                let mut arr1 = [17u8; 128];
+                let mut arr2 = [17u8; 128];
+
+                let mut c1 = (&mut arr1).into_consumer();
+                let mut c2 = (&mut arr2).into_consumer();
+
+                match (
+                    store1
+                        .get_entry_and_payload_slice(
+                            &namespace_id,
+                            &key,
+                            payload_digest.clone(),
+                            *start,
+                            *length,
+                            &mut c1,
+                        )
+                        .await,
+                    store2
+                        .get_entry_and_payload_slice(
+                            &namespace_id,
+                            &key,
+                            payload_digest.clone(),
+                            *start,
+                            *length,
+                            &mut c2,
+                        )
+                        .await,
+                ) {
+                    (
+                        Err(StoreOrConsumerError::ConsumerError(err1)),
+                        Err(StoreOrConsumerError::ConsumerError(err2)),
+                    ) => {
+                        assert_eq!(err1, err2);
+                    }
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => {
+                        assert_eq!(
+                            yay1, yay2,
+                            "Called get_entry_and_payload_slice on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        );
+                        assert_eq!(
+                            arr1, arr2,
+                            "Called get_entry_and_payload_slice, got two equal Ok returns, but the arrays into which the payload slices where written (both storing all 17s initially) were not equal."
+                        );
                     }
                 }
             }
