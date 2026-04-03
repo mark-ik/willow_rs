@@ -3,7 +3,9 @@ use ufotofu::prelude::*;
 use ufotofu::producer::clone_from_owned_slice;
 use willow25::{
     prelude::*,
-    storage::{CreateEntryError, InsertEntryWithPayloadError, StoreOrConsumerError},
+    storage::{
+        CreateEntryError, GetPayloadSliceError, InsertEntryWithPayloadError, StoreOrConsumerError,
+    },
 };
 
 use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace, write_cap};
@@ -64,6 +66,11 @@ pub enum StoreOp {
         start: u64,
         length: u64,
     },
+    GetArea {
+        namespace: TestNamespace,
+        area: Area,
+    },
+    Flush,
 }
 
 /// Panics if and only if the two stores do not exhibit equivalent behaviour upon executing the given `ops`.
@@ -577,7 +584,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         Err(GetPayloadSliceError::NoSuchEntry),
                         Err(GetPayloadSliceError::NoSuchEntry),
                     ) => {
-                        assert_eq!(err1, err2);
+                        // yay
                     }
                     (Err(err1), Err(err2)) => {
                         panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
@@ -596,6 +603,57 @@ pub async fn assert_store_equality<Store1, Store2>(
                         assert_eq!(
                             arr1, arr2,
                             "Called get_payload_slice, got two equal Ok returns, but the arrays into which the payload slices where written (both storing all 17s initially) were not equal."
+                        );
+                    }
+                }
+            }
+            StoreOp::Flush => {
+                store1.flush().await.unwrap();
+                store2.flush().await.unwrap();
+            }
+            StoreOp::GetArea { namespace, area } => {
+                let namespace_id = namespace.id();
+
+                let mut vec1 = vec![];
+                let mut vec2 = vec![];
+
+                let mut c1 = (&mut vec1).into_consumer();
+                let mut c2 = (&mut vec2).into_consumer();
+
+                match (
+                    store1
+                        .get_area(namespace_id.clone(), area.clone(), &mut c1)
+                        .await,
+                    store1
+                        .get_area(namespace_id.clone(), area.clone(), &mut c2)
+                        .await,
+                ) {
+                    (Err(StoreOrConsumerError::StoreError(err)), _) => {
+                        panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                    }
+                    (_, Err(StoreOrConsumerError::StoreError(err))) => {
+                        panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                    }
+                    (
+                        Err(StoreOrConsumerError::ConsumerError(err1)),
+                        Err(StoreOrConsumerError::ConsumerError(err2)),
+                    ) => {
+                        assert_eq!(err1, err2);
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => {
+                        assert_eq!(
+                            yay1, yay2,
+                            "Called get_area on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        );
+                        assert_eq!(
+                            vec1, vec2,
+                            "Called get_area, got two equal Ok returns, but the vecs into which the payload slices where written were not equal."
                         );
                     }
                 }

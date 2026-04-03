@@ -158,12 +158,15 @@ pub trait Store {
         K: Keylike,
         C: BulkConsumer<Item = u8>;
 
-    /// Returns a producer of all entries in some [`Area`] from the store.
-    async fn get_area(
+    /// Writes all entries in some [`Area`] from the store into the given consumer.
+    async fn get_area<C>(
         &mut self,
         namespace_id: NamespaceId,
         area: Area,
-    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>;
+        c: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = AuthorisedEntry>;
 
     /// Flushes all prior operations. If the backing storage is persistent, all mutations up to that point will have been successfully persisted after a successful flush.
     async fn flush(&mut self) -> Result<(), Self::InternalError>;

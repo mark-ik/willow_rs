@@ -491,25 +491,58 @@ impl Store for MemoryStore {
         }
     }
 
-    async fn get_area(
+    async fn get_area<C>(
         &mut self,
         namespace_id: NamespaceId,
         area: Area,
-    ) -> impl ufotofu::Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>
+        c: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = AuthorisedEntry>,
     {
-        let entries_to_produce = {
-            let mut store = self.rc.write().await;
+        let mut store = self.rc.write().await;
 
-            let namespace_store = store.get_or_create_namespace_store(&namespace_id);
+        let namespace_store = store.get_or_create_namespace_store(&namespace_id);
 
-            // Here we collect all entries we need to produce.
-            let mut entries_to_produce = vec![];
+        match area.subspace() {
+            Some(subspace_id) => {
+                // Write entries for a single-subspace area.
+                let subspace_store = namespace_store.get_or_create_subspace_store(subspace_id);
 
-            match area.subspace() {
-                Some(subspace_id) => {
-                    // Collect entries to produce for a single-subspace area.
-                    let subspace_store = namespace_store.get_or_create_subspace_store(subspace_id);
+                for (path, entry) in subspace_store.entries.iter() {
+                    if !area.times().includes_value(&entry.timestamp) {
+                        continue;
+                    }
 
+                    if path.is_prefixed_by(area.path()) {
+                        let new_entry = Entry::builder()
+                            .namespace_id(namespace_id.clone())
+                            .subspace_id(subspace_id.clone())
+                            .path(path.clone())
+                            .timestamp(entry.timestamp)
+                            .payload_length(entry.payload_length)
+                            .payload_digest(entry.payload_digest.clone())
+                            .build()
+                            .unwrap();
+
+                        // SAFETY: we checked authorisation upon insertion.
+                        let authed = unsafe {
+                            PossiblyAuthorisedEntry::new(
+                                new_entry,
+                                entry.authorisation_token.clone(),
+                            )
+                            .into_authorised_entry_unchecked()
+                        };
+
+                        c.consume_item(authed)
+                            .await
+                            .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                    }
+                }
+            }
+            None => {
+                // Write entries for an all-subspaces area.
+                for (subspace_id, subspace_store) in namespace_store.subspaces.iter() {
                     for (path, entry) in subspace_store.entries.iter() {
                         if !area.times().includes_value(&entry.timestamp) {
                             continue;
@@ -535,51 +568,16 @@ impl Store for MemoryStore {
                                 .into_authorised_entry_unchecked()
                             };
 
-                            entries_to_produce.push(authed);
-                        }
-                    }
-                }
-                None => {
-                    // Collect entries to produce for an all-subspaces area.
-                    for (subspace_id, subspace_store) in namespace_store.subspaces.iter() {
-                        for (path, entry) in subspace_store.entries.iter() {
-                            if !area.times().includes_value(&entry.timestamp) {
-                                continue;
-                            }
-
-                            if path.is_prefixed_by(area.path()) {
-                                let new_entry = Entry::builder()
-                                    .namespace_id(namespace_id.clone())
-                                    .subspace_id(subspace_id.clone())
-                                    .path(path.clone())
-                                    .timestamp(entry.timestamp)
-                                    .payload_length(entry.payload_length)
-                                    .payload_digest(entry.payload_digest.clone())
-                                    .build()
-                                    .unwrap();
-
-                                // SAFETY: we checked authorisation upon insertion.
-                                let authed = unsafe {
-                                    PossiblyAuthorisedEntry::new(
-                                        new_entry,
-                                        entry.authorisation_token.clone(),
-                                    )
-                                    .into_authorised_entry_unchecked()
-                                };
-
-                                entries_to_produce.push(authed);
-                            }
+                            c.consume_item(authed)
+                                .await
+                                .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
                         }
                     }
                 }
             }
+        }
 
-            entries_to_produce
-        };
-
-        entries_to_produce
-            .into_producer()
-            .to_map_error(|_| unreachable!())
+        Ok(())
     }
 
     async fn flush(&mut self) -> Result<(), Self::InternalError> {

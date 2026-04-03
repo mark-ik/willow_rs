@@ -896,12 +896,17 @@ impl Store for PersistentStore {
         }
     }
 
-    async fn get_area(
+    async fn get_area<C>(
         &mut self,
         namespace_id: NamespaceId,
         area: Area,
-    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError> {
-        EntryProducer::new(namespace_id.clone(), self, area.into())
+        c: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = AuthorisedEntry>,
+    {
+        todo!("After implementing this, delete the EntryProducer struct.");
+        // EntryProducer::new(namespace_id.clone(), self, area.into())
     }
 
     async fn get_payload_slice<K, C>(
