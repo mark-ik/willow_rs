@@ -140,13 +140,6 @@ pub trait Store {
         K: Keylike,
         C: BulkConsumer<Item = u8>;
 
-    /// Returns a producer of all entries in some [`Area`] from the store.
-    async fn get_area(
-        &mut self,
-        namespace_id: NamespaceId,
-        area: Area,
-    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>;
-
     /// Writes a slice of the payload stored for some entry into the given [`BulkConsumer`].
     ///
     /// The requested slice starts at offset `start` (zero-indexed) and spans `length` many bytes. The method returns how many payload bytes were successfully written into `c`.
@@ -157,13 +150,20 @@ pub trait Store {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        c: &mut C,
         start: ByteIndex,
         length: ByteCount,
+        c: &mut C,
     ) -> Result<ByteCount, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
         C: BulkConsumer<Item = u8>;
+
+    /// Returns a producer of all entries in some [`Area`] from the store.
+    async fn get_area(
+        &mut self,
+        namespace_id: NamespaceId,
+        area: Area,
+    ) -> impl Producer<Item = AuthorisedEntry, Final = (), Error = Self::InternalError>;
 
     /// Flushes all prior operations. If the backing storage is persistent, all mutations up to that point will have been successfully persisted after a successful flush.
     async fn flush(&mut self) -> Result<(), Self::InternalError>;

@@ -592,9 +592,9 @@ impl Store for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        c: &mut C,
         start: ByteIndex,
         length: ByteCount,
+        c: &mut C,
     ) -> Result<u64, GetPayloadSliceError<Self::InternalError, C::Error>>
     where
         K: Keylike,
