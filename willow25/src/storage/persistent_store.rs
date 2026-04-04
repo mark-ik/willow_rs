@@ -777,7 +777,7 @@ impl Store for PersistentStore {
     where
         K: Keylike,
     {
-        let store = self.rc.write().await;
+        let store = self.rc.read().await;
 
         let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
