@@ -1027,7 +1027,7 @@ impl Store for PersistentStore {
 
                 Ok(length)
             }
-            None => Ok(0),
+            None => Err(GetPayloadSliceError::NoSuchEntry),
         }
     }
 
