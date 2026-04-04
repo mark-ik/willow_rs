@@ -18,6 +18,7 @@ use bab_rs::generic::storage::units::ByteCount;
 use bab_rs::generic::storage::units::ByteIndex;
 use bab_rs::generic::storage::units::ChunkCount;
 use bab_rs::generic::storage::units::ChunkIndex;
+use bab_rs::generic::storage::units::string_length_to_chunk_count;
 use bab_rs::{
     CHUNK_SIZE,
     generic::storage::{
@@ -546,6 +547,35 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
+
+        let key = payload_key(
+            store.payload_dir.clone(),
+            entry.namespace_id(),
+            entry.subspace_id(),
+            entry.path(),
+        )
+        .await;
+
+        let mut store = SingleSliceStore::<FileBackend>::create(
+            &mut store.bab_key_state,
+            key,
+            entry.payload_digest().clone().into_bytes().into(),
+            entry.payload_length(),
+            0,
+            string_length_to_chunk_count::<CHUNK_SIZE>(entry.payload_length()),
+        )
+        .await
+        .map_err(|err| {
+            PersistentStoreError::Filesystem(OperationsError::Internal {
+                err,
+                is_fatal: false,
+            })
+        })?;
+
+        store
+            .flush()
+            .await
+            .map_err(PersistentStoreError::Filesystem)?;
 
         batch.commit()?;
 
