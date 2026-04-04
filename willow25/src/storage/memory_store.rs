@@ -536,7 +536,7 @@ impl Store for MemoryStore {
 
                         c.consume_item(authed)
                             .await
-                            .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                            .map_err(StoreOrConsumerError::ConsumerError)?;
                     }
                 }
             }
@@ -570,7 +570,7 @@ impl Store for MemoryStore {
 
                             c.consume_item(authed)
                                 .await
-                                .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                                .map_err(StoreOrConsumerError::ConsumerError)?;
                         }
                     }
                 }
@@ -605,9 +605,7 @@ impl Store for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => {
-                return Err(GetPayloadSliceError::NoSuchEntry);
-            }
+            None => Err(GetPayloadSliceError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
@@ -627,7 +625,7 @@ impl Store for MemoryStore {
                             WriteToConsumerError::StorageError(_infallible) => unreachable!(),
                         })?;
 
-                return Ok(amount_written);
+                Ok(amount_written)
             }
         }
     }
@@ -652,9 +650,7 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => {
-                return Err(AppendToPayloadPrefixError::NoSuchEntry);
-            }
+            None => Err(AppendToPayloadPrefixError::NoSuchEntry),
             Some(found) => {
                 found
                     .payload
@@ -699,9 +695,7 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => {
-                return Ok(None);
-            }
+            None => Ok(None),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
@@ -711,7 +705,7 @@ impl PayloadPrefixStore for MemoryStore {
 
                 match found.payload.metadata().slice_stream_resumption_info() {
                     None => Ok(Some(found.payload_length)),
-                    Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                    Some(info) => Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
                 }
             }
         }
@@ -733,9 +727,7 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => {
-                return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
-            }
+            None => Ok(PrefixStreamResumptionInfo::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
@@ -772,9 +764,7 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => {
-                return Err(GetVerifiableStreamError::NoSuchEntry);
-            }
+            None => Err(GetVerifiableStreamError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
@@ -940,7 +930,7 @@ impl SubspaceStore {
                     new_entry.path().clone(),
                     ControlEntry {
                         authorisation_token: new_entry.authorisation_token().clone(),
-                        payload: payload,
+                        payload,
                         payload_digest: new_entry.payload_digest().clone(),
                         payload_length: new_entry.payload_length(),
                         timestamp: new_entry.timestamp(),

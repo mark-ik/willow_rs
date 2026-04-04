@@ -1,8 +1,6 @@
-use std::borrow::Borrow;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use crate::authorisation::McIngredients;
 use crate::authorisation::PossiblyAuthorisedEntry;
 use crate::prelude::*;
 use crate::storage::AppendToPayloadPrefixError;
@@ -32,7 +30,6 @@ use bab_rs::{
     storage::SingleSliceStore,
 };
 use base64::prelude::*;
-use fjall::DatabaseBuilder;
 use fjall::Guard;
 use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
