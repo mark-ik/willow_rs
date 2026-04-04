@@ -161,8 +161,8 @@ pub trait Store {
     /// Writes all entries in some [`Area`] from the store into the given consumer.
     async fn get_area<C>(
         &mut self,
-        namespace_id: NamespaceId,
-        area: Area,
+        namespace_id: &NamespaceId,
+        area: &Area,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where

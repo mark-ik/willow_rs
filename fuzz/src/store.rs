@@ -621,12 +621,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                 let mut c2 = (&mut vec2).into_consumer();
 
                 match (
-                    store1
-                        .get_area(namespace_id.clone(), area.clone(), &mut c1)
-                        .await,
-                    store1
-                        .get_area(namespace_id.clone(), area.clone(), &mut c2)
-                        .await,
+                    store1.get_area(&namespace_id, area, &mut c1).await,
+                    store1.get_area(&namespace_id, area, &mut c2).await,
                 ) {
                     (Err(StoreOrConsumerError::StoreError(err)), _) => {
                         panic!("Encountered a StoreError while testing stores:\n{err:?}")
