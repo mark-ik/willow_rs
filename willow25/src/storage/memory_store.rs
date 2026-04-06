@@ -5,7 +5,7 @@ use crate::{
     prelude::*,
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, PayloadPrefixStore, PrefixStreamResumptionInfo, Store,
+        InsertEntryWithPayloadError, PayloadPrefixStore, PrefixStreamResumptionInfoError, Store,
         StoreOrConsumerError,
         store::{CreateEntryError, NondestructiveInsert},
     },
@@ -14,6 +14,7 @@ use bab_rs::{
     CHUNK_SIZE,
     generic::storage::{
         backend_memory::{InMemoryBackend, KeyState},
+        single_slice_store::SliceStreamResumptionInfo,
         storage_backend::{InitialiseBackendError, WriteToConsumerError},
         units::*,
         verifiable_streaming::{
@@ -716,7 +717,10 @@ impl PayloadPrefixStore for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<PrefixStreamResumptionInfo, Self::InternalError>
+    ) -> Result<
+        Option<SliceStreamResumptionInfo>,
+        PrefixStreamResumptionInfoError<Self::InternalError>,
+    >
     where
         K: Keylike,
     {
@@ -727,18 +731,15 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => Ok(PrefixStreamResumptionInfo::NoSuchEntry),
+            None => return Err(PrefixStreamResumptionInfoError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
                 {
-                    return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
+                    return Err(PrefixStreamResumptionInfoError::NoSuchEntry);
                 }
 
-                match found.payload.metadata().slice_stream_resumption_info() {
-                    None => Ok(PrefixStreamResumptionInfo::FullPayloadStored),
-                    Some(info) => Ok(PrefixStreamResumptionInfo::Info(info)),
-                }
+                return Ok(found.payload.metadata().slice_stream_resumption_info());
             }
         }
     }
@@ -748,10 +749,10 @@ impl PayloadPrefixStore for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        c: &mut C,
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
+        c: &mut C,
     ) -> Result<ByteCount, GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,

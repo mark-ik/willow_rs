@@ -10,9 +10,10 @@ use crate::storage::GetVerifiableStreamError;
 use crate::storage::InsertEntryWithPayloadError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
-use crate::storage::PrefixStreamResumptionInfo;
+use crate::storage::PrefixStreamResumptionInfoError;
 use crate::storage::Store;
 use crate::storage::StoreOrConsumerError;
+use bab_rs::generic::storage::single_slice_store::SliceStreamResumptionInfo;
 use bab_rs::generic::storage::storage_backend::OperationsError;
 use bab_rs::generic::storage::units::ByteCount;
 use bab_rs::generic::storage::units::ByteIndex;
@@ -932,7 +933,7 @@ impl Store for PersistentStore {
     where
         C: Consumer<Item = AuthorisedEntry>,
     {
-        let range: Range3d = area.into();
+        let range: Range3d = area.clone().into();
 
         let range_start_key = encode_spt_key(
             range.subspaces().start(),
@@ -1147,7 +1148,10 @@ impl PayloadPrefixStore for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<PrefixStreamResumptionInfo, Self::InternalError>
+    ) -> Result<
+        Option<SliceStreamResumptionInfo>,
+        PrefixStreamResumptionInfoError<Self::InternalError>,
+    >
     where
         K: Keylike,
     {
@@ -1155,20 +1159,18 @@ impl PayloadPrefixStore for PersistentStore {
 
         let maybe_slice_store = rc_store.load_payload(namespace_id, key).await?;
 
-        if let Some(store) = maybe_slice_store {
-            if let Some(expected) = expected_digest
-                && PayloadDigest(store.metadata().digest().into()) != expected
-            {
-                return Ok(PrefixStreamResumptionInfo::NoSuchEntry);
-            }
+        match maybe_slice_store {
+            Some(store) => {
+                if let Some(expected) = expected_digest
+                    && PayloadDigest(store.metadata().digest().into()) != expected
+                {
+                    return Err(PrefixStreamResumptionInfoError::NoSuchEntry);
+                }
 
-            match store.metadata().slice_stream_resumption_info() {
-                None => return Ok(PrefixStreamResumptionInfo::FullPayloadStored),
-                Some(info) => return Ok(PrefixStreamResumptionInfo::Info(info)),
+                return Ok(store.metadata().slice_stream_resumption_info());
             }
+            None => return Err(PrefixStreamResumptionInfoError::NoSuchEntry),
         }
-
-        Ok(PrefixStreamResumptionInfo::NoSuchEntry)
     }
 
     async fn get_verifiable_stream<K, C>(
@@ -1176,10 +1178,10 @@ impl PayloadPrefixStore for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-        c: &mut C,
         start: ChunkIndex,
         length: ChunkCount,
         stream_options: SliceStreamingOptions,
+        c: &mut C,
     ) -> Result<ByteCount, GetVerifiableStreamError<C::Error, Self::InternalError>>
     where
         K: Keylike,

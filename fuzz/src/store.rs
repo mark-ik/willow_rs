@@ -1,17 +1,23 @@
 use arbitrary::Arbitrary;
+use bab_rs::generic::storage::verifiable_streaming::SliceStreamingOptions;
 use ufotofu::prelude::*;
 use ufotofu::producer::clone_from_owned_slice;
 use willow25::{
     prelude::*,
     storage::{
-        CreateEntryError, GetPayloadSliceError, InsertEntryWithPayloadError, StoreOrConsumerError,
+        CreateEntryError, GetPayloadSliceError, GetVerifiableStreamError,
+        InsertEntryWithPayloadError, StoreOrConsumerError,
     },
 };
 
 use crate::test_parameters::{TestNamespace, TestPayload, TestSubspace, write_cap};
 
+// There is no store op corresponding to the `PayloadPrefixStore::append_to_payload_prefix` method, because creating a valid stream will be impossible for the fuzzer.
 #[derive(Arbitrary, Debug)]
 pub enum StoreOp {
+    ///////////
+    // Store //
+    ///////////
     CreateEntry {
         namespace: TestNamespace,
         subspace: TestSubspace,
@@ -71,6 +77,32 @@ pub enum StoreOp {
         area: Area,
     },
     Flush,
+    ////////////////////////
+    // PayloadPrefixStore //
+    ////////////////////////
+    // There is no store op corresponding to the `PayloadPrefixStore::append_to_payload_prefix` method, because creating a valid stream will be impossible for the fuzzer.
+    LengthOfPayloadPrefix {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+    },
+    GetPrefixStreamResumptionInfo {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+    },
+    GetVerifiableStream {
+        namespace: TestNamespace,
+        subspace: TestSubspace,
+        path: Path,
+        payload: Option<TestPayload>,
+        start: u64,
+        length: u64,
+        stream_options: SliceStreamingOptions,
+        c: TestConsumer<u8, (), u16>,
+    },
 }
 
 /// Panics if and only if the two stores do not exhibit equivalent behaviour upon executing the given `ops`.
@@ -79,8 +111,8 @@ pub async fn assert_store_equality<Store1, Store2>(
     store2: &mut Store2,
     ops: &[StoreOp],
 ) where
-    Store1: Store,
-    Store2: Store,
+    Store1: Store + PayloadPrefixStore,
+    Store2: Store + PayloadPrefixStore,
     Store1::InternalError: std::fmt::Debug,
     Store2::InternalError: std::fmt::Debug,
 {
@@ -654,6 +686,147 @@ pub async fn assert_store_equality<Store1, Store2>(
                     }
                 }
             }
+            StoreOp::LengthOfPayloadPrefix {
+                namespace,
+                subspace,
+                path,
+                payload,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+
+                match (
+                    store1
+                        .length_of_payload_prefix(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                    store2
+                        .length_of_payload_prefix(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called length_of_payload_prefix on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::GetPrefixStreamResumptionInfo {
+                namespace,
+                subspace,
+                path,
+                payload,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+
+                match (
+                    store1
+                        .prefix_stream_resumption_info(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                    store2
+                        .prefix_stream_resumption_info(&namespace_id, &key, payload_digest.clone())
+                        .await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called prefix_stream_resumption_info on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
+                }
+            }
+            StoreOp::GetVerifiableStream {
+                namespace,
+                subspace,
+                path,
+                payload,
+                start,
+                length,
+                stream_options,
+                c,
+            } => {
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let payload_digest = payload.clone().map(|payload| payload.digest());
+
+                let key = (subspace_id.clone(), path.clone());
+                let mut c1 = c.clone();
+                let mut c2 = c.clone();
+
+                match (
+                    store1
+                        .get_verifiable_stream(
+                            &namespace_id,
+                            &key,
+                            payload_digest.clone(),
+                            *start,
+                            *length,
+                            *stream_options,
+                            &mut c1,
+                        )
+                        .await,
+                    store2
+                        .get_verifiable_stream(
+                            &namespace_id,
+                            &key,
+                            payload_digest.clone(),
+                            *start,
+                            *length,
+                            *stream_options,
+                            &mut c2,
+                        )
+                        .await,
+                ) {
+                    (
+                        Err(GetVerifiableStreamError::NoSuchEntry),
+                        Err(GetVerifiableStreamError::NoSuchEntry),
+                    ) => { /* yay */ }
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
+                    }
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
+                    }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => {
+                        assert_eq!(
+                            yay1, yay2,
+                            "Called get_verifiable_stream on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                        );
+                        assert_eq!(
+                            c1.as_slice(),
+                            c2.as_slice(),
+                            "Called get_verifiable_stream, got two equal Ok returns, but the written verifiable stream data were not equal."
+                        );
+                    }
+                }
+            } // c: TestConsumer<u8, (), u16>,
+              // start: ChunkIndex,
+              // length: ChunkCount,
+              // stream_options: SliceStreamingOptions,
         }
     }
 
