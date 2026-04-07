@@ -373,7 +373,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entr
         hasher.write(payload.as_ref());
 
         let digest = hasher.finish().into();
-        // TODO: make this a fallible op instead of panicking
+        // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
         let length = u64::try_from(payload.as_ref().len()).expect("payload too long");
 
         self.payload_digest(digest).payload_length(length)
@@ -418,7 +418,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entr
                 Either::Left(_) => {}
                 Either::Right(_) => {
                     let payload_digest = hasher.finish().into();
-                    // TODO: make this a fallible op instead of panicking
+                    // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
                     let payload_length = u64::try_from(payload_len).expect("payload too long");
                     return Ok(self
                         .payload_digest(payload_digest)
