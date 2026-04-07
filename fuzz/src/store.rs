@@ -6,7 +6,7 @@ use willow25::{
     prelude::*,
     storage::{
         CreateEntryError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, StoreOrConsumerError,
+        InsertEntryWithPayloadError, PrefixStreamResumptionInfoError, StoreOrConsumerError,
     },
 };
 
@@ -741,6 +741,10 @@ pub async fn assert_store_equality<Store1, Store2>(
                         .prefix_stream_resumption_info(&namespace_id, &key, payload_digest.clone())
                         .await,
                 ) {
+                    (
+                        Err(PrefixStreamResumptionInfoError::NoSuchEntry),
+                        Err(PrefixStreamResumptionInfoError::NoSuchEntry),
+                    ) => { /* yay */ }
                     (Err(err1), Err(err2)) => {
                         panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
                     }
