@@ -36,26 +36,36 @@ use crate::{groupings::Coordinatelike, prelude::*};
 ///     .timestamp(12345)
 ///     .payload_digest("some_hash")
 ///     .payload_length(17)
-///     .build().unwrap();
+///     .build();
 ///
 /// assert_eq!(*entry.wdm_subspace_id(), "alfie");
 ///
-/// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+/// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
 /// assert!(newer.wdm_prunes(&entry));
 /// ```
 ///
 /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash, bon::Builder)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
-#[builder(state_mod(vis = "pub"))]
+#[builder(state_mod(vis = "pub"), on(_, overwritable))]
 pub struct Entry<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> {
     pub(crate) namespace_id: N,
     pub(crate) subspace_id: S,
     pub(crate) path: Path<MCL, MCC, MPL>,
+    #[builder(into)]
     pub(crate) timestamp: Timestamp,
     pub(crate) payload_length: u64,
     pub(crate) payload_digest: PD,
 }
+
+#[doc(hidden)]
+pub type BuilderComplete = entry_builder::SetPayloadLength<
+    entry_builder::SetPayloadDigest<
+        entry_builder::SetTimestamp<
+            entry_builder::SetPath<entry_builder::SetSubspaceId<entry_builder::SetNamespaceId>>,
+        >,
+    >,
+>;
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     Entry<MCL, MCC, MPL, N, S, PD>
@@ -91,7 +101,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     /// ```
     pub fn prefilled_builder<E>(
         source: &E,
-    ) -> EntryBuilder<MCL, MCC, MPL, N, S, PD, impl entry_builder::IsComplete>
+    ) -> EntryBuilder<MCL, MCC, MPL, N, S, PD, BuilderComplete>
     where
         E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
         N: Clone,
@@ -151,7 +161,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
     /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
@@ -340,10 +350,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entr
     ) -> Result<
         EntryBuilder<MCL, MCC, MPL, N, S, PD, entry_builder::SetTimestamp<State>>,
         HifitimeError,
-    >
-    where
-        State::Timestamp: entry_builder::IsUnset,
-    {
+    > {
         Timestamp::now().map(|ts| self.timestamp(ts))
     }
 
@@ -363,8 +370,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entr
         entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>,
     >
     where
-        State::PayloadLength: entry_builder::IsUnset,
-        State::PayloadDigest: entry_builder::IsUnset,
         Payload: AsRef<[u8]>,
         H: Default + Hasher<Digest>,
         Digest: Into<PD>,
@@ -398,8 +403,6 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entr
         P::Error,
     >
     where
-        State::PayloadLength: entry_builder::IsUnset,
-        State::PayloadDigest: entry_builder::IsUnset,
         P: BulkProducer<Item = u8, Final = ()>,
         H: Default + Hasher<Digest>,
         Digest: Into<PD>,

@@ -50,7 +50,7 @@ pub trait AuthorisationToken<const MCL: usize, const MCC: usize, const MPL: usiz
 ///     .timestamp(12345)
 ///     .payload_digest(Spades)
 ///     .payload_length(2)
-///     .build().unwrap();
+///     .build();
 ///
 /// let pae = PossiblyAuthorisedEntry {
 ///     entry: entry.clone(),
@@ -95,7 +95,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let pae1 = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
@@ -138,7 +138,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let pae = PossiblyAuthorisedEntry {
     ///     entry: entry.clone(),
@@ -219,7 +219,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, AT>
 ///     .timestamp(12345)
 ///     .payload_digest(Spades)
 ///     .payload_length(2)
-///     .build().unwrap();
+///     .build();
 ///
 /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
 /// assert_eq!(authed.authorisation_token(), &AlfieSignature);

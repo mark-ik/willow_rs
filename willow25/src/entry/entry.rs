@@ -5,7 +5,7 @@ use arbitrary::Arbitrary;
 
 use ufotofu::codec_prelude::*;
 
-use willow_data_model::{entry::entry_builder, prelude as wdm};
+use willow_data_model::prelude as wdm;
 
 use crate::prelude::*;
 
@@ -37,11 +37,11 @@ wrapper! {
     ///     .timestamp(12345)
     ///     .payload_digest([77; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*entry.subspace_id(), [1; 32].into());
     ///
-    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
     /// assert!(newer.prunes(&entry));
     /// ```
     ///
@@ -62,20 +62,21 @@ impl Entry {
     ///
     /// # Examples
     ///
-    /// ```
+    /// ```compile_fail
     /// use willow25::prelude::*;
     ///
     /// // Supplying incomplete data errors.
-    /// assert!(
-    ///     Entry::builder()
+    /// Entry::builder()
     ///     .path(path!(""))
     ///     .namespace_id([0; 32].into())
     ///     .subspace_id([1; 32].into())
     ///     .payload_digest([77; 32].into())
-    ///     // timestamp and payload_length are missing!
-    ///     .build().is_err()
-    /// );
+    ///     // fails to compile because timestamp and payload_length are missing!
+    ///     .build();
+    /// ```
     ///
+    /// ```
+    /// # use willow25::prelude::*;
     /// // Supplying all necessary data yields an entry.
     /// let entry = Entry::builder()
     ///     .namespace_id([0; 32].into())
@@ -84,7 +85,7 @@ impl Entry {
     ///     .timestamp(12345)
     ///     .payload_digest([77; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*entry.subspace_id(), [1; 32].into());
     /// ```
@@ -109,7 +110,7 @@ impl Entry {
     ///     .timestamp(12345)
     ///     .payload_digest([77; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*first_entry.payload_digest(), [77; 32].into());
     ///
@@ -117,11 +118,13 @@ impl Entry {
     ///     .timestamp(67890)
     ///     .payload_digest([78; 32].into())
     ///     .payload_length(4)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*second_entry.payload_digest(), [78; 32].into());
     /// ```
-    pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<impl entry_builder::IsComplete>
+    pub fn prefilled_builder<E>(
+        source: &E,
+    ) -> EntryBuilder<willow_data_model::entry::BuilderComplete>
     where
         E: Entrylike + ?Sized,
     {
@@ -142,7 +145,7 @@ impl Entry {
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let entry2 = Entry::from_entrylike(&entry1);
     /// assert_eq!(entry1, entry2);
@@ -173,7 +176,7 @@ impl Entry {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),

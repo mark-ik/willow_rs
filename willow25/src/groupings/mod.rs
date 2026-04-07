@@ -19,7 +19,7 @@
 //!     .timestamp(12345)
 //!     .payload_digest([77; 32].into())
 //!     .payload_length(17)
-//!     .build().unwrap();
+//!     .build();
 //!
 //! assert!(entry.is_in(&Range3d::full()));
 //! ```

@@ -463,11 +463,11 @@ impl PossiblyValidWriteCapability {
     ///     .path(path!(""))
     ///     .timestamp(12345)
     ///     .payload(b"hi")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let outer_entry = Entry::prefilled_builder(&included_entry)
     ///     .subspace_id(SubspaceId::from_bytes(&[18; 32]))
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert!(cap.includes(&included_entry));
     /// assert!(!cap.includes(&outer_entry));

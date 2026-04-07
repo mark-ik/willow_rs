@@ -34,7 +34,7 @@ use crate::WriteCapability;
 ///     .timestamp(12345)
 ///     .payload_digest(Spades)
 ///     .payload_length(2)
-///     .build().unwrap();
+///     .build();
 ///
 /// let cap = WriteCapability::<
 ///     4, 4, 4,
@@ -66,7 +66,7 @@ use crate::WriteCapability;
 ///     .timestamp(12345)
 ///     .payload_digest(Spades)
 ///     .payload_length(2)
-///     .build().unwrap();
+///     .build();
 ///
 /// let alfies_cap = WriteCapability::<
 ///     4, 4, 4,
@@ -212,7 +212,7 @@ impl<
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let alfies_cap = WriteCapability::<
     ///     4, 4, 4,

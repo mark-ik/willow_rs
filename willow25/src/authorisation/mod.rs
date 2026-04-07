@@ -78,7 +78,7 @@
 //!     .path(path!("/ideas"))
 //!     .timestamp(12345)
 //!     .payload(b"chocolate with mustard")
-//!     .build().unwrap();
+//!     .build();
 //!
 //! let authed = entry.into_authorised_entry(&cap, &secret);
 //! assert!(authed.is_ok());
