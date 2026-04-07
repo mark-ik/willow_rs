@@ -437,7 +437,7 @@ impl<const MCL: usize> Index<RangeToInclusive<usize>> for OwnedComponent<MCL> {
 /// assert_eq!(Component::<4>::new(b"too_long"), Err(InvalidComponentError));
 /// ```
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[display("length of a component exceeded the maximum component length")]
+#[display("component length exceeded maximum")]
 pub struct InvalidComponentError;
 
 pub(crate) struct ComponentFmtHelper<'a, T> {

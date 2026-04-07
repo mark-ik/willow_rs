@@ -221,7 +221,7 @@ impl crate::storage::store::Store for MemoryStore {
         for forget_this in entries_to_forget {
             self.forget_entry(namespace_id, &forget_this, None)
                 .await
-                .expect("cannot fail when expected_digest is None");
+                .expect("cannot fail when `expected_digest` is `None`");
         }
 
         Ok(())

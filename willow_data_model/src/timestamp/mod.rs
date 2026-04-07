@@ -24,7 +24,7 @@ use order_theory::{
 /// # #[cfg(feature = "std")] {
 /// use willow_data_model::prelude::*;
 ///
-/// let now = Timestamp::now().expect("The standard library should provide a valid timestamp");
+/// let now = Timestamp::now().expect("`std` should provide a valid timestamp");
 /// let three_days_later = now + 3.days();
 /// assert!(three_days_later > now);
 /// # }
@@ -113,7 +113,7 @@ impl Add<Duration> for Timestamp {
     fn add(self, rhs: Duration) -> Self::Output {
         (Duration::from(self) + rhs)
             .try_into()
-            .expect("Timestamp overflow!")
+            .expect("timestamp overflow")
     }
 }
 
@@ -143,7 +143,7 @@ impl Sub<Duration> for Timestamp {
     fn sub(self, rhs: Duration) -> Self::Output {
         (Duration::from(self) - rhs)
             .try_into()
-            .expect("Timestamp overflow!")
+            .expect("timestamp overflow")
     }
 }
 

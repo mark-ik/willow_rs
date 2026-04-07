@@ -73,10 +73,10 @@ pub mod private;
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathFromComponentsError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
-    #[display("total length of a path in bytes exceeded maximum path length")]
+    #[display("total path length exceeded maximum")]
     PathTooLong,
     /// The [`Path`] would have had more [`Component`] than the [max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count).
-    #[display("number of components of a path exceeded the maximum component count")]
+    #[display("number of components exceeded maximum")]
     TooManyComponents,
 }
 
@@ -93,13 +93,13 @@ pub enum PathFromComponentsError {
 #[derive(Debug, Display, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
-    #[display("total length of a path in bytes exceeded the maximum path length")]
+    #[display("total path length exceeded maximum")]
     PathTooLong,
     /// The [`Path`] would have had more [`Component`] than the [max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count).
-    #[display("number of components of a path exceeded the maximum component count")]
+    #[display("number of components exceeded maximum")]
     TooManyComponents,
     /// The [`Path`] would have contained a [`Component`] of length greater than the [max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)
-    #[display("length of a component exceeded the maximum component length")]
+    #[display("length of a component exceeded maximum")]
     ComponentTooLong,
 }
 
@@ -188,7 +188,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     pub fn new() -> Self {
         PathBuilder::new(0, 0)
-            .expect("The empty path is legal for every choice of of MCL, MCC, and MPL.")
+            .expect("empty path is legal for every choice of of MCL, MCC, and MPL")
             .build()
     }
 

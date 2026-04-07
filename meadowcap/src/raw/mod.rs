@@ -3,6 +3,7 @@
 //! In particular, this module allows working with capabilities that are not guaranteed to be [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
 use core::hash::Hash;
 
+use derive_more::{Display, Error};
 use signature::Verifier;
 
 #[cfg(feature = "dev")]
@@ -177,7 +178,7 @@ where
 
     pollster::block_on(async {
         user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
-                        .expect("user_key.len_of_encoding() should have been accurate, so the slice should have been sufficiently large.");
+                        .expect("`user_key.len_of_encoding()` should have been accurate, so the slice should have been sufficiently large");
     });
 
     data_to_sign.into_boxed_slice()
@@ -204,17 +205,10 @@ pub struct Delegation<
 }
 
 /// An error indicating that an operation would create an invalid capability.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, Display, Error, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[display("operation would create invalid capability")]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct InvalidCapability;
-
-impl core::fmt::Display for InvalidCapability {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("An operation would have created an invalid capability.")
-    }
-}
-
-impl core::error::Error for InvalidCapability {}
 
 /// Our internal representation of a capability that must not necessarily be valid.
 ///
