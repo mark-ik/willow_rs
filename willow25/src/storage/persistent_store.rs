@@ -955,7 +955,7 @@ impl Store for PersistentStore {
         let store = self.rc.read().await;
 
         let namespace_keyspace = store
-            .namespace_keyspace(&namespace_id)
+            .namespace_keyspace(namespace_id)
             .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
 
         let new_iter = namespace_keyspace.range(range_start_key..=range_end_key);
@@ -1242,11 +1242,13 @@ async fn payload_key(
 
     root.push(subspace_component);
 
-    let encoded_bytes_vec = path.new_vec_storing_encoding().await;
+    let encoded_path_bytes = path.new_vec_storing_encoding().await;
+
+    let path_digest = PayloadDigest::from_payload(encoded_path_bytes);
 
     let path_component = base32::encode(
         base32::Alphabet::Rfc4648 { padding: false },
-        &encoded_bytes_vec,
+        path_digest.as_bytes(),
     );
 
     root.push(path_component);
