@@ -20,7 +20,7 @@
 //!     .timestamp(12345)
 //!     .payload_digest("some_hash")
 //!     .payload_length(17)
-//!     .build().unwrap();
+//!     .build();
 //!
 //! assert!(entry.wdm_is_in(&Range3d::full()));
 //! # }

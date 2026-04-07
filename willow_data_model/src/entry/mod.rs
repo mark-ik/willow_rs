@@ -14,11 +14,11 @@
 //!     .timestamp(12345)
 //!     .payload_digest("some_hash")
 //!     .payload_length(17)
-//!     .build().unwrap();
+//!     .build();
 //!
 //! assert_eq!(*entry.wdm_subspace_id(), "alfie");
 //!
-//! let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+//! let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
 //! assert!(newer.wdm_prunes(&entry));
 //! ```
 
@@ -28,6 +28,3 @@ pub use entry::*;
 
 mod entrylike;
 pub use entrylike::*;
-
-mod builder;
-pub use builder::*;

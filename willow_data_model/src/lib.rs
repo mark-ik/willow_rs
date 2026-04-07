@@ -35,7 +35,7 @@ pub mod test_parameters;
 /// The prelude may grow over time.
 pub mod prelude {
     pub use super::authorisation::*;
-    pub use super::entry::{Entry, EntryBuilder, EntryBuilderError, Entrylike, EntrylikeExt};
+    pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt};
     pub use super::groupings::*;
     pub use super::paths::{
         Component, InvalidComponentError, OwnedComponent, Path, PathBuilder, PathError,

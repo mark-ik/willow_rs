@@ -6,6 +6,7 @@ resolver = "2"
 
 [workspace.dependencies]
 derive_more = { version = "2.1.1", default-features = false }
+bon = { version = "3.9.1", default-features = false }
 
 [workspace.lints.clippy]
 type_complexity = "allow"

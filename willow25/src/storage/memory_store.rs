@@ -64,8 +64,7 @@ impl MemoryStore {
             .path(data.path().clone())
             .timestamp(data.wdm_timestamp())
             .payload(&payload)
-            .build()
-            .unwrap();
+            .build();
 
         let entry = entry
             .into_authorised_entry(ingredients.capability(), ingredients.keypair())
@@ -283,8 +282,7 @@ impl crate::storage::store::Store for MemoryStore {
                     .timestamp(found.timestamp)
                     .payload_length(found.payload_length)
                     .payload_digest(found.payload_digest.clone())
-                    .build()
-                    .unwrap();
+                    .build();
 
                 // SAFETY: we checked authorisation upon insertion.
                 let authed = unsafe {
@@ -339,8 +337,7 @@ impl crate::storage::store::Store for MemoryStore {
                                 .timestamp(entry.timestamp)
                                 .payload_length(entry.payload_length)
                                 .payload_digest(entry.payload_digest.clone())
-                                .build()
-                                .unwrap();
+                                .build();
 
                             // SAFETY: we checked authorisation upon insertion.
                             let authed = unsafe {
@@ -371,8 +368,7 @@ impl crate::storage::store::Store for MemoryStore {
                                     .timestamp(entry.timestamp)
                                     .payload_length(entry.payload_length)
                                     .payload_digest(entry.payload_digest.clone())
-                                    .build()
-                                    .unwrap();
+                                    .build();
 
                                 // SAFETY: we checked authorisation upon insertion.
                                 let authed = unsafe {

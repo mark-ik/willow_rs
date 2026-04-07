@@ -102,8 +102,7 @@ where
             .path(data.wdm_path().clone())
             .timestamp(data.wdm_timestamp())
             .payload::<_, H, PD>(&payload)
-            .build()
-            .unwrap();
+            .build();
 
         let entry = entry
             .into_authorised_entry(ingredients)
@@ -535,8 +534,7 @@ where
                     .timestamp(found.timestamp)
                     .payload_length(found.payload_length)
                     .payload_digest(found.payload_digest.clone())
-                    .build()
-                    .unwrap();
+                    .build();
 
                 // SAFETY: we checked authorisation upon insertion.
                 let authed = unsafe {
@@ -594,8 +592,7 @@ where
                                 .timestamp(entry.timestamp)
                                 .payload_length(entry.payload_length)
                                 .payload_digest(entry.payload_digest.clone())
-                                .build()
-                                .unwrap();
+                                .build();
 
                             // SAFETY: we checked authorisation upon insertion.
                             let authed = unsafe {
@@ -626,8 +623,7 @@ where
                                     .timestamp(entry.timestamp)
                                     .payload_length(entry.payload_length)
                                     .payload_digest(entry.payload_digest.clone())
-                                    .build()
-                                    .unwrap();
+                                    .build();
 
                                 // SAFETY: we checked authorisation upon insertion.
                                 let authed = unsafe {
