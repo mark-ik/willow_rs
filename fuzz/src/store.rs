@@ -823,10 +823,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         );
                     }
                 }
-            } // c: TestConsumer<u8, (), u16>,
-              // start: ChunkIndex,
-              // length: ChunkCount,
-              // stream_options: SliceStreamingOptions,
+            }
         }
     }
 }
