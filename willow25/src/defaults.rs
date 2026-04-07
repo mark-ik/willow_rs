@@ -155,5 +155,4 @@ pub fn default_entry() -> Entry {
         .timestamp(0)
         .default_payload()
         .build()
-        .expect("default entry should be valid")
 }

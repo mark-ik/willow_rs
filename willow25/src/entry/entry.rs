@@ -5,7 +5,7 @@ use arbitrary::Arbitrary;
 
 use ufotofu::codec_prelude::*;
 
-use willow_data_model::prelude as wdm;
+use willow_data_model::{entry::entry_builder, prelude as wdm};
 
 use crate::prelude::*;
 
@@ -121,7 +121,7 @@ impl Entry {
     ///
     /// assert_eq!(*second_entry.payload_digest(), [78; 32].into());
     /// ```
-    pub fn prefilled_builder<E>(source: &E) -> EntryBuilder
+    pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<impl entry_builder::IsComplete>
     where
         E: Entrylike + ?Sized,
     {
@@ -152,7 +152,7 @@ impl Entry {
     where
         E: Entrylike + ?Sized,
     {
-        Self::prefilled_builder(entrylike_to_clone).build().unwrap()
+        Self::prefilled_builder(entrylike_to_clone).build()
     }
 
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
