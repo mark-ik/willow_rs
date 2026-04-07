@@ -15,7 +15,7 @@
 //!     .namespace_id([0; 32].into())
 //!     .subspace_id([1; 32].into())
 //!     .path(path!("/vacation/plan"))
-//!     .now().expect("The std library should be able to give the current time")
+//!     .now().expect("`std` should be able to give the current time")
 //!     .payload(b"See many sights!")
 //!     .build().unwrap();
 //!

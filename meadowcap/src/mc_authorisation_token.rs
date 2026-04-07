@@ -5,6 +5,7 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use derive_more::{Display, Error};
 use signature::{Keypair, Signer, Verifier};
 
 use ufotofu::codec_prelude::*;
@@ -562,17 +563,10 @@ where
 }
 
 /// An error indicating that a [`McAuthorisationToken`] does not grant write permission for some given entry.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, Display, Error, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[display("entry paired with invalid `AuthorisationToken`")]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct DoesNotAuthorise;
-
-impl core::fmt::Display for DoesNotAuthorise {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("An entry was paired with an invalid AuthorisationToken.")
-    }
-}
-
-impl core::error::Error for DoesNotAuthorise {}
 
 /// A pair of a prior [`AuthorisedEntry`] and [`Entry`], used to encoded and decode [`McAuthorisationToken`]s privately.
 #[derive(PartialEq, Clone, Debug)]
@@ -691,7 +685,7 @@ impl<
     }
 }
 
-#[cfg(feature= "dev")]
+#[cfg(feature = "dev")]
 impl<
     'a,
     const MCL: usize,

@@ -196,7 +196,7 @@ impl Entry {
                 self,
                 authorisation_token,
         )
-            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+            .into_authorised_entry().expect("`AuthorisationToken::new_for_entry` must produce an authorisation token that authorises the entry"))
     }
 }
 

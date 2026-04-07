@@ -5,6 +5,7 @@
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 use compact_u64::{cu64_decode, cu64_encode, write_tag};
+use derive_more::{Display, Error};
 use ufotofu::ProducerExt;
 
 use crate::entry::Entry;
@@ -174,16 +175,9 @@ pub struct PrivateAreaContext<const MCL: usize, const MCC: usize, const MPL: usi
 }
 
 /// An error arising from trying to construct an invalid [`PrivateAreaContext`].
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Display, Clone, Copy, Error)]
+#[display("area is not almost included")]
 pub struct AreaNotAlmostIncludedError;
-
-impl Display for AreaNotAlmostIncludedError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), fmt::Error> {
-        Display::fmt("AreaNotAlmostIncludedError", f)
-    }
-}
-
-impl Error for AreaNotAlmostIncludedError {}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S>
     PrivateAreaContext<MCL, MCC, MPL, N, S>

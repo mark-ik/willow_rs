@@ -26,6 +26,7 @@ hifitime = { version = "4.2.2", default-features = false }
 ufotofu = "0.8.8"
 compact_u64 = "0.3.0"
 frugal_async = "0.1.0"
+derive_more = { workspace = true, features = ["display", "error"] }
 
 # Dependencies when enabling the `dev` feature:
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }
