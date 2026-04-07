@@ -5,6 +5,7 @@ use core::ops::{
 use core::{borrow::Borrow, fmt, ops::Deref};
 
 use bytes::Bytes;
+use derive_more::{Display, Error};
 
 /// A slice of a [Path Component](https://willowprotocol.org/specs/data-model/index.html#Component).
 ///
@@ -427,8 +428,6 @@ impl<const MCL: usize> Index<RangeToInclusive<usize>> for OwnedComponent<MCL> {
         unsafe { Component::new_unchecked(&self.0[index]) }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 /// An error arising from trying to construct a [`Component`] of length strictly greater than the `MCL` ([max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)).
 ///
 /// #### Example
@@ -437,18 +436,9 @@ impl<const MCL: usize> Index<RangeToInclusive<usize>> for OwnedComponent<MCL> {
 /// use willow_data_model::prelude::*;
 /// assert_eq!(Component::<4>::new(b"too_long"), Err(InvalidComponentError));
 /// ```
+#[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[display("length of a component exceeded the maximum component length")]
 pub struct InvalidComponentError;
-
-impl core::fmt::Display for InvalidComponentError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "Length of a component exceeded the maximum component length"
-        )
-    }
-}
-
-impl core::error::Error for InvalidComponentError {}
 
 pub(crate) struct ComponentFmtHelper<'a, T> {
     component: &'a T,

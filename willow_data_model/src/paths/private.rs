@@ -4,6 +4,7 @@ use crate::paths::{Path, path_extends_path};
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 use compact_u64::{cu64_decode_standalone, cu64_encode_standalone};
+use derive_more::{Display, Error};
 use ufotofu::{
     codec::{Blame, DecodeError},
     codec_prelude::RelativeDecodable,
@@ -20,16 +21,9 @@ pub struct PrivatePathContext<const MCL: usize, const MCC: usize, const MPL: usi
 }
 
 /// An error arising from trying to construct an invalid [`PrivatePathContext`]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Display, Error, Clone, Copy)]
+#[display("private and relative paths are not related")]
 pub struct ComponentsNotRelatedError;
-
-impl core::fmt::Display for ComponentsNotRelatedError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        core::fmt::Display::fmt("ComponentsNotRelatedError", f)
-    }
-}
-
-impl core::error::Error for ComponentsNotRelatedError {}
 
 impl<const MCL: usize, const MCC: usize, const MPL: usize> PrivatePathContext<MCL, MCC, MPL> {
     /// Returns a new [`PrivatePathContext`] with the given private and relative paths.

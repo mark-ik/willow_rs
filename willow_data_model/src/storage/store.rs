@@ -1,6 +1,7 @@
 use core::{fmt::Debug, ops::RangeBounds};
 
 use anyhash::Hasher;
+use derive_more::{Display, Error};
 use ufotofu::prelude::*;
 
 use crate::prelude::*;
@@ -152,24 +153,30 @@ pub enum NondestructiveInsert<const MCL: usize, const MCC: usize, const MPL: usi
 }
 
 /// The errors that can be encountered when producing a payload.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
+#[derive(Debug, Display, Error, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
 pub enum PayloadProducerError<StoreError> {
     /// The store implementation encountered an internal error.
+    #[display("store error")]
     StoreError(StoreError),
     /// The entry payload has been pruned or was forgotten.
+    #[display("payload was removed")]
     PayloadWasRemoved,
 }
 
 /// The errors that can be encountered when creating an entry (from a producer emitting the payload).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
+#[derive(Debug, Display, Error, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Copy)]
 pub enum CreateEntryError<StoreError, ProducerError, AuthorisationTokenError> {
     /// The store implementation encountered an internal error.
+    #[display("store error")]
     StoreError(StoreError),
     /// The payload producer produced a different number of bytes than the claimed length.
+    #[display("incorrect payload length")]
     IncorrectPayloadLength,
     /// The payload producer emitted an error.
+    #[display("producer error")]
     ProducerError(ProducerError),
     /// Could not create an authorisation token for the created entry.
+    #[display("authorisation token error")]
     AuthorisationTokenError(AuthorisationTokenError),
 }
 
