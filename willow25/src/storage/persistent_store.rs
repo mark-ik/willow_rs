@@ -245,6 +245,12 @@ impl InnerPersistentStore_ {
     where
         K: Keylike,
     {
+        println!(
+            "entered load_payload, ns: {namespace_id:?}, ss: {:?}, path: {:?}",
+            key.subspace_id(),
+            key.path()
+        );
+
         let payload_key = payload_key(
             self.payload_dir.clone(),
             namespace_id,
@@ -252,6 +258,8 @@ impl InnerPersistentStore_ {
             key.path(),
         )
         .await;
+
+        println!("key {payload_key:?}");
 
         SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
             .await
@@ -436,6 +444,9 @@ impl Store for PersistentStore {
 
         let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
 
+        println!("entered create_entry_nondestructive");
+        println!("key {key:?}");
+
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
             key,
@@ -501,6 +512,8 @@ impl Store for PersistentStore {
 
         payload_store.flush().await?;
         batch.commit()?;
+
+        println!("flushed and comitted");
 
         Ok(NondestructiveInsert::Success(authed_entry))
     }
@@ -1194,27 +1207,33 @@ impl PayloadPrefixStore for PersistentStore {
             .await
             .map_err(GetVerifiableStreamError::StoreError)?;
 
-        if let Some(mut store) = maybe_slice_store {
-            if let Some(expected) = expected_digest
-                && PayloadDigest(store.metadata().digest().into()) != expected
-            {
-                return Err(GetVerifiableStreamError::NoSuchEntry);
+        println!("maybe_slice_store {maybe_slice_store:?}");
+
+        match maybe_slice_store {
+            Some(mut store) => {
+                println!("blblbl");
+                if let Some(expected) = expected_digest
+                    && PayloadDigest(store.metadata().digest().into()) != expected
+                {
+                    return Err(GetVerifiableStreamError::NoSuchEntry);
+                }
+
+                store
+                    .get_verifiable_stream(c, start, length, stream_options)
+                    .await
+                    .map_err(|err| match err {
+                        EmitSliceStreamError::ConsumerError(err) => {
+                            GetVerifiableStreamError::ConsumerError(err)
+                        }
+                        EmitSliceStreamError::StorageBackendError(err) => {
+                            GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(
+                                err,
+                            ))
+                        }
+                    })
             }
-
-            store
-                .get_verifiable_stream(c, start, length, stream_options)
-                .await
-                .map_err(|err| match err {
-                    EmitSliceStreamError::ConsumerError(err) => {
-                        GetVerifiableStreamError::ConsumerError(err)
-                    }
-                    EmitSliceStreamError::StorageBackendError(err) => {
-                        GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(err))
-                    }
-                })?;
+            None => Err(GetVerifiableStreamError::NoSuchEntry),
         }
-
-        Err(GetVerifiableStreamError::NoSuchEntry)
     }
 }
 
@@ -1368,4 +1387,98 @@ async fn encode_subspace_path_key(
     let mut vec = Vec::from(subspace_id.to_bytes());
     vec.append(&mut path_bytes_vec);
     vec
+}
+
+#[cfg(test)]
+mod test {
+
+    use std::fs::remove_dir_all;
+
+    use ed25519_dalek::SigningKey;
+    use tempfile::NamedTempFile;
+
+    use ufotofu::producer::clone_from_slice;
+
+    use super::*;
+    use crate::prelude::*;
+
+    pub static FAMILY_SK: [u8; 32] = [10; 32];
+    pub static FAMILY_PK: [u8; NAMESPACE_ID_WIDTH] = [
+        67, 167, 46, 113, 68, 1, 118, 45, 246, 107, 104, 194, 109, 251, 223, 38, 130, 170, 236,
+        159, 36, 116, 236, 164, 97, 62, 66, 74, 15, 186, 253, 60,
+    ];
+
+    pub static ALFIE_SK: [u8; 32] = [1; 32];
+    pub static ALFIE_PK: [u8; SUBSPACE_ID_WIDTH] = [
+        138, 136, 227, 221, 116, 9, 241, 149, 253, 82, 219, 45, 60, 186, 93, 114, 202, 103, 9, 191,
+        29, 148, 18, 27, 243, 116, 136, 1, 180, 15, 111, 92,
+    ];
+
+    fn write_cap(
+        namespace: &NamespaceId,
+        namespace_secret: &NamespaceSecret,
+        subspace_id: &SubspaceId,
+    ) -> WriteCapability {
+        if namespace.is_communal() {
+            WriteCapability::new_communal(namespace.clone(), subspace_id.clone())
+        } else {
+            WriteCapability::new_owned(namespace_secret, subspace_id.clone())
+        }
+    }
+
+    #[test]
+    fn regression_test_000() {
+        pollster::block_on(async {
+            let _ = remove_dir_all("./test000_store/");
+
+            let mut store = PersistentStore::new("./test000_store/").unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path = path!("");
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            let nd_insert = store
+                .create_entry_nondestructive(
+                    &namespace_id,
+                    &subspace_id,
+                    &path,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+            println!("nd_insert {nd_insert:?}");
+
+            let mut c_arr = [17u8; 5];
+            let mut c = (&mut c_arr).into_consumer();
+
+            let ver_stream = store
+                .get_verifiable_stream(
+                    &namespace_id,
+                    &(subspace_id.clone(), path.clone()),
+                    None,
+                    0,
+                    0,
+                    SliceStreamingOptions::default(),
+                    &mut c,
+                )
+                .await;
+            println!("ver_stream {ver_stream:?}");
+
+            let _ = remove_dir_all("./test000_store/");
+        });
+    }
 }
