@@ -3,7 +3,7 @@ use bab_rs::generic::storage::units::{ByteCount, ByteIndex};
 use derive_more::{Display, Error};
 use ufotofu::prelude::*;
 
-/// The most basic trait describing storage for [`Entry`](Entries).
+/// The most basic trait describing storage for [`Entries`](Entry).
 ///
 /// A `Store` is a collection of entries such that none of them [prefix-prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) each other.
 ///

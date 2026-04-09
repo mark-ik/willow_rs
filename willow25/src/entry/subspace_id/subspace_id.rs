@@ -20,10 +20,10 @@ use crate::prelude::*;
 
 /// The width of a [`SubspaceId`] in bytes: 32.
 ///
-/// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
+/// [Specification](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model)
 pub const SUBSPACE_ID_WIDTH: usize = 32;
 
-/// The type of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+/// The type of [SubspaceIds](https://willowprotocol.org/specs/data-model/index.html#SubspaceId) used by [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model).
 ///
 /// Subspaces group Willow data within the same [namespace](`NamespaceId`) into independent collections — entries with nonequal subspace ids cannot overwrite each other. Subspaces further play a role in access control for Willow: subspace ids are public keys of a [digital signature system](https://ed25519.cr.yp.to/), and knowledge of the corresponding secret key allow you to issue write entries to a subspace, and to delegate access to other users — see the [`meadowcap`] module for more details.
 ///

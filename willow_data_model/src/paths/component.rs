@@ -9,7 +9,7 @@ use derive_more::{Display, Error};
 
 /// A slice of a [Path Component](https://willowprotocol.org/specs/data-model/index.html#Component).
 ///
-/// This type statically enforces a [**m**ax\_**c**omponent\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_component_length) of `MCL`. Otherwise, it is basically a regular `[u8]`.
+/// This type statically enforces a [max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length) of `MCL`. Otherwise, it is basically a regular `[u8]`.
 ///
 /// This is an *unsized* type, meaning that it must always be used behind a pointer like `&` or [`Box`](std::boxed::Box).
 #[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]

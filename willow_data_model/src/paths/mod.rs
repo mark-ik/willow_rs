@@ -4,9 +4,9 @@
 //!
 //! The [`Path`] struct is generic over three const generic parameters, corresponding to the Willow parameters which limit the size of paths:
 //!
-//! - the `MCL` parameter gives the ([**m**ax\_**c**omponent\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_component_length)),
-//! - the `MCC` parameter gives the ([**m**ax\_**c**omponent\_**c**ount](https://willowprotocol.org/specs/data-model/index.html#max_component_count)), and
-//! - the `MPL` parameter gives the ([**m**ax\_**p**ath\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_path_length)).
+//! - the `MCL` parameter gives the ([max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)),
+//! - the `MCC` parameter gives the ([max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count)), and
+//! - the `MPL` parameter gives the ([max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length)).
 //!
 //! All (safely created) [`Paths`](Path)respect those parameters. The functions in this module return [`PathErrors`](PathError) or [`PathFromComponentsErrors`](PathFromComponentsError) when those invariants would be violated.
 //!
@@ -122,9 +122,9 @@ impl From<InvalidComponentError> for PathError {
 ///
 /// A Willow Path is any sequence of bytestrings — called [Components](https://willowprotocol.org/specs/data-model/index.html#Component) — fulfilling certain constraints:
 ///
-/// - each [`Component`] has a length of at most `MCL` ([**m**ax\_**c**omponent\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_component_length)),
-/// - each [`Path`] has at most `MCC` ([**m**ax\_**c**omponent\_**c**ount](https://willowprotocol.org/specs/data-model/index.html#max_component_count)) components, and
-/// - the total size in bytes of all [`Component`]s is at most `MPL` ([**m**ax\_**p**ath\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_path_length)).
+/// - each [`Component`] has a length of at most `MCL` ([max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)),
+/// - each [`Path`] has at most `MCC` ([max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count)) components, and
+/// - the total size in bytes of all [`Component`]s is at most `MPL` ([max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length)).
 ///
 /// This type statically enforces these invariants for all (safely) created instances.
 ///

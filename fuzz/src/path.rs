@@ -14,11 +14,9 @@ use willow_data_model::prelude::*;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PathComponentBox<const MCL: usize>(Box<[u8]>);
 
-/// An implementation of [`PathComponent`] for [`PathComponentBox`].
-///
 /// ## Type parameters
 ///
-/// - `MCL`: A [`usize`] used as [`PathComponent::MAX_COMPONENT_LENGTH`].
+/// - `MCL`: A [`usize`] used as `Self::MAX_COMPONENT_LENGTH`.
 impl<const MCL: usize> PathComponentBox<MCL> {
     const MAX_COMPONENT_LENGTH: usize = MCL;
 
@@ -35,7 +33,7 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         self.0.len()
     }
 
-    /// Construct a new [`PathComponent`] from the concatenation of `head` and the `tail`, or return a [`InvalidComponentError`] if the resulting component would be longer than [`PathComponent::MAX_COMPONENT_LENGTH`].
+    /// Construct a new [`PathComponentBox`] from the concatenation of `head` and the `tail`, or return a [`InvalidComponentError`] if the resulting component would be longer than `Self::MAX_COMPONENT_LENGTH`.
     ///
     /// This operation occurs when computing prefix successors, and the default implementation needs to perform an allocation. Implementers of this trait can override this with something more efficient if possible.
     pub fn new_with_tail(head: &[u8], tail: u8) -> Result<Self, InvalidComponentError> {
@@ -46,7 +44,7 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         Self::new(&vec)
     }
 
-    /// Return a new [`PathComponent`] which corresponds to the empty string.
+    /// Return a new [`PathComponentBox`] which corresponds to the empty string.
     pub fn new_empty() -> Self {
         Self::new(&[]).unwrap()
     }
@@ -164,8 +162,8 @@ impl<'a, const MCL: usize> Arbitrary<'a> for PathComponentBox<MCL> {
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-/// A cheaply cloneable [`Path`] using a `Rc<[PathComponentBox]>`.
-/// While cloning is cheap, operations which return modified forms of the path (e.g. [`Path::append`]) are not, as they have to clone and adjust the contents of the underlying [`Rc`].
+/// A cheaply cloneable path using a `Rc<[PathComponentBox]>`.
+/// While cloning is cheap, operations which return modified forms of the path (e.g. append_component) are not, as they have to clone and adjust the contents of the underlying [`Rc`].
 pub struct PathRc<const MCL: usize, const MCC: usize, const MPL: usize>(
     Rc<[PathComponentBox<MCL>]>,
 );
@@ -397,7 +395,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
     pub fn components(
         &self,
     ) -> impl DoubleEndedIterator<Item = &PathComponentBox<MCL>>
-           + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
+    + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
         self.0.iter()
     }
 
@@ -405,7 +403,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         &self,
         i: usize,
     ) -> impl DoubleEndedIterator<Item = &PathComponentBox<MCL>>
-           + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
+    + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
         self.components().skip(i)
     }
 
@@ -944,10 +942,12 @@ pub fn assert_isomorphic_paths<const MCL: usize, const MCC: usize, const MPL: us
     assert!(p1.component(p1.component_count()).is_none());
     assert!(p1.owned_component(p1.component_count()).is_none());
 
-    assert!(ctrl1
-        .components()
-        .map(|comp| comp.as_ref())
-        .eq(p1.components().map(|comp| comp.as_ref())));
+    assert!(
+        ctrl1
+            .components()
+            .map(|comp| comp.as_ref())
+            .eq(p1.components().map(|comp| comp.as_ref()))
+    );
 
     for i in 0..=ctrl1.component_count() {
         assert_eq!(
@@ -961,12 +961,14 @@ pub fn assert_isomorphic_paths<const MCL: usize, const MCC: usize, const MPL: us
             .eq(p1.suffix_components(i).map(|comp| comp.as_ref()));
     }
 
-    assert!(ctrl1
-        .components()
-        .map(|comp| Box::<[u8]>::from(comp.as_ref()))
-        .eq(p1
-            .owned_components()
-            .map(|comp| Box::<[u8]>::from(comp.as_ref()))));
+    assert!(
+        ctrl1
+            .components()
+            .map(|comp| Box::<[u8]>::from(comp.as_ref()))
+            .eq(p1
+                .owned_components()
+                .map(|comp| Box::<[u8]>::from(comp.as_ref())))
+    );
 
     for i in 0..=ctrl1.component_count() {
         assert_eq!(

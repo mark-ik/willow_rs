@@ -551,7 +551,7 @@ impl DecodableCanonic for WriteCapability {
 }
 
 wrapper! {
-    /// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapabilities`] privately.
+    /// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapability`] values privately.
     #[derive(Clone, PartialEq, Debug)]
     #[cfg_attr(feature = "dev", derive(Arbitrary))]
     PriorCapEntryPair; meadowcap::PriorCapEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest>

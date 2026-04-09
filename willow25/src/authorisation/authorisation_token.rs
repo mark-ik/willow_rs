@@ -343,6 +343,8 @@ impl McIngredients {
 // This is to avoid incompatibilities of our wrapper types and use of their internal types with the rust compiler.
 
 /// A pair of a prior [`AuthorisedEntry`] and [`Entry`], used to encoded and decode [`McAuthorisationToken`]s privately.
+/// 
+/// [`McAuthorisationToken`]: meadowcap::McAuthorisationToken
 #[derive(PartialEq, Clone, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PriorAuthedEntryEntryPair {

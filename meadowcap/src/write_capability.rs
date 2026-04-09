@@ -870,7 +870,7 @@ where
     }
 }
 
-/// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapabilities`] privately.
+/// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapability`] values privately.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PriorCapEntryPair<
     const MCL: usize,
