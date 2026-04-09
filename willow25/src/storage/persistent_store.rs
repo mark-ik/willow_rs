@@ -7,7 +7,6 @@ use crate::storage::AppendToPayloadPrefixError;
 use crate::storage::CreateEntryError;
 use crate::storage::GetPayloadSliceError;
 use crate::storage::GetVerifiableStreamError;
-use crate::storage::InsertEntryWithPayloadError;
 use crate::storage::InternalOrNoSuchEntryError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
@@ -24,7 +23,7 @@ use bab_rs::{
     CHUNK_SIZE,
     generic::storage::{
         backend_filesystem::{FileBackend, KeyState},
-        storage_backend::{InitialiseBackendError, WriteToConsumerError},
+        storage_backend::WriteToConsumerError,
         verifiable_streaming::{
             EmitSliceStreamError, IngestSliceStreamError, SliceStreamingOptions,
         },
@@ -264,41 +263,32 @@ impl InnerPersistentStore_ {
     }
 }
 
-impl<ProducerError> From<FjallError> for CreateEntryError<PersistentStoreError, ProducerError> {
+impl From<FjallError> for CreateEntryError<PersistentStoreError> {
     fn from(value: FjallError) -> Self {
         CreateEntryError::StoreError(PersistentStoreError::Fjall(value))
     }
 }
 
-impl<ProducerError> From<OperationsError<std::io::Error>>
-    for CreateEntryError<PersistentStoreError, ProducerError>
-{
+impl From<OperationsError<std::io::Error>> for CreateEntryError<PersistentStoreError> {
     fn from(value: OperationsError<std::io::Error>) -> Self {
         CreateEntryError::StoreError(PersistentStoreError::Filesystem(value))
+    }
+}
+
+impl From<std::io::Error> for CreateEntryError<PersistentStoreError> {
+    fn from(value: std::io::Error) -> Self {
+        CreateEntryError::StoreError(PersistentStoreError::Filesystem(
+            OperationsError::Internal {
+                err: value,
+                is_fatal: true,
+            },
+        ))
     }
 }
 
 impl From<FjallError> for PersistentStoreError {
     fn from(value: FjallError) -> Self {
         PersistentStoreError::Fjall(value)
-    }
-}
-
-impl<ProducerError> From<InitialiseBackendError<std::io::Error, (), ProducerError>>
-    for CreateEntryError<PersistentStoreError, ProducerError>
-{
-    fn from(value: InitialiseBackendError<std::io::Error, (), ProducerError>) -> Self {
-        match value {
-            InitialiseBackendError::StorageError(operations_error) => {
-                CreateEntryError::StoreError(PersistentStoreError::Filesystem(operations_error))
-            }
-            InitialiseBackendError::InsufficientNumberOfBytesError(produce_at_least_error) => {
-                match produce_at_least_error.reason {
-                    Ok(_fin) => CreateEntryError::IncorrectPayloadLength,
-                    Err(err) => CreateEntryError::ProducerError(err),
-                }
-            }
-        }
     }
 }
 
@@ -324,9 +314,9 @@ impl Store for PersistentStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError, P::Error>>
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError>>
     where
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -424,9 +414,9 @@ impl Store for PersistentStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError, P::Error>>
+    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError>>
     where
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         // Produce a payload digest.
 
@@ -589,25 +579,21 @@ impl Store for PersistentStore {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, InsertEntryWithPayloadError<Self::InternalError, P::Error>>
+    ) -> Result<bool, Self::InternalError>
     where
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
         let namespace_keyspace = store
             .namespace_keyspace(entry.namespace_id())
-            .map_err(|err| {
-                InsertEntryWithPayloadError::StoreError(PersistentStoreError::Fjall(err))
-            })?;
+            .map_err(|err| PersistentStoreError::Fjall(err))?;
 
         // Check if this entry would be pruned immediately.
         match store.will_be_pruned(&namespace_keyspace, &entry).await {
             Ok(Some(_newer)) => return Ok(false),
             Err(err) => {
-                return Err(InsertEntryWithPayloadError::StoreError(
-                    PersistentStoreError::Fjall(err),
-                ));
+                return Err(PersistentStoreError::Fjall(err));
             }
             Ok(None) => {
                 // It's fine, continue with producing bytes!
@@ -618,9 +604,7 @@ impl Store for PersistentStore {
         let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await
-            .map_err(|err| {
-                InsertEntryWithPayloadError::StoreError(PersistentStoreError::Fjall(err))
-            })?;
+            .map_err(|err| PersistentStoreError::Fjall(err))?;
 
         let mut batch = store.database.batch();
 
@@ -630,12 +614,10 @@ impl Store for PersistentStore {
             SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
-                    InsertEntryWithPayloadError::StoreError(PersistentStoreError::Filesystem(
-                        OperationsError::Internal {
-                            err,
-                            is_fatal: false,
-                        },
-                    ))
+                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                        err,
+                        is_fatal: false,
+                    })
                 })?;
         }
 
@@ -665,28 +647,27 @@ impl Store for PersistentStore {
             payload_producer,
         )
         .await
-        .map_err(|err| match err {
-            InitialiseBackendError::StorageError(operations_error) => {
-                InsertEntryWithPayloadError::StoreError(PersistentStoreError::Filesystem(
-                    operations_error,
-                ))
-            }
-            InitialiseBackendError::InsufficientNumberOfBytesError(_) => {
-                InsertEntryWithPayloadError::IncorrectPayloadLength
-            }
+        .map_err(|err| {
+            PersistentStoreError::Filesystem(OperationsError::Internal {
+                err,
+                is_fatal: true,
+            })
         })?;
 
         if &PayloadDigest(digest.into()) != entry.payload_digest() {
-            return Err(InsertEntryWithPayloadError::IncorrectPayloadDigest);
+            panic!(
+                "payload producer must yield a payload that hashes to the claimed digest of the entry"
+            );
         }
 
-        payload_store.flush().await.map_err(|err| {
-            InsertEntryWithPayloadError::StoreError(PersistentStoreError::Filesystem(err))
-        })?;
+        payload_store
+            .flush()
+            .await
+            .map_err(|err| PersistentStoreError::Filesystem(err))?;
 
-        batch.commit().map_err(|err| {
-            InsertEntryWithPayloadError::StoreError(PersistentStoreError::Fjall(err))
-        })?;
+        batch
+            .commit()
+            .map_err(|err| PersistentStoreError::Fjall(err))?;
 
         Ok(true)
     }
@@ -1119,7 +1100,7 @@ impl PayloadPrefixStore for PersistentStore {
     ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
     where
         K: Keylike,
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut rc_store = self.rc.write().await;
 

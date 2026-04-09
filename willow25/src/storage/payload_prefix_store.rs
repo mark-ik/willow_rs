@@ -30,7 +30,7 @@ pub trait PayloadPrefixStore: Store {
     ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
     where
         K: Keylike,
-        P: BulkProducer<Item = u8, Final = ()>;
+        P: BulkProducer<Item = u8>;
 
     /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available. Addressing an entry that doesn't exist is signalled via an error variant.
     ///

@@ -6,7 +6,7 @@ use willow25::{
     prelude::*,
     storage::{
         CreateEntryError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, InternalOrNoSuchEntryError, StoreOrConsumerError,
+        InternalOrNoSuchEntryError, StoreOrConsumerError,
     },
 };
 
@@ -24,7 +24,6 @@ pub enum StoreOp {
         path: Path,
         timestamp: Timestamp,
         payload: TestPayload,
-        use_correct_length: bool,
         nondestructive: bool,
     },
     InsertEntry {
@@ -34,8 +33,6 @@ pub enum StoreOp {
         timestamp: Timestamp,
         payload: TestPayload,
         insert_with_payload: bool,
-        use_correct_length: bool,
-        use_correct_digest: bool,
     },
     ForgetEntry {
         namespace: TestNamespace,
@@ -124,7 +121,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                 path,
                 timestamp,
                 payload,
-                use_correct_length,
                 nondestructive,
             } => {
                 let namespace_id = namespace.id();
@@ -138,11 +134,7 @@ pub async fn assert_store_equality<Store1, Store2>(
 
                 let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
                 let mut payload_producer2 = clone_from_owned_slice(payload_data);
-                let payload_length = if *use_correct_length {
-                    payload.len() as u64
-                } else {
-                    17
-                };
+                let payload_length = payload.len() as u64;
 
                 if *nondestructive {
                     match (
@@ -171,14 +163,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                             )
                             .await,
                     ) {
-                        (
-                            Err(CreateEntryError::IncorrectPayloadLength),
-                            Err(CreateEntryError::IncorrectPayloadLength),
-                        ) => { /* yay */ }
-                        (Err(CreateEntryError::ProducerError(_)), _)
-                        | (_, Err(CreateEntryError::ProducerError(_))) => {
-                            unreachable!("infallible")
-                        }
                         (Err(CreateEntryError::StoreError(err)), _) => {
                             panic!("Encountered a StoreError while testing stores:\n{err:?}")
                         }
@@ -189,9 +173,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                             Err(CreateEntryError::AuthorisationTokenError),
                             Err(CreateEntryError::AuthorisationTokenError),
                         ) => { /* yay */ }
-                        (Err(err1), Err(err2)) => {
-                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
-                        }
                         (Ok(ok), Err(err)) => panic!(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
@@ -230,14 +211,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                             )
                             .await,
                     ) {
-                        (
-                            Err(CreateEntryError::IncorrectPayloadLength),
-                            Err(CreateEntryError::IncorrectPayloadLength),
-                        ) => { /* yay */ }
-                        (Err(CreateEntryError::ProducerError(_)), _)
-                        | (_, Err(CreateEntryError::ProducerError(_))) => {
-                            unreachable!("infallible")
-                        }
                         (Err(CreateEntryError::StoreError(err)), _) => {
                             panic!("Encountered a StoreError while testing stores:\n{err:?}")
                         }
@@ -248,9 +221,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                             Err(CreateEntryError::AuthorisationTokenError),
                             Err(CreateEntryError::AuthorisationTokenError),
                         ) => { /* yay */ }
-                        (Err(err1), Err(err2)) => {
-                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
-                        }
                         (Ok(ok), Err(err)) => panic!(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
@@ -271,8 +241,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                 timestamp,
                 payload,
                 insert_with_payload,
-                use_correct_length,
-                use_correct_digest,
             } => {
                 let namespace_id = namespace.id();
 
@@ -280,16 +248,8 @@ pub async fn assert_store_equality<Store1, Store2>(
 
                 let payload_data = payload.clone().data();
 
-                let payload_length = if *use_correct_length {
-                    payload.len() as u64
-                } else {
-                    17
-                };
-                let payload_digest = if *use_correct_digest {
-                    payload.digest()
-                } else {
-                    PayloadDigest::from([17; 32])
-                };
+                let payload_length = payload.len() as u64;
+                let payload_digest = payload.digest();
 
                 let entry: Entry = Entry::builder()
                     .namespace_id(namespace_id.clone())
@@ -328,33 +288,12 @@ pub async fn assert_store_equality<Store1, Store2>(
                             )
                             .await,
                     ) {
-                        (
-                            Err(InsertEntryWithPayloadError::IncorrectPayloadLength),
-                            Err(InsertEntryWithPayloadError::IncorrectPayloadLength),
-                        ) => { /* yay */ }
-                        (Err(InsertEntryWithPayloadError::ProducerError(_)), _)
-                        | (_, Err(InsertEntryWithPayloadError::ProducerError(_))) => {
-                            unreachable!("infallible")
-                        }
-                        (Err(InsertEntryWithPayloadError::StoreError(err)), _) => {
+                        (Err(err), _) => {
                             panic!("Encountered a StoreError while testing stores:\n{err:?}")
                         }
-                        (_, Err(InsertEntryWithPayloadError::StoreError(err))) => {
+                        (_, Err(err)) => {
                             panic!("Encountered a StoreError while testing stores:\n{err:?}")
                         }
-                        (
-                            Err(InsertEntryWithPayloadError::IncorrectPayloadDigest),
-                            Err(InsertEntryWithPayloadError::IncorrectPayloadDigest),
-                        ) => { /* yay */ }
-                        (Err(err1), Err(err2)) => {
-                            panic!("Got mismatching store errors:\n{err1:?}\n{err2:?}")
-                        }
-                        (Ok(ok), Err(err)) => panic!(
-                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
-                        ),
-                        (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
-                        ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
                             "Called insert_entry_with_payload on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"

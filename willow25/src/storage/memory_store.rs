@@ -5,8 +5,7 @@ use crate::{
     prelude::*,
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, InternalOrNoSuchEntryError, PayloadPrefixStore, Store,
-        StoreOrConsumerError,
+        InternalOrNoSuchEntryError, PayloadPrefixStore, Store, StoreOrConsumerError,
         store::{CreateEntryError, NondestructiveInsert},
     },
 };
@@ -15,7 +14,7 @@ use bab_rs::{
     generic::storage::{
         backend_memory::{InMemoryBackend, KeyState},
         single_slice_store::SliceStreamResumptionInfo,
-        storage_backend::{InitialiseBackendError, WriteToConsumerError},
+        storage_backend::WriteToConsumerError,
         units::*,
         verifiable_streaming::{
             EmitSliceStreamError, IngestSliceStreamError, SliceStreamingOptions,
@@ -62,9 +61,9 @@ impl MemoryStore {
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
         nondestructive: bool,
-    ) -> Result<NondestructiveInsert, CreateEntryError<Infallible, P::Error>>
+    ) -> Result<NondestructiveInsert, CreateEntryError<Infallible>>
     where
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -81,17 +80,7 @@ impl MemoryStore {
             payload_producer,
         )
         .await
-        .map_err(
-            |err: InitialiseBackendError<_, (), <P as Producer>::Error>| match err {
-                InitialiseBackendError::StorageError(_infallible) => {
-                    unreachable!("in-memory backend is infallible")
-                }
-                InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
-                    Ok(_fin) => CreateEntryError::IncorrectPayloadLength,
-                    Err(err) => CreateEntryError::ProducerError(err),
-                },
-            },
-        )?;
+        .unwrap(/* Infallible */);
 
         let entry: Entry = Entry::builder()
             .namespace_id(namespace_id.clone())
@@ -130,12 +119,9 @@ impl Store for MemoryStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<
-        Option<AuthorisedEntry>,
-        super::store::CreateEntryError<Self::InternalError, P::Error>,
-    >
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError>>
     where
-        P: ufotofu::BulkProducer<Item = u8, Final = ()>,
+        P: ufotofu::BulkProducer<Item = u8>,
     {
         match self
             .create_entry_impl(
@@ -167,12 +153,9 @@ impl Store for MemoryStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<
-        super::store::NondestructiveInsert,
-        super::store::CreateEntryError<Self::InternalError, P::Error>,
-    >
+    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError>>
     where
-        P: ufotofu::BulkProducer<Item = u8, Final = ()>,
+        P: ufotofu::BulkProducer<Item = u8>,
     {
         self.create_entry_impl(
             namespace_id,
@@ -193,9 +176,9 @@ impl Store for MemoryStore {
         entry: AuthorisedEntry,
         payload_producer: &mut P,
         payload_length: u64,
-    ) -> Result<bool, InsertEntryWithPayloadError<Self::InternalError, P::Error>>
+    ) -> Result<bool, Self::InternalError>
     where
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
@@ -215,21 +198,12 @@ impl Store for MemoryStore {
             payload_length,
             payload_producer,
         )
-        .await
-        .map_err(
-            |err: InitialiseBackendError<_, (), <P as Producer>::Error>| match err {
-                InitialiseBackendError::StorageError(_infallible) => {
-                    unreachable!("in-memory backend is infallible")
-                }
-                InitialiseBackendError::InsufficientNumberOfBytesError(err) => match err.reason {
-                    Ok(_fin) => InsertEntryWithPayloadError::IncorrectPayloadLength,
-                    Err(err) => InsertEntryWithPayloadError::ProducerError(err),
-                },
-            },
-        )?;
+        .await?;
 
         if &PayloadDigest(digest.into()) != entry.payload_digest() {
-            return Err(InsertEntryWithPayloadError::IncorrectPayloadDigest);
+            panic!(
+                "payload producer must yield a payload that hashes to the claimed digest of the entry"
+            );
         }
 
         match store.do_insert_entry(entry, false, payload_store) {
@@ -642,7 +616,7 @@ impl PayloadPrefixStore for MemoryStore {
     ) -> Result<(), AppendToPayloadPrefixError<P::Error, Self::InternalError>>
     where
         K: Keylike,
-        P: BulkProducer<Item = u8, Final = ()>,
+        P: BulkProducer<Item = u8>,
     {
         let mut store = self.rc.write().await;
 
