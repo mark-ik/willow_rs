@@ -706,6 +706,10 @@ pub async fn assert_store_equality<Store1, Store2>(
                         .length_of_payload_prefix(&namespace_id, &key, payload_digest.clone())
                         .await,
                 ) {
+                    (
+                        Err(InternalOrNoSuchEntryError::NoSuchEntry),
+                        Err(InternalOrNoSuchEntryError::NoSuchEntry),
+                    ) => { /* yay */ }
                     (Err(err1), Err(err2)) => {
                         panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
                     }
