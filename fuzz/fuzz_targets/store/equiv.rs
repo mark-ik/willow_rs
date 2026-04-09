@@ -13,7 +13,7 @@ fuzz_target!(|store_ops: Box<[StoreOp]>| {
     pollster::block_on(async {
         let mut store1 = MemoryStore::new();
 
-        let mut store2 = PersistentStore::new("./fuzz_store/").unwrap();
+        let mut store2 = PersistentStore::new("./fuzz_store/").await.unwrap();
 
         assert_store_equality(&mut store1, &mut store2, &store_ops).await;
     })

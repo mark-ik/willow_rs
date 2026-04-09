@@ -53,7 +53,7 @@ pub struct PersistentStore {
 
 impl PersistentStore {
     /// Returns a new [`PersistentStore`] using the given [`Database`].
-    pub fn new<P>(path: P) -> Result<Self, FjallError>
+    pub async fn new<P>(path: P) -> Result<Self, FjallError>
     where
         P: AsRef<path::Path>,
     {
@@ -1412,7 +1412,7 @@ mod test {
         pollster::block_on(async {
             let _ = remove_dir_all("./test000_store/");
 
-            let mut store = PersistentStore::new("./test000_store/").unwrap();
+            let mut store = PersistentStore::new("./test000_store/").await.unwrap();
 
             let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
             let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
