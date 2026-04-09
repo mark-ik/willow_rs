@@ -1,8 +1,18 @@
 [workspace]
 
-members = ["fuzz", "willow_data_model", "willow25_macros", "willow25", "meadowcap"]
+members = [
+    "fuzz",
+    "willow_data_model",
+    "willow25_macros",
+    "willow25",
+    "meadowcap",
+]
 
-resolver = "2"
+[workspace.dependencies]
+ufotofu = { version = "0.12.0", default-features = false }
+compact_u64 = "0.6.0"
+
+resolver = "3"
 
 [workspace.lints.clippy]
 type_complexity = "allow"

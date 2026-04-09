@@ -16,7 +16,7 @@ pollster = "0.4.0"
 arbitrary = { version = "1.0.2", features = ["derive"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
-ufotofu = { version = "0.11.0", features = ["dev"] }
+ufotofu = { workspace = true, features = ["dev"] }
 signature = "2.2.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 bab_rs = "0.5.0-alpha.3"

@@ -10,8 +10,8 @@ default = []
 dev = ["dep:arbitrary", "willow-data-model/dev", "compact_u64/dev"]
 
 [dependencies]
-ufotofu = { version = "0.11.0", features = ["alloc"] }
-compact_u64 = "0.5.0"
+ufotofu = { workspace = true, features = ["alloc"] }
+compact_u64 = { workspace = true }
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }
 signature = "2.2.0"
 willow-data-model = { path = "../willow_data_model", version = "0.6.0" }

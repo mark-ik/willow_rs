@@ -226,9 +226,9 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 
 [[package]]
 name = "compact_u64"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f402b2319291636a987a7ceed4bca25d03e11dfa91285ca6e95c54ffe3b975e0"
+checksum = "a20a23a352d255bf672c345d41b94f320a661c9aaef265e8c2d5e5fe0be7e84d"
 dependencies = [
  "arbitrary",
  "ufotofu",
@@ -623,9 +623,9 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "frugal_async"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d506f6a75478d0b344ad36ad4e42feda3f49b52ec77e65ec9f35fe955d91b5a"
+checksum = "c18633583069aeb899b1683a1662cd84eb63567f5722de0953b366d4868c1bd3"
 dependencies = [
  "fairly_unsafe_cell",
 ]
@@ -1341,9 +1341,9 @@ checksum = "562d481066bde0658276a35467c4af00bdc6ee726305698a55b86e61d7ad82bb"
 
 [[package]]
 name = "ufotofu"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "711afd7dd2d6e1bfc91640c4c4359d256e19fd321f292f9e33590e209b321234"
+checksum = "9abe55732dd40de310582078aed53763382c22e12d0321967b92d1bdb7270c39"
 dependencies = [
  "arbitrary",
  "derive_builder",
