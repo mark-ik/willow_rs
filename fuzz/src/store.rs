@@ -6,7 +6,7 @@ use willow25::{
     prelude::*,
     storage::{
         CreateEntryError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, PrefixStreamResumptionInfoError, StoreOrConsumerError,
+        InsertEntryWithPayloadError, InternalOrNoSuchEntryError, StoreOrConsumerError,
     },
 };
 
@@ -196,7 +196,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -255,7 +255,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -353,7 +353,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -372,7 +372,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                             "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
                         ),
                         (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}"
+                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
                         ),
                         (Ok(yay1), Ok(yay2)) => assert_eq!(
                             yay1, yay2,
@@ -408,7 +408,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -430,7 +430,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -452,7 +452,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -487,7 +487,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -550,7 +550,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => {
                         assert_eq!(
@@ -625,7 +625,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => {
                         assert_eq!(
@@ -672,7 +672,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => {
                         assert_eq!(
@@ -713,7 +713,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -742,8 +742,8 @@ pub async fn assert_store_equality<Store1, Store2>(
                         .await,
                 ) {
                     (
-                        Err(PrefixStreamResumptionInfoError::NoSuchEntry),
-                        Err(PrefixStreamResumptionInfoError::NoSuchEntry),
+                        Err(InternalOrNoSuchEntryError::NoSuchEntry),
+                        Err(InternalOrNoSuchEntryError::NoSuchEntry),
                     ) => { /* yay */ }
                     (Err(err1), Err(err2)) => {
                         panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
@@ -752,7 +752,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => assert_eq!(
                         yay1, yay2,
@@ -813,7 +813,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                         panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
                     (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{ok:?}\n{err:?}")
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
                     }
                     (Ok(yay1), Ok(yay2)) => {
                         assert_eq!(

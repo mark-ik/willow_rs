@@ -8,9 +8,9 @@ use crate::storage::CreateEntryError;
 use crate::storage::GetPayloadSliceError;
 use crate::storage::GetVerifiableStreamError;
 use crate::storage::InsertEntryWithPayloadError;
+use crate::storage::InternalOrNoSuchEntryError;
 use crate::storage::NondestructiveInsert;
 use crate::storage::PayloadPrefixStore;
-use crate::storage::PrefixStreamResumptionInfoError;
 use crate::storage::Store;
 use crate::storage::StoreOrConsumerError;
 use bab_rs::generic::storage::single_slice_store::SliceStreamResumptionInfo;
@@ -1119,7 +1119,7 @@ impl PayloadPrefixStore for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<Option<ByteCount>, Self::InternalError>
+    ) -> Result<ByteCount, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike,
     {
@@ -1132,15 +1132,15 @@ impl PayloadPrefixStore for PersistentStore {
                 if let Some(expected) = expected_digest
                     && PayloadDigest(store.metadata().digest().into()) != expected
                 {
-                    return Ok(None);
+                    return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
                 match store.metadata().slice_stream_resumption_info() {
-                    None => return Ok(Some(store.metadata().string_length())),
-                    Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                    None => return Ok(store.metadata().string_length()),
+                    Some(info) => return Ok(info.start_chunk * CHUNK_SIZE as u64),
                 }
             }
-            None => return Ok(None),
+            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
         }
     }
 
@@ -1149,10 +1149,7 @@ impl PayloadPrefixStore for PersistentStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<
-        Option<SliceStreamResumptionInfo>,
-        PrefixStreamResumptionInfoError<Self::InternalError>,
-    >
+    ) -> Result<Option<SliceStreamResumptionInfo>, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike,
     {
@@ -1165,12 +1162,12 @@ impl PayloadPrefixStore for PersistentStore {
                 if let Some(expected) = expected_digest
                     && PayloadDigest(store.metadata().digest().into()) != expected
                 {
-                    return Err(PrefixStreamResumptionInfoError::NoSuchEntry);
+                    return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
                 return Ok(store.metadata().slice_stream_resumption_info());
             }
-            None => return Err(PrefixStreamResumptionInfoError::NoSuchEntry),
+            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
         }
     }
 

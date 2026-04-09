@@ -32,32 +32,29 @@ pub trait PayloadPrefixStore: Store {
         K: Keylike,
         P: BulkProducer<Item = u8, Final = ()>;
 
-    /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available, or `None` if no matching entry exists (or the `expected_digest` is a `Some` but does not match the payload digest of the entry).
+    /// Returns how many contiguous payload bytes from the beginning of the payload of some entry are available. Addressing an entry that doesn't exist is signalled via an error variant.
     ///
     /// Note that by the time you call a different method on this store, the number of available bytes may have changed again.
     ///
-    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it returns an error).
     async fn length_of_payload_prefix<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<Option<ByteCount>, Self::InternalError>
+    ) -> Result<ByteCount, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike;
 
     /// Returns the [`SliceStreamResumptionInfo`] describing what data to request from a peer to continue appending to the payload of an entry, or `Ok(None)` if the full payload of the entry is available. Addressing an entry that doesn't exist is signalled via an error variant.
     ///
-    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it closes `c` immediately).
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it returns an error).
     async fn prefix_stream_resumption_info<K>(
         &mut self,
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<
-        Option<SliceStreamResumptionInfo>,
-        PrefixStreamResumptionInfoError<Self::InternalError>,
-    >
+    ) -> Result<Option<SliceStreamResumptionInfo>, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike;
 
@@ -67,7 +64,7 @@ pub trait PayloadPrefixStore: Store {
     ///
     /// The `stream_options` determine which optimisations are performed to obtain the stream. The `length` is given in chunks, not bytes.
     ///
-    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found.
+    /// If the `expected_digest` is `Some(pd)` but the entry for the given namespace_id and key does not have `pd` as its payload digest, the method acts as if no matching entry was found (i.e., it returns an error).
     async fn get_verifiable_stream<K, C>(
         &mut self,
         namespace_id: &NamespaceId,
@@ -83,17 +80,17 @@ pub trait PayloadPrefixStore: Store {
         C: BulkConsumer<Item = u8>;
 }
 
-/// Everything that can go wrong when calling [`PayloadPrefixStore::prefix_stream_resumption_info`].
+/// Everything that can go wrong when calling methods where nothing can go wrong except for internal errors or an entry being unavailable.
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
-pub enum PrefixStreamResumptionInfoError<StoreError> {
+pub enum InternalOrNoSuchEntryError<StoreError> {
     /// There was no entry in the store for the given namespace and key.
     NoSuchEntry,
     /// The store encountered some other error.
     StoreError(StoreError),
 }
 
-impl<StoreError> From<StoreError> for PrefixStreamResumptionInfoError<StoreError> {
+impl<StoreError> From<StoreError> for InternalOrNoSuchEntryError<StoreError> {
     fn from(value: StoreError) -> Self {
         Self::StoreError(value)
     }

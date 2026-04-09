@@ -5,7 +5,7 @@ use crate::{
     prelude::*,
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
-        InsertEntryWithPayloadError, PayloadPrefixStore, PrefixStreamResumptionInfoError, Store,
+        InsertEntryWithPayloadError, InternalOrNoSuchEntryError, PayloadPrefixStore, Store,
         StoreOrConsumerError,
         store::{CreateEntryError, NondestructiveInsert},
     },
@@ -685,7 +685,7 @@ impl PayloadPrefixStore for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<Option<ByteCount>, Self::InternalError>
+    ) -> Result<ByteCount, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike,
     {
@@ -696,17 +696,17 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => Ok(None),
+            None => Err(InternalOrNoSuchEntryError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
                 {
-                    return Ok(None);
+                    return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
                 match found.payload.metadata().slice_stream_resumption_info() {
-                    None => Ok(Some(found.payload_length)),
-                    Some(info) => Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                    None => Ok(found.payload_length),
+                    Some(info) => Ok(info.start_chunk * CHUNK_SIZE as u64),
                 }
             }
         }
@@ -717,10 +717,7 @@ impl PayloadPrefixStore for MemoryStore {
         namespace_id: &NamespaceId,
         key: &K,
         expected_digest: Option<PayloadDigest>,
-    ) -> Result<
-        Option<SliceStreamResumptionInfo>,
-        PrefixStreamResumptionInfoError<Self::InternalError>,
-    >
+    ) -> Result<Option<SliceStreamResumptionInfo>, InternalOrNoSuchEntryError<Self::InternalError>>
     where
         K: Keylike,
     {
@@ -731,12 +728,12 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => return Err(PrefixStreamResumptionInfoError::NoSuchEntry),
+            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
                 {
-                    return Err(PrefixStreamResumptionInfoError::NoSuchEntry);
+                    return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
                 return Ok(found.payload.metadata().slice_stream_resumption_info());
