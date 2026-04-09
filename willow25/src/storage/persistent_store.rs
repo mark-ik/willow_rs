@@ -245,12 +245,6 @@ impl InnerPersistentStore_ {
     where
         K: Keylike,
     {
-        println!(
-            "entered load_payload, ns: {namespace_id:?}, ss: {:?}, path: {:?}",
-            key.subspace_id(),
-            key.path()
-        );
-
         let payload_key = payload_key(
             self.payload_dir.clone(),
             namespace_id,
@@ -258,8 +252,6 @@ impl InnerPersistentStore_ {
             key.path(),
         )
         .await;
-
-        println!("key {payload_key:?}");
 
         SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
             .await
@@ -444,9 +436,6 @@ impl Store for PersistentStore {
 
         let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
 
-        println!("entered create_entry_nondestructive");
-        println!("key {key:?}");
-
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
             key,
@@ -512,8 +501,6 @@ impl Store for PersistentStore {
 
         payload_store.flush().await?;
         batch.commit()?;
-
-        println!("flushed and comitted");
 
         Ok(NondestructiveInsert::Success(authed_entry))
     }
@@ -1140,20 +1127,21 @@ impl PayloadPrefixStore for PersistentStore {
 
         let maybe_slice_store = rc_store.load_payload(namespace_id, key).await?;
 
-        if let Some(store) = maybe_slice_store {
-            if let Some(expected) = expected_digest
-                && PayloadDigest(store.metadata().digest().into()) != expected
-            {
-                return Ok(None);
-            }
+        match maybe_slice_store {
+            Some(store) => {
+                if let Some(expected) = expected_digest
+                    && PayloadDigest(store.metadata().digest().into()) != expected
+                {
+                    return Ok(None);
+                }
 
-            match store.metadata().slice_stream_resumption_info() {
-                None => return Ok(Some(store.metadata().string_length())),
-                Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                match store.metadata().slice_stream_resumption_info() {
+                    None => return Ok(Some(store.metadata().string_length())),
+                    Some(info) => return Ok(Some(info.start_chunk * CHUNK_SIZE as u64)),
+                }
             }
+            None => return Ok(None),
         }
-
-        Ok(None)
     }
 
     async fn prefix_stream_resumption_info<K>(
@@ -1207,11 +1195,8 @@ impl PayloadPrefixStore for PersistentStore {
             .await
             .map_err(GetVerifiableStreamError::StoreError)?;
 
-        println!("maybe_slice_store {maybe_slice_store:?}");
-
         match maybe_slice_store {
             Some(mut store) => {
-                println!("blblbl");
                 if let Some(expected) = expected_digest
                     && PayloadDigest(store.metadata().digest().into()) != expected
                 {
@@ -1395,7 +1380,6 @@ mod test {
     use std::fs::remove_dir_all;
 
     use ed25519_dalek::SigningKey;
-    use tempfile::NamedTempFile;
 
     use ufotofu::producer::clone_from_slice;
 
@@ -1447,7 +1431,7 @@ mod test {
             let payload = &[];
             let mut p = clone_from_slice(payload);
 
-            let nd_insert = store
+            let _nd_insert = store
                 .create_entry_nondestructive(
                     &namespace_id,
                     &subspace_id,
@@ -1460,23 +1444,11 @@ mod test {
                 )
                 .await
                 .unwrap();
-            println!("nd_insert {nd_insert:?}");
 
-            let mut c_arr = [17u8; 5];
-            let mut c = (&mut c_arr).into_consumer();
-
-            let ver_stream = store
-                .get_verifiable_stream(
-                    &namespace_id,
-                    &(subspace_id.clone(), path.clone()),
-                    None,
-                    0,
-                    0,
-                    SliceStreamingOptions::default(),
-                    &mut c,
-                )
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(&namespace_id, &(subspace_id.clone(), path.clone()), None)
                 .await;
-            println!("ver_stream {ver_stream:?}");
+            assert!(len_of_payload_prefix.is_ok());
 
             let _ = remove_dir_all("./test000_store/");
         });
