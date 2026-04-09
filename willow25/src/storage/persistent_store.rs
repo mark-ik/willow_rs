@@ -45,13 +45,13 @@ use ufotofu::codec::EncodableExt;
 use ufotofu::prelude::*;
 use ufotofu::producer::clone_from_slice;
 
-/// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) which persists Willow data to disk.
+/// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) that persists Willow data to disk.
 pub struct PersistentStore {
     rc: Rc<Mutex<InnerPersistentStore_>>,
 }
 
 impl PersistentStore {
-    /// Returns a new [`PersistentStore`] using the given [`Database`].
+    /// Returns a new [`PersistentStore`] that stores data on the file system in the directory `path`.
     pub async fn new<P>(path: P) -> Result<Self, FjallError>
     where
         P: AsRef<path::Path>,
@@ -226,7 +226,7 @@ impl InnerPersistentStore_ {
         SingleSliceStore::<FileBackend>::delete(&mut self.bab_key_state, &payload_path_buf)
             .await
             .map_err(|err| {
-                PersistentStoreError::Filesystem(OperationsError::Internal {
+                PersistentStoreError::Bab(OperationsError::Internal {
                     err,
                     is_fatal: false,
                 })
@@ -255,7 +255,7 @@ impl InnerPersistentStore_ {
         SingleSliceStore::<FileBackend>::load(&mut self.bab_key_state, &payload_key)
             .await
             .map_err(|err| {
-                PersistentStoreError::Filesystem(OperationsError::Internal {
+                PersistentStoreError::Bab(OperationsError::Internal {
                     err,
                     is_fatal: false,
                 })
@@ -271,18 +271,16 @@ impl From<FjallError> for CreateEntryError<PersistentStoreError> {
 
 impl From<OperationsError<std::io::Error>> for CreateEntryError<PersistentStoreError> {
     fn from(value: OperationsError<std::io::Error>) -> Self {
-        CreateEntryError::StoreError(PersistentStoreError::Filesystem(value))
+        CreateEntryError::StoreError(PersistentStoreError::Bab(value))
     }
 }
 
 impl From<std::io::Error> for CreateEntryError<PersistentStoreError> {
     fn from(value: std::io::Error) -> Self {
-        CreateEntryError::StoreError(PersistentStoreError::Filesystem(
-            OperationsError::Internal {
-                err: value,
-                is_fatal: true,
-            },
-        ))
+        CreateEntryError::StoreError(PersistentStoreError::Bab(OperationsError::Internal {
+            err: value,
+            is_fatal: true,
+        }))
     }
 }
 
@@ -298,7 +296,7 @@ pub enum PersistentStoreError {
     /// An error caused by the underlying [`Database`].
     Fjall(FjallError),
     /// An error caused by the underlying Bab storage.
-    Filesystem(OperationsError<std::io::Error>),
+    Bab(OperationsError<std::io::Error>),
 }
 
 impl Store for PersistentStore {
@@ -366,7 +364,7 @@ impl Store for PersistentStore {
             SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
-                    CreateEntryError::StoreError(PersistentStoreError::Filesystem(
+                    CreateEntryError::StoreError(PersistentStoreError::Bab(
                         OperationsError::Internal {
                             err,
                             is_fatal: false,
@@ -522,7 +520,7 @@ impl Store for PersistentStore {
             SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
-                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                    PersistentStoreError::Bab(OperationsError::Internal {
                         err,
                         is_fatal: false,
                     })
@@ -558,16 +556,13 @@ impl Store for PersistentStore {
         )
         .await
         .map_err(|err| {
-            PersistentStoreError::Filesystem(OperationsError::Internal {
+            PersistentStoreError::Bab(OperationsError::Internal {
                 err,
                 is_fatal: false,
             })
         })?;
 
-        store
-            .flush()
-            .await
-            .map_err(PersistentStoreError::Filesystem)?;
+        store.flush().await.map_err(PersistentStoreError::Bab)?;
 
         batch.commit()?;
 
@@ -614,7 +609,7 @@ impl Store for PersistentStore {
             SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
                 .await
                 .map_err(|err| {
-                    PersistentStoreError::Filesystem(OperationsError::Internal {
+                    PersistentStoreError::Bab(OperationsError::Internal {
                         err,
                         is_fatal: false,
                     })
@@ -648,7 +643,7 @@ impl Store for PersistentStore {
         )
         .await
         .map_err(|err| {
-            PersistentStoreError::Filesystem(OperationsError::Internal {
+            PersistentStoreError::Bab(OperationsError::Internal {
                 err,
                 is_fatal: true,
             })
@@ -663,7 +658,7 @@ impl Store for PersistentStore {
         payload_store
             .flush()
             .await
-            .map_err(|err| PersistentStoreError::Filesystem(err))?;
+            .map_err(|err| PersistentStoreError::Bab(err))?;
 
         batch
             .commit()
@@ -914,7 +909,7 @@ impl Store for PersistentStore {
             )
             .await
             .map_err(|err| {
-                StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
+                StoreOrConsumerError::StoreError(PersistentStoreError::Bab(
                     OperationsError::Internal {
                         err,
                         is_fatal: false,
@@ -928,7 +923,7 @@ impl Store for PersistentStore {
                     .await
                     .map_err(|err| match err {
                         WriteToConsumerError::StorageError(operations_error) => {
-                            StoreOrConsumerError::StoreError(PersistentStoreError::Filesystem(
+                            StoreOrConsumerError::StoreError(PersistentStoreError::Bab(
                                 operations_error,
                             ))
                         }
@@ -1045,7 +1040,7 @@ impl Store for PersistentStore {
             SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &payload_buf)
                 .await
                 .map_err(|err| {
-                    GetPayloadSliceError::StoreError(PersistentStoreError::Filesystem(
+                    GetPayloadSliceError::StoreError(PersistentStoreError::Bab(
                         OperationsError::Internal {
                             err,
                             is_fatal: false,
@@ -1066,7 +1061,7 @@ impl Store for PersistentStore {
                     .await
                     .map_err(|err| match err {
                         WriteToConsumerError::StorageError(operations_error) => {
-                            GetPayloadSliceError::StoreError(PersistentStoreError::Filesystem(
+                            GetPayloadSliceError::StoreError(PersistentStoreError::Bab(
                                 operations_error,
                             ))
                         }
@@ -1121,7 +1116,7 @@ impl PayloadPrefixStore for PersistentStore {
                         AppendToPayloadPrefixError::UnexpectedEndOfStream
                     }
                     IngestSliceStreamError::StorageBackendError { storage_error, .. } => {
-                        AppendToPayloadPrefixError::StoreError(PersistentStoreError::Filesystem(
+                        AppendToPayloadPrefixError::StoreError(PersistentStoreError::Bab(
                             storage_error,
                         ))
                     }
@@ -1230,9 +1225,7 @@ impl PayloadPrefixStore for PersistentStore {
                             GetVerifiableStreamError::ConsumerError(err)
                         }
                         EmitSliceStreamError::StorageBackendError(err) => {
-                            GetVerifiableStreamError::StoreError(PersistentStoreError::Filesystem(
-                                err,
-                            ))
+                            GetVerifiableStreamError::StoreError(PersistentStoreError::Bab(err))
                         }
                     })
             }
