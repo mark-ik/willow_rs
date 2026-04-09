@@ -258,8 +258,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                     .timestamp(*timestamp)
                     .payload_digest(payload_digest)
                     .payload_length(payload_length)
-                    .build()
-                    .unwrap();
+                    .build();
 
                 let write_capability = write_cap(namespace, &subspace_id);
                 let subspace_secret = subspace.secret();

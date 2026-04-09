@@ -150,8 +150,7 @@ impl InnerPersistentStore_ {
                 .timestamp(other_timestamp)
                 .payload_length(other_payload_length)
                 .payload_digest(other_payload_digest)
-                .build()
-                .unwrap();
+                .build();
 
             if entry.path().is_prefixed_by(other_entry.path()) && other_entry.is_newer_than(entry) {
                 // unwrap because we trust we only persist authorised entries
@@ -195,8 +194,7 @@ impl InnerPersistentStore_ {
                 .timestamp(other_timestamp)
                 .payload_length(other_payload_length)
                 .payload_digest(other_payload_digest)
-                .build()
-                .unwrap();
+                .build();
 
             if entry.is_newer_than(&other_entry) {
                 let buf = payload_key(
@@ -338,8 +336,7 @@ impl Store for PersistentStore {
             .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_length)
-            .build()
-            .unwrap();
+            .build();
 
         // Check if this entry would be pruned immediately.
         match store.will_be_pruned(&namespace_keyspace, &entry).await {
@@ -440,8 +437,7 @@ impl Store for PersistentStore {
             .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_length)
-            .build()
-            .unwrap();
+            .build();
 
         // Check if this entry would be pruned immediately.
         match store.will_be_pruned(&namespace_keyspace, &entry).await {
@@ -825,8 +821,7 @@ impl Store for PersistentStore {
                 .timestamp(timestamp)
                 .payload_length(payload_length)
                 .payload_digest(payload_digest)
-                .build()
-                .unwrap();
+                .build();
 
             // We can unwrap the entry here because we are only storing valid tokens.
             let authed_entry = PossiblyAuthorisedEntry::new(entry, token)
@@ -892,8 +887,7 @@ impl Store for PersistentStore {
                 .timestamp(timestamp)
                 .payload_length(payload_length)
                 .payload_digest(payload_digest)
-                .build()
-                .unwrap();
+                .build();
 
             // We can unwrap here because we are only storing valid tokens.
             let authed_entry = PossiblyAuthorisedEntry::new(entry, token)
@@ -993,8 +987,7 @@ impl Store for PersistentStore {
                 .timestamp(timestamp)
                 .payload_length(length)
                 .payload_digest(digest)
-                .build()
-                .unwrap();
+                .build();
 
             if !range.includes(&entry) {
                 continue;
@@ -1388,7 +1381,6 @@ async fn encode_subspace_path_key(
 
 #[cfg(test)]
 mod test {
-
     use std::fs::remove_dir_all;
 
     use ed25519_dalek::SigningKey;
@@ -1396,7 +1388,6 @@ mod test {
     use ufotofu::producer::clone_from_slice;
 
     use super::*;
-    use crate::prelude::*;
 
     pub static FAMILY_SK: [u8; 32] = [10; 32];
     pub static FAMILY_PK: [u8; NAMESPACE_ID_WIDTH] = [

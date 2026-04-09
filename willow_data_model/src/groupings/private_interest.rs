@@ -14,8 +14,6 @@ use crate::is_bitflagged;
 use crate::paths::Path;
 use crate::paths::private::PrivatePathContext;
 use crate::prelude::{Keylike, Namespaced};
-use core::error::Error;
-use core::fmt::{self, Display, Formatter};
 use either::Either::Left;
 use ufotofu::{
     codec::{Blame, Decodable, DecodeError, Encodable},
