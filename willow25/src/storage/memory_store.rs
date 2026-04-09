@@ -89,8 +89,7 @@ impl MemoryStore {
             .timestamp(timestamp)
             .payload_digest(PayloadDigest(digest.into()))
             .payload_length(payload_length)
-            .build()
-            .unwrap();
+            .build();
 
         let entry = entry
             .into_authorised_entry(write_capability, secret)
@@ -337,7 +336,7 @@ impl Store for MemoryStore {
         for forget_this in entries_to_forget {
             self.forget_entry(namespace_id, &forget_this, None)
                 .await
-                .expect("cannot fail when expected_digest is None");
+                .expect("cannot fail when `expected_digest` is `None`");
         }
 
         Ok(())
@@ -386,8 +385,7 @@ impl Store for MemoryStore {
                     .timestamp(found.timestamp)
                     .payload_length(found.payload_length)
                     .payload_digest(found.payload_digest.clone())
-                    .build()
-                    .unwrap();
+                    .build();
 
                 // SAFETY: we checked authorisation upon insertion.
                 let authed = unsafe {
@@ -531,8 +529,7 @@ impl Store for MemoryStore {
                                 .timestamp(entry.timestamp)
                                 .payload_length(entry.payload_length)
                                 .payload_digest(entry.payload_digest.clone())
-                                .build()
-                                .unwrap();
+                                .build();
 
                             // SAFETY: we checked authorisation upon insertion.
                             let authed = unsafe {

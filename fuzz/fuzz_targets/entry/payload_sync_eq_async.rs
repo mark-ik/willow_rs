@@ -23,7 +23,7 @@ fuzz_target!(|data: TestProducer<u8, (), ()>| {
         return;
     }
 
-    let entry_sync = base_builder!().payload(prod.as_slice()).build().unwrap();
+    let entry_sync = base_builder!().payload(prod.as_slice()).build();
 
     let entry_async = base_builder!()
         .payload_async(&mut prod)

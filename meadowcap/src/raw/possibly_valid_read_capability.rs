@@ -596,7 +596,7 @@ where
     /// };
     ///
     /// assert!(cap.try_append_delegation_checking_validity(contained_delegation).is_ok());
-    /// 
+    ///
     /// // Once more, delegating to Gemma now.
     /// assert!(cap.try_append_delegation_checking_validity(Delegation {
     ///     area: Area::new_subspace_area(Alfie),
@@ -776,11 +776,11 @@ where
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let bettys_entry = Entry::prefilled_builder(&alfies_entry)
     ///     .subspace_id(Betty)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = PossiblyValidReadCapability::<
     ///     4, 4, 4,
@@ -971,7 +971,8 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
-    UserPublicKey: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorReason = Blame;
@@ -1023,7 +1024,8 @@ impl<
 where
     NamespacePublicKey: DecodableCanonic<ErrorCanonic: Into<Blame>>,
     NamespaceSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
-    UserPublicKey: DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
+    UserPublicKey:
+        DecodableCanonic<ErrorReason: Into<Blame>, ErrorCanonic: Into<Blame>> + Clone + PartialEq,
     UserSignature: DecodableCanonic<ErrorCanonic: Into<Blame>>,
 {
     type ErrorCanonic = Blame;

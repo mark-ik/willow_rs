@@ -64,11 +64,11 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert!(entry.entry_eq(&entry));
     ///
-    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build();
     /// assert!(!entry.entry_eq(&changed));
     ///
     /// ```
@@ -93,11 +93,11 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert!(!entry.entry_ne(&entry));
     ///
-    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// let changed = Entry::prefilled_builder(&entry).timestamp(999999).build();
     /// assert!(entry.entry_ne(&changed));
     ///
     /// ```
@@ -125,26 +125,26 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(entry.cmp_recency(&entry), Ordering::Equal);
     ///
-    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
+    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build();
     /// assert_eq!(entry.cmp_recency(&lesser_timestamp), Ordering::Greater);
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build();
     /// assert_eq!(entry.cmp_recency(&lesser_digest), Ordering::Greater);
     ///
-    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
+    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build();
     /// assert_eq!(entry.cmp_recency(&lesser_length), Ordering::Greater);
     ///
-    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build();
     /// assert_eq!(entry.cmp_recency(&greater_timestamp), Ordering::Less);
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build();
     /// assert_eq!(entry.cmp_recency(&greater_digest), Ordering::Less);
     ///
-    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
+    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build();
     /// assert_eq!(entry.cmp_recency(&greater_length), Ordering::Less);
     /// ```
     ///
@@ -172,26 +172,26 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert!(!entry.is_newer_than(&entry));
     ///
-    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
+    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build();
     /// assert!(entry.is_newer_than(&lesser_timestamp));
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build();
     /// assert!(entry.is_newer_than(&lesser_digest));
     ///
-    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
+    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build();
     /// assert!(entry.is_newer_than(&lesser_length));
     ///
-    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build();
     /// assert!(!entry.is_newer_than(&greater_timestamp));
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build();
     /// assert!(!entry.is_newer_than(&greater_digest));
     ///
-    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
+    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build();
     /// assert!(!entry.is_newer_than(&greater_length));
     /// ```
     fn is_newer_than<OtherEntry>(&self, other: &OtherEntry) -> bool
@@ -217,26 +217,26 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert!(!entry.is_older_than(&entry));
     ///
-    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build().unwrap();
+    /// let lesser_timestamp = Entry::prefilled_builder(&entry).timestamp(5).build();
     /// assert!(!entry.is_older_than(&lesser_timestamp));
     ///
-    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build().unwrap();
+    /// let lesser_digest = Entry::prefilled_builder(&entry).payload_digest([0; 32].into()).build();
     /// assert!(!entry.is_older_than(&lesser_digest));
     ///
-    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build().unwrap();
+    /// let lesser_length = Entry::prefilled_builder(&entry).payload_length(0).build();
     /// assert!(!entry.is_older_than(&lesser_length));
     ///
-    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build().unwrap();
+    /// let greater_timestamp = Entry::prefilled_builder(&entry).timestamp(999999).build();
     /// assert!(entry.is_older_than(&greater_timestamp));
     ///
-    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build().unwrap();
+    /// let greater_digest = Entry::prefilled_builder(&entry).payload_digest([2; 32].into()).build();
     /// assert!(entry.is_older_than(&greater_digest));
     ///
-    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build().unwrap();
+    /// let greater_length = Entry::prefilled_builder(&entry).payload_length(99).build();
     /// assert!(entry.is_older_than(&greater_length));
     /// ```
     fn is_older_than<OtherEntry>(&self, other: &OtherEntry) -> bool
@@ -272,29 +272,29 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
-    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
     /// assert!(!entry.prunes(&newer));
     /// assert!(newer.prunes(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(path!("/a")).build().unwrap();
+    ///     .path(path!("/a")).build();
     /// assert!(!entry.prunes(&newer_and_prefix));
     /// assert!(newer_and_prefix.prunes(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(path!("/a/b/c")).build().unwrap();
+    ///     .path(path!("/a/b/c")).build();
     /// assert!(!entry.prunes(&newer_and_extension));
     /// assert!(!newer_and_extension.prunes(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
-    ///     .namespace_id([17; 32].into()).build().unwrap();
+    ///     .namespace_id([17; 32].into()).build();
     /// assert!(!entry.prunes(&newer_but_unrelated_namespace));
     /// assert!(!newer_but_unrelated_namespace.prunes(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
-    ///     .subspace_id([3; 32].into()).build().unwrap();
+    ///     .subspace_id([3; 32].into()).build();
     /// assert!(!entry.prunes(&newer_but_unrelated_subspace));
     /// assert!(!newer_but_unrelated_subspace.prunes(&entry));
     /// # Ok::<(), PathError>(())
@@ -333,29 +333,29 @@ pub trait EntrylikeExt:
     ///     .timestamp(12345)
     ///     .payload_digest([1; 32].into())
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
-    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
     /// assert!(entry.is_pruned_by(&newer));
     /// assert!(!newer.is_pruned_by(&entry));
     ///
     /// let newer_and_prefix = Entry::prefilled_builder(&newer)
-    ///     .path(path!("/a")).build().unwrap();
+    ///     .path(path!("/a")).build();
     /// assert!(entry.is_pruned_by(&newer_and_prefix));
     /// assert!(!newer_and_prefix.is_pruned_by(&entry));
     ///
     /// let newer_and_extension = Entry::prefilled_builder(&newer)
-    ///     .path(path!("/a/b/c")).build().unwrap();
+    ///     .path(path!("/a/b/c")).build();
     /// assert!(!entry.is_pruned_by(&newer_and_extension));
     /// assert!(!newer_and_extension.is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_namespace = Entry::prefilled_builder(&newer)
-    ///     .namespace_id([17; 32].into()).build().unwrap();
+    ///     .namespace_id([17; 32].into()).build();
     /// assert!(!entry.is_pruned_by(&newer_but_unrelated_namespace));
     /// assert!(!newer_but_unrelated_namespace.is_pruned_by(&entry));
     ///
     /// let newer_but_unrelated_subspace = Entry::prefilled_builder(&newer)
-    ///     .subspace_id([3; 32].into()).build().unwrap();
+    ///     .subspace_id([3; 32].into()).build();
     /// assert!(!entry.is_pruned_by(&newer_but_unrelated_subspace));
     /// assert!(!newer_but_unrelated_subspace.is_pruned_by(&entry));
     /// # Ok::<(), PathError>(())
@@ -387,7 +387,7 @@ pub trait EntrylikeExt:
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),
@@ -411,7 +411,7 @@ pub trait EntrylikeExt:
                 Entry::from_entrylike(self),
                 authorisation_token,
         )
-            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+            .into_authorised_entry().expect("`AuthorisationToken::new_for_entry` must produce an authorisation token that authorises the entry"))
     }
 
     /// Encodes `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.

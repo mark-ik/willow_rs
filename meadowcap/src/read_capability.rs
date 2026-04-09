@@ -501,11 +501,11 @@ where
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let bettys_entry = Entry::prefilled_builder(&alfies_entry)
     ///     .subspace_id(Betty)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = ReadCapability::<
     ///     4, 4, 4,

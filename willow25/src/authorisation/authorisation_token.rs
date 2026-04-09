@@ -34,7 +34,7 @@ wrapper! {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),
@@ -65,7 +65,7 @@ wrapper! {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),
@@ -110,7 +110,7 @@ impl AuthorisationToken {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),
@@ -165,7 +165,7 @@ impl AuthorisationToken {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),
@@ -216,7 +216,7 @@ impl AuthorisationToken {
     ///     .path(path!("/ideas"))
     ///     .timestamp(12345)
     ///     .payload(b"chocolate with mustard")
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let mut cap = WriteCapability::new_communal(
     ///     namespace_id.clone(),

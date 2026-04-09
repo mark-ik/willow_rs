@@ -15,15 +15,15 @@
 //!     .namespace_id([0; 32].into())
 //!     .subspace_id([1; 32].into())
 //!     .path(path!("/vacation/plan"))
-//!     .now().expect("The std library should be able to give the current time")
+//!     .now().expect("`std` should be able to give the current time")
 //!     .payload(b"See many sights!")
-//!     .build().unwrap();
+//!     .build();
 //!
 //! // Create a new entry based on the previous one, with greater timestamp and another payload.
 //! let updated = Entry::prefilled_builder(&entry)
 //!     .timestamp(entry.timestamp() + 5.minutes())
 //!     .payload(b"See *all* the sights!")
-//!     .build().unwrap();
+//!     .build();
 //!
 //! // Assert that the new entry would overwrite the old entry if both were inserted in a store.
 //! assert!(updated.prunes(&entry));

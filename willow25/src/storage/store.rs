@@ -1,5 +1,6 @@
 use crate::prelude::*;
 use bab_rs::generic::storage::units::{ByteCount, ByteIndex};
+use derive_more::{Display, Error};
 use ufotofu::prelude::*;
 
 /// The most basic trait describing storage for [`Entry`](Entries).
@@ -188,30 +189,37 @@ pub enum NondestructiveInsert {
 }
 
 /// The errors that can be encountered when creating an entry (from a producer emitting the payload and the ingredients for authorising it).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Display, Error)]
 pub enum CreateEntryError<StoreError> {
     /// The store implementation encountered an internal error.
+    #[display("store error")]
     StoreError(StoreError),
     /// Could not create an authorisation token for the created entry.
+    #[display("does not authorise")]
     AuthorisationTokenError,
 }
 
 /// The errors that can be encountered when getting a slice of a payload (via [`Store::get_payload_slice`]).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Display, Error)]
 pub enum GetPayloadSliceError<StoreError, ConsumerError> {
     /// The store implementation encountered an internal error.
+    #[display("store error")]
     StoreError(StoreError),
     /// The payload consumer emitted an error.
+    #[display("consumer error")]
     ConsumerError(ConsumerError),
     /// There was no entry in the store for the given namespace and key.
+    #[display("no such entry")]
     NoSuchEntry,
 }
 
 /// The errors that can be encountered by methods that interact with a store and write data into a consumer.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Clone, Display, Error)]
 pub enum StoreOrConsumerError<StoreError, ConsumerError> {
     /// The store implementation encountered an internal error.
+    #[display("store error")]
     StoreError(StoreError),
     /// The payload consumer emitted an error.
+    #[display("consumer error")]
     ConsumerError(ConsumerError),
 }

@@ -74,6 +74,24 @@ macro_rules! wrapper {
             }
         }
     };
+
+    ($(#[$attr:meta])* $new:ident <$($T:ident: $T_bound:path = $T_default:ty),*>; $wrapped:ty ) => {
+        $(#[$attr])*
+        #[repr(transparent)]
+        pub struct $new<$($T: $T_bound = $T_default,)*>(pub(crate) $wrapped);
+
+        impl<$($T: $T_bound,)*> core::convert::From<$wrapped> for $new<$($T,)*> {
+            fn from(value: $wrapped) -> Self {
+                Self(value)
+            }
+        }
+
+        impl<$($T: $T_bound,)*> core::convert::From<$new<$($T,)*>> for $wrapped {
+            fn from(value: $new<$($T,)*>) -> Self {
+                value.0
+            }
+        }
+    };
 }
 
 /// Creates a statically-known [`Component`](prelude::Component).
@@ -215,7 +233,7 @@ pub mod prelude {
     pub use hifitime::prelude::*;
     pub use meadowcap::DoesNotAuthorise;
     pub use willow_data_model::prelude::{
-        EntryBuilderError, InvalidComponentError, PathError, PathFromComponentsError,
+        InvalidComponentError, PathError, PathFromComponentsError,
     };
 }
 

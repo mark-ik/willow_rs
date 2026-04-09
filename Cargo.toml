@@ -11,6 +11,8 @@ members = [
 [workspace.dependencies]
 ufotofu = { version = "0.12.0", default-features = false }
 compact_u64 = "0.6.0"
+derive_more = { version = "2.1.1", default-features = false }
+bon = { version = "3.9.1", default-features = false }
 
 resolver = "3"
 

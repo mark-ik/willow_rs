@@ -20,6 +20,7 @@
 
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, Error as ArbitraryError, Unstructured, size_hint::and_all};
+use derive_more::{Display, Error};
 use order_theory::{
     GreatestElement, LeastElement, LowerSemilattice, PredecessorExceptForLeast,
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
@@ -51,7 +52,6 @@ pub use codec::*;
 
 pub mod private;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 /// An error arising from trying to construct an invalid [`Path`] from valid [`Component`]s.
 ///
 /// #### Examples
@@ -70,33 +70,15 @@ pub mod private;
 ///     Err(PathFromComponentsError::TooManyComponents),
 /// );
 /// ```
+#[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathFromComponentsError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
+    #[display("total path length exceeded maximum")]
     PathTooLong,
     /// The [`Path`] would have had more [`Component`] than the [max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count).
+    #[display("number of components exceeded maximum")]
     TooManyComponents,
 }
-
-impl core::fmt::Display for PathFromComponentsError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            PathFromComponentsError::PathTooLong => {
-                write!(
-                    f,
-                    "Total length of a path in bytes exceeded the maximum path length"
-                )
-            }
-            PathFromComponentsError::TooManyComponents => {
-                write!(
-                    f,
-                    "Number of components of a path exceeded the maximum component count"
-                )
-            }
-        }
-    }
-}
-
-impl core::error::Error for PathFromComponentsError {}
 
 /// An error arising from trying to construct an invalid [`Path`].
 ///
@@ -108,42 +90,18 @@ impl core::error::Error for PathFromComponentsError {}
 /// assert_eq!(Path::<2, 2, 9>::from_slices(&[b"", b"", b""]), Err(PathError::TooManyComponents));
 /// assert_eq!(Path::<4, 4, 9>::from_slice(b"oopsie"), Err(PathError::ComponentTooLong));
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Display, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
+    #[display("total path length exceeded maximum")]
     PathTooLong,
     /// The [`Path`] would have had more [`Component`] than the [max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count).
+    #[display("number of components exceeded maximum")]
     TooManyComponents,
     /// The [`Path`] would have contained a [`Component`] of length greater than the [max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)
+    #[display("length of a component exceeded maximum")]
     ComponentTooLong,
 }
-
-impl core::fmt::Display for PathError {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            PathError::PathTooLong => {
-                write!(
-                    f,
-                    "Total length of a path in bytes exceeded the maximum path length"
-                )
-            }
-            PathError::TooManyComponents => {
-                write!(
-                    f,
-                    "Number of components of a path exceeded the maximum component count"
-                )
-            }
-            PathError::ComponentTooLong => {
-                write!(
-                    f,
-                    "Length of a path component exceeded the maximum component length"
-                )
-            }
-        }
-    }
-}
-
-impl core::error::Error for PathError {}
 
 impl From<PathFromComponentsError> for PathError {
     fn from(value: PathFromComponentsError) -> Self {
@@ -230,7 +188,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Path<MCL, MCC, MPL> {
     /// ```
     pub fn new() -> Self {
         PathBuilder::new(0, 0)
-            .expect("The empty path is legal for every choice of of MCL, MCC, and MPL.")
+            .expect("empty path is legal for every choice of of MCL, MCC, and MPL")
             .build()
     }
 

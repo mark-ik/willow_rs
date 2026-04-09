@@ -1,5 +1,6 @@
 use core::fmt::Debug;
 
+use anyhash::Hasher;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -35,63 +36,40 @@ use crate::{groupings::Coordinatelike, prelude::*};
 ///     .timestamp(12345)
 ///     .payload_digest("some_hash")
 ///     .payload_length(17)
-///     .build().unwrap();
+///     .build();
 ///
 /// assert_eq!(*entry.wdm_subspace_id(), "alfie");
 ///
-/// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build().unwrap();
+/// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
 /// assert!(newer.wdm_prunes(&entry));
 /// ```
 ///
 /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash, bon::Builder)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
+#[builder(state_mod(vis = "pub"), on(_, overwritable))]
 pub struct Entry<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD> {
     pub(crate) namespace_id: N,
     pub(crate) subspace_id: S,
     pub(crate) path: Path<MCL, MCC, MPL>,
+    #[builder(into)]
     pub(crate) timestamp: Timestamp,
     pub(crate) payload_length: u64,
     pub(crate) payload_digest: PD,
 }
 
+#[doc(hidden)]
+pub type BuilderComplete = entry_builder::SetPayloadLength<
+    entry_builder::SetPayloadDigest<
+        entry_builder::SetTimestamp<
+            entry_builder::SetPath<entry_builder::SetSubspaceId<entry_builder::SetNamespaceId>>,
+        >,
+    >,
+>;
+
 impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     Entry<MCL, MCC, MPL, N, S, PD>
 {
-    /// Creates a builder for [`Entry`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use willow_data_model::prelude::*;
-    ///
-    /// // Supplying incomplete data errors.
-    /// assert!(
-    ///     Entry::builder()
-    ///     .path(Path::<4, 4, 4>::new())
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .payload_digest("some_hash")
-    ///     // timestamp and payload_length are missing!
-    ///     .build().is_err()
-    /// );
-    ///
-    /// // Supplying all necessary data yields an entry.
-    /// let entry = Entry::builder()
-    ///     .namespace_id("family")
-    ///     .subspace_id("alfie")
-    ///     .path(Path::<4, 4, 4>::new())
-    ///     .timestamp(12345)
-    ///     .payload_digest("some_hash")
-    ///     .payload_length(17)
-    ///     .build().unwrap();
-    ///
-    /// assert_eq!(*entry.wdm_subspace_id(), "alfie");
-    /// ```
-    pub fn builder() -> EntryBuilder<MCL, MCC, MPL, N, S, PD> {
-        EntryBuilder::create_empty()
-    }
-
     /// Creates a builder which is prefilled with the data from some other entry.
     ///
     /// Use this function to create modified copies of entries.
@@ -109,7 +87,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .timestamp(12345)
     ///     .payload_digest("some_hash")
     ///     .payload_length(17)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*first_entry.wdm_payload_digest(), "some_hash");
     ///
@@ -117,28 +95,26 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .timestamp(67890)
     ///     .payload_digest("another_hash")
     ///     .payload_length(4)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// assert_eq!(*second_entry.wdm_payload_digest(), "another_hash");
     /// ```
-    pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<MCL, MCC, MPL, N, S, PD>
+    pub fn prefilled_builder<E>(
+        source: &E,
+    ) -> EntryBuilder<MCL, MCC, MPL, N, S, PD, BuilderComplete>
     where
         E: Entrylike<MCL, MCC, MPL, N, S, PD> + ?Sized,
         N: Clone,
         S: Clone,
         PD: Clone,
     {
-        let mut builder = Self::builder();
-
-        builder
+        Self::builder()
             .namespace_id(source.wdm_namespace_id().clone())
             .subspace_id(source.wdm_subspace_id().clone())
             .path(source.wdm_path().clone())
             .timestamp(source.wdm_timestamp())
             .payload_digest(source.wdm_payload_digest().clone())
-            .payload_length(source.wdm_payload_length());
-
-        builder
+            .payload_length(source.wdm_payload_length())
     }
 
     /// Creates an [`Entry`] with [equal data](EntrylikeExt::wdm_entry_eq) to that of the given [`Entrylike`].
@@ -155,7 +131,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let entry2 = Entry::from_entrylike(&entry1);
     /// assert_eq!(entry1, entry2);
@@ -168,7 +144,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
         S: Clone,
         PD: Clone,
     {
-        Self::prefilled_builder(entrylike_to_clone).build().unwrap()
+        Self::prefilled_builder(entrylike_to_clone).build()
     }
 
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
@@ -185,7 +161,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
     ///     .timestamp(12345)
     ///     .payload_digest(Spades)
     ///     .payload_length(2)
-    ///     .build().unwrap();
+    ///     .build();
     ///
     /// let authed = entry.into_authorised_entry::<TestSubspaceSignature>(&AlfieSecret).unwrap();
     /// assert_eq!(authed.authorisation_token(), &AlfieSignature);
@@ -207,7 +183,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD>
                 entry: self,
                 authorisation_token,
             }
-            .into_authorised_entry().expect("AuthorisationToken::new_for_entry must produce an authorisation token that authorises the entry"))
+            .into_authorised_entry().expect("`AuthorisationToken::new_for_entry` must produce an authorisation token that authorises the entry"))
     }
 }
 
@@ -361,5 +337,97 @@ where
                 .await
                 .map_err(|err| err.map_other(Into::into))?,
         })
+    }
+}
+
+impl<const MCL: usize, const MCC: usize, const MPL: usize, N, S, PD, State: entry_builder::State>
+    EntryBuilder<MCL, MCC, MPL, N, S, PD, State>
+{
+    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
+    #[cfg(feature = "std")]
+    pub fn now(
+        self,
+    ) -> Result<
+        EntryBuilder<MCL, MCC, MPL, N, S, PD, entry_builder::SetTimestamp<State>>,
+        HifitimeError,
+    > {
+        Timestamp::now().map(|ts| self.timestamp(ts))
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
+    ///
+    /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `Digest: Into<PD>`). Its [`Default`] impl provides the initial state of the hasher.
+    pub fn payload<Payload, H, Digest>(
+        self,
+        payload: Payload,
+    ) -> EntryBuilder<
+        MCL,
+        MCC,
+        MPL,
+        N,
+        S,
+        PD,
+        entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>,
+    >
+    where
+        Payload: AsRef<[u8]>,
+        H: Default + Hasher<Digest>,
+        Digest: Into<PD>,
+    {
+        let mut hasher = H::default();
+        hasher.write(payload.as_ref());
+
+        let digest = hasher.finish().into();
+        // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
+        let length = u64::try_from(payload.as_ref().len()).expect("payload too long");
+
+        self.payload_digest(digest).payload_length(length)
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the payload given by the producer.
+    ///
+    /// The type parameter `H` is the type of the [`Hasher`] which hashes the payload into a payload digest (of type `Digest: Into<PD>`). Its [`Default`] impl provides the initial state of the hasher.
+    pub async fn payload_async<P, H, Digest>(
+        self,
+        payload_producer: &mut P,
+    ) -> Result<
+        EntryBuilder<
+            MCL,
+            MCC,
+            MPL,
+            N,
+            S,
+            PD,
+            entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>,
+        >,
+        P::Error,
+    >
+    where
+        P: BulkProducer<Item = u8, Final = ()>,
+        H: Default + Hasher<Digest>,
+        Digest: Into<PD>,
+    {
+        let mut hasher = H::default();
+        let mut payload_len = 0;
+        loop {
+            match payload_producer
+                .expose_items_sync(|partial_payload| {
+                    hasher.write(partial_payload);
+                    payload_len += partial_payload.len();
+                    (partial_payload.len(), ())
+                })
+                .await?
+            {
+                Either::Left(_) => {}
+                Either::Right(_) => {
+                    let payload_digest = hasher.finish().into();
+                    // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
+                    let payload_length = u64::try_from(payload_len).expect("payload too long");
+                    return Ok(self
+                        .payload_digest(payload_digest)
+                        .payload_length(payload_length));
+                }
+            }
+        }
     }
 }
