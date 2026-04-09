@@ -133,7 +133,7 @@ pub async fn assert_store_equality<Store1, Store2>(
                 let payload_data = payload.clone().data();
 
                 let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
-                let mut payload_producer2 = clone_from_owned_slice(payload_data);
+                let mut payload_producer2 = clone_from_owned_slice(payload_data.clone());
                 let payload_length = payload.len() as u64;
 
                 if *nondestructive {
