@@ -1,3 +1,4 @@
+use core::fmt;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -178,7 +179,6 @@ impl InnerPersistentStore_ {
             encode_subspace_path_key(entry.subspace_id(), entry.path(), false).await;
 
         let mut keys_to_prune: Vec<(fjall::Slice, PathBuf)> = Vec::new();
-
         for item in namespace_keyspace.prefix(same_subspace_path_prefix) {
             let (key, value) = item.into_inner()?;
 
@@ -1267,36 +1267,26 @@ async fn payload_key(
 
 /// Encodes a key of subspace + path + timestamp (in that order)
 async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp) -> Vec<u8> {
-    let mut encoded_bytes_vec = Vec::new();
-    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
+    // Encode subspace and path.
+    let mut encoding = encode_subspace_path_key(subspace, path, true).await;
 
-    path.encode(&mut consumer).await.unwrap();
-    compact_u64::cu64_encode_standalone(u64::from(timestamp), &mut consumer)
-        .await
-        .unwrap();
+    {
+        // Append the timestamp.
+        let mut consumer = (&mut encoding).into_consumer();
+        consumer.encode_u64_be(u64::from(timestamp)).await;
+    }
 
-    let mut key_vec = Vec::from(subspace.to_bytes());
-    key_vec.append(&mut encoded_bytes_vec);
-
-    key_vec
+    encoding
 }
 
 /// Decodes a key of subspace + path + timestamp (in that order)
 async fn decode_spt_key(key: &fjall::Slice) -> (SubspaceId, Path, Timestamp) {
-    let subspace_slice: [u8; 32] = key[0..SUBSPACE_ID_WIDTH].try_into().unwrap();
+    let mut producer = clone_from_slice(&key[..]);
 
-    let subspace = SubspaceId::from_bytes(&subspace_slice);
+    let (subspace_id, path) = decode_subspace_path_key(&mut producer).await;
+    let timestamp = producer.decode_u64_be().await.unwrap();
 
-    let mut producer = clone_from_slice(&key[SUBSPACE_ID_WIDTH..]);
-
-    // We unwrap here because we're the ones encoding these things, so we're the only ones who could screw it up. That or file corruption.
-    let path = Path::decode(&mut producer).await.unwrap();
-
-    let timestamp = compact_u64::cu64_decode_standalone(&mut producer)
-        .await
-        .unwrap();
-
-    (subspace, path, Timestamp::from(timestamp))
+    (subspace_id, path, timestamp.into())
 }
 
 async fn encode_entry_values(
@@ -1305,14 +1295,16 @@ async fn encode_entry_values(
     auth_token: &AuthorisationToken,
 ) -> Vec<u8> {
     let mut encoded_bytes_vec = Vec::new();
-    let mut consumer = (&mut encoded_bytes_vec).into_consumer();
+    {
+        let mut consumer = (&mut encoded_bytes_vec).into_consumer();
 
-    compact_u64::cu64_encode_standalone(payload_length, &mut consumer)
-        .await
-        .unwrap();
-    payload_digest.encode(&mut consumer).await.unwrap();
-    auth_token.signature().encode(&mut consumer).await.unwrap();
-    auth_token.capability().encode(&mut consumer).await.unwrap();
+        compact_u64::cu64_encode_standalone(payload_length, &mut consumer)
+            .await
+            .unwrap();
+        payload_digest.encode(&mut consumer).await.unwrap();
+        auth_token.signature().encode(&mut consumer).await.unwrap();
+        auth_token.capability().encode(&mut consumer).await.unwrap();
+    }
 
     encoded_bytes_vec
 }
@@ -1338,33 +1330,38 @@ async fn encode_subspace_path_key(
     with_path_end: bool,
 ) -> Vec<u8> {
     let mut path_bytes_vec = Vec::<u8>::new();
-    let mut path_bytes_consumer = (&mut path_bytes_vec).into_consumer();
+    {
+        let mut path_bytes_consumer = (&mut path_bytes_vec).into_consumer();
 
-    for component in path.components() {
-        for byte in component.as_ref() {
-            if *byte == 0 {
-                // Unwrap because IntoVec should not fail.
-                path_bytes_consumer
-                    .bulk_consume_full_slice(&[0, 2])
-                    .await
-                    .unwrap();
-            } else {
-                // Unwrap because IntoVec should not fail.
-                path_bytes_consumer
-                    .consume(Either::Left(*byte))
-                    .await
-                    .unwrap();
+        for component in path.components() {
+            for byte in component.as_ref() {
+                // Encode each component byte, but escape zero bytes as `[0, 2]`
+                if *byte == 0 {
+                    // Unwrap because IntoVec should not fail.
+                    path_bytes_consumer
+                        .bulk_consume_full_slice(&[0, 2])
+                        .await
+                        .unwrap();
+                } else {
+                    // Unwrap because IntoVec should not fail.
+                    path_bytes_consumer
+                        .consume(Either::Left(*byte))
+                        .await
+                        .unwrap();
+                }
             }
+
+            // Terminate every component with `[0, 1]`.
+            // Unwrap because IntoVec should not fail.
+            path_bytes_consumer
+                .bulk_consume_full_slice(&[0, 1])
+                .await
+                .unwrap();
         }
 
         // Unwrap because IntoVec should not fail.
-        path_bytes_consumer
-            .bulk_consume_full_slice(&[0, 1])
-            .await
-            .unwrap();
-
-        // Unwrap because IntoVec should not fail.
         if with_path_end {
+            // Terminate the path with `[0, 0]`.
             path_bytes_consumer
                 .bulk_consume_full_slice(&[0, 0])
                 .await
@@ -1377,6 +1374,73 @@ async fn encode_subspace_path_key(
     let mut vec = Vec::from(subspace_id.to_bytes());
     vec.append(&mut path_bytes_vec);
     vec
+}
+
+async fn decode_subspace_path_key<P>(producer: &mut P) -> (SubspaceId, Path)
+where
+    P: BulkProducer<Item = u8>,
+    P::Error: fmt::Debug,
+    P::Final: fmt::Debug,
+{
+    let subspace = SubspaceId::decode(producer).await.unwrap();
+
+    let mut components_vecs: Vec<Vec<u8>> = Vec::new();
+
+    while let Some(bytes) = component_bytes(producer).await {
+        components_vecs.push(bytes);
+    }
+
+    let mut components = components_vecs
+        .iter()
+        .map(|bytes| Component::new(bytes).expect("Component was unexpectedly longer than MCL."));
+
+    let total_len = components.clone().fold(0, |acc, comp| acc + comp.len());
+
+    let path: Path = Path::from_components_iter(total_len, &mut components).unwrap();
+
+    (subspace, path)
+}
+
+async fn component_bytes<P: Producer<Item = u8>>(producer: &mut P) -> Option<Vec<u8>>
+where
+    P::Error: core::fmt::Debug,
+    P::Final: core::fmt::Debug,
+{
+    let mut vec: Vec<u8> = Vec::new();
+    let mut previous_was_zero = false;
+
+    loop {
+        match producer.produce().await {
+            Ok(Either::Left(byte)) => {
+                if !previous_was_zero && byte == 0 {
+                    previous_was_zero = true
+                } else if previous_was_zero && byte == 2 {
+                    // Append a zero.
+
+                    vec.push(0);
+                    previous_was_zero = false;
+                } else if previous_was_zero && byte == 1 {
+                    // That's the end of this component.
+                    return Some(vec);
+                } else if previous_was_zero && byte == 0 {
+                    // That's the end of the path.
+                    return None;
+                } else {
+                    // Append to the component.
+                    vec.push(byte);
+                    previous_was_zero = false;
+                }
+            }
+            Ok(Either::Right(_)) => {
+                if previous_was_zero {
+                    panic!("Unterminated escaped key!")
+                }
+
+                return None;
+            }
+            Err(err) => panic!("Unexpected error: {err:?}"),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1416,9 +1480,10 @@ mod test {
     #[test]
     fn regression_test_000() {
         pollster::block_on(async {
-            let _ = remove_dir_all("./test000_store/");
+            let fspath = "./test000_store/";
+            let _ = remove_dir_all(fspath);
 
-            let mut store = PersistentStore::new("./test000_store/").await.unwrap();
+            let mut store = PersistentStore::new(fspath).await.unwrap();
 
             let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
             let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
@@ -1453,7 +1518,172 @@ mod test {
                 .await;
             assert!(len_of_payload_prefix.is_ok());
 
-            let _ = remove_dir_all("./test000_store/");
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_001() {
+        // Tests whether basic prefix pruning via the empty path works.
+        pollster::block_on(async {
+            let fspath = "./test001_store/";
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = path!("/a/b");
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix.is_ok());
+
+            // Add a newer entry whose path is the empty path.
+            let path2 = Path::new();
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path2,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is no longerin the store.
+            let len_of_payload_prefix2 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(
+                matches!(
+                    len_of_payload_prefix2,
+                    Err(InternalOrNoSuchEntryError::NoSuchEntry),
+                ),
+                "got the following value: {len_of_payload_prefix2:?}",
+            );
+
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_002() {
+        let fspath = "./test002_store/";
+        // Tests whether basic prefix pruning via a non-empty prefix works.
+        pollster::block_on(async {
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = path!("/a/b");
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix.is_ok());
+
+            // Add a newer entry whose non-empty path prefixes the first path.
+            let path2 = path!("/a");
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path2,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is no longerin the store.
+            let len_of_payload_prefix2 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(matches!(
+                len_of_payload_prefix2,
+                Err(InternalOrNoSuchEntryError::NoSuchEntry)
+            ));
+
+            let _ = remove_dir_all(fspath);
         });
     }
 }

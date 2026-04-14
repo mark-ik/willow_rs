@@ -29,8 +29,7 @@ fuzz_target!(|data: TestProducer<u8, (), ()>| {
         .payload_async(&mut prod)
         .block_on()
         .unwrap()
-        .build()
-        .unwrap();
+        .build();
 
     assert_eq!(entry_sync.payload_length(), entry_async.payload_length());
     assert_eq!(entry_sync.payload_digest(), entry_async.payload_digest());

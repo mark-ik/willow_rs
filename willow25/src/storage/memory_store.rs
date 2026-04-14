@@ -938,3 +938,112 @@ impl ControlEntry {
                 && entry.payload_length() < self.payload_length)
     }
 }
+
+#[cfg(test)]
+mod test {
+    use ed25519_dalek::SigningKey;
+
+    use ufotofu::producer::clone_from_slice;
+
+    use super::*;
+
+    pub static FAMILY_SK: [u8; 32] = [10; 32];
+    pub static FAMILY_PK: [u8; NAMESPACE_ID_WIDTH] = [
+        67, 167, 46, 113, 68, 1, 118, 45, 246, 107, 104, 194, 109, 251, 223, 38, 130, 170, 236,
+        159, 36, 116, 236, 164, 97, 62, 66, 74, 15, 186, 253, 60,
+    ];
+
+    pub static ALFIE_SK: [u8; 32] = [1; 32];
+    pub static ALFIE_PK: [u8; SUBSPACE_ID_WIDTH] = [
+        138, 136, 227, 221, 116, 9, 241, 149, 253, 82, 219, 45, 60, 186, 93, 114, 202, 103, 9, 191,
+        29, 148, 18, 27, 243, 116, 136, 1, 180, 15, 111, 92,
+    ];
+
+    fn write_cap(
+        namespace: &NamespaceId,
+        namespace_secret: &NamespaceSecret,
+        subspace_id: &SubspaceId,
+    ) -> WriteCapability {
+        if namespace.is_communal() {
+            WriteCapability::new_communal(namespace.clone(), subspace_id.clone())
+        } else {
+            WriteCapability::new_owned(namespace_secret, subspace_id.clone())
+        }
+    }
+
+    #[test]
+    fn regression_test_001() {
+        // Tests whether basic prefix pruning via a non-empty prefix works.
+        pollster::block_on(async {
+            let mut store = MemoryStore::new();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = path!("/a/b");
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix.is_ok());
+
+            // Add a newer entry whose non-empty path prefixes the first path.
+            let path2 = path!("/a");
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path2,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is no longerin the store.
+            let len_of_payload_prefix2 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(matches!(
+                len_of_payload_prefix2,
+                Err(InternalOrNoSuchEntryError::NoSuchEntry)
+            ));
+        });
+    }
+}
