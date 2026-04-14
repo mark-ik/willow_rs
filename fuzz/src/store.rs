@@ -587,42 +587,51 @@ pub async fn assert_store_equality<Store1, Store2>(
                 let mut vec1 = vec![];
                 let mut vec2 = vec![];
 
-                let mut c1 = (&mut vec1).into_consumer();
-                let mut c2 = (&mut vec2).into_consumer();
+                {
+                    let mut c1 = (&mut vec1).into_consumer();
+                    let mut c2 = (&mut vec2).into_consumer();
 
-                match (
-                    store1.get_area(&namespace_id, area, &mut c1).await,
-                    store1.get_area(&namespace_id, area, &mut c2).await,
-                ) {
-                    (Err(StoreOrConsumerError::StoreError(err)), _) => {
-                        panic!("Encountered a StoreError while testing stores:\n{err:?}")
-                    }
-                    (_, Err(StoreOrConsumerError::StoreError(err))) => {
-                        panic!("Encountered a StoreError while testing stores:\n{err:?}")
-                    }
-                    (
-                        Err(StoreOrConsumerError::ConsumerError(err1)),
-                        Err(StoreOrConsumerError::ConsumerError(err2)),
-                    ) => {
-                        assert_eq!(err1, err2);
-                    }
-                    (Ok(ok), Err(err)) => {
-                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
-                    }
-                    (Err(err), Ok(ok)) => {
-                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
-                    }
-                    (Ok(yay1), Ok(yay2)) => {
-                        assert_eq!(
-                            yay1, yay2,
-                            "Called get_area on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
-                        );
-                        assert_eq!(
-                            vec1, vec2,
-                            "Called get_area, got two equal Ok returns, but the vecs into which the payload slices where written were not equal."
-                        );
+                    match (
+                        store1.get_area(&namespace_id, area, &mut c1).await,
+                        store1.get_area(&namespace_id, area, &mut c2).await,
+                    ) {
+                        (Err(StoreOrConsumerError::StoreError(err)), _) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (_, Err(StoreOrConsumerError::StoreError(err))) => {
+                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                        }
+                        (
+                            Err(StoreOrConsumerError::ConsumerError(err1)),
+                            Err(StoreOrConsumerError::ConsumerError(err2)),
+                        ) => {
+                            assert_eq!(err1, err2);
+                        }
+                        (Ok(ok), Err(err)) => {
+                            panic!(
+                                "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
+                            )
+                        }
+                        (Err(err), Ok(ok)) => {
+                            panic!(
+                                "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
+                            )
+                        }
+                        (Ok(yay1), Ok(yay2)) => {
+                            assert_eq!(
+                                yay1, yay2,
+                                "Called get_area on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                            );
+                        }
                     }
                 }
+
+                // This is reached only in the `(Ok, Ok)` case.
+                // Have to move this here because of lifetime issues; `c1` and `c2` mutably borrow `vec1` and `vec2`.
+                assert_eq!(
+                    vec1, vec2,
+                    "Called get_area, got two equal Ok returns, but the vecs into which the payload slices where written were not equal."
+                );
             }
             StoreOp::LengthOfPayloadPrefix {
                 namespace,
