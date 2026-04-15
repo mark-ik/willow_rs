@@ -1586,7 +1586,7 @@ mod test {
                 .await
                 .unwrap();
 
-            // The first entry is no longerin the store.
+            // The first entry is no longer in the store.
             let len_of_payload_prefix2 = store
                 .length_of_payload_prefix(
                     &namespace_id,
@@ -1670,7 +1670,7 @@ mod test {
                 .await
                 .unwrap();
 
-            // The first entry is no longerin the store.
+            // The first entry is no longer in the store.
             let len_of_payload_prefix2 = store
                 .length_of_payload_prefix(
                     &namespace_id,
@@ -1680,6 +1680,193 @@ mod test {
                 .await;
             assert!(matches!(
                 len_of_payload_prefix2,
+                Err(InternalOrNoSuchEntryError::NoSuchEntry)
+            ));
+
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_003() {
+        let fspath = "./test003_store/";
+        //Write to empty path, then again with a higher timestamp.
+        pollster::block_on(async {
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = Path::new();
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry at the empty path, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix.is_ok());
+
+            // Add a newer entry, again at the empty path.
+            let path2 = Path::new();
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path2,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is no longer in the store.
+            let len_of_payload_prefix2 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(matches!(
+                len_of_payload_prefix2,
+                Err(InternalOrNoSuchEntryError::NoSuchEntry)
+            ));
+
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_004() {
+        let fspath = "./test004_store/";
+        //Write to non-empty path, then write to the same path at higher timestamp, finally write to the empty path at even higher timestamp.
+        pollster::block_on(async {
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = path!("/a");
+            let timestamp = 0;
+
+            let payload = &[];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    timestamp.into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix.is_ok());
+
+            // Add a newer entry at the same path.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The second entry is now in the store.
+            let len_of_payload_prefix2 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(len_of_payload_prefix2.is_ok());
+
+            // Add an even newer entry at the empty path.
+            let path3 = Path::new();
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path3,
+                    (timestamp + 2).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The second entry is no longer in the store.
+            let len_of_payload_prefix3 = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert!(matches!(
+                len_of_payload_prefix3,
                 Err(InternalOrNoSuchEntryError::NoSuchEntry)
             ));
 
