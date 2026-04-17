@@ -661,103 +661,103 @@ impl Store for PersistentStore {
         Ok(true)
     }
 
-    async fn insert_entry_with_payload<P>(
-        &mut self,
-        entry: AuthorisedEntry,
-        payload_producer: &mut P,
-        payload_length: u64,
-    ) -> Result<bool, Self::InternalError>
-    where
-        P: BulkProducer<Item = u8>,
-    {
-        let mut store = self.rc.write().await;
+    // async fn insert_entry_with_payload<P>(
+    //     &mut self,
+    //     entry: AuthorisedEntry,
+    //     payload_producer: &mut P,
+    //     payload_length: u64,
+    // ) -> Result<bool, Self::InternalError>
+    // where
+    //     P: BulkProducer<Item = u8>,
+    // {
+    //     let mut store = self.rc.write().await;
 
-        let namespace_keyspace = store
-            .namespace_keyspace(entry.namespace_id())
-            .map_err(|err| PersistentStoreError::Fjall(err))?;
+    //     let namespace_keyspace = store
+    //         .namespace_keyspace(entry.namespace_id())
+    //         .map_err(|err| PersistentStoreError::Fjall(err))?;
 
-        // Check if this entry would be pruned immediately.
-        match store.will_be_pruned(&namespace_keyspace, &entry).await {
-            Ok(Some(_newer)) => return Ok(false),
-            Err(err) => {
-                return Err(PersistentStoreError::Fjall(err));
-            }
-            Ok(None) => {
-                // It's fine, continue with producing bytes!
-            }
-        }
+    //     // Check if this entry would be pruned immediately.
+    //     match store.will_be_pruned(&namespace_keyspace, &entry).await {
+    //         Ok(Some(_newer)) => return Ok(false),
+    //         Err(err) => {
+    //             return Err(PersistentStoreError::Fjall(err));
+    //         }
+    //         Ok(None) => {
+    //             // It's fine, continue with producing bytes!
+    //         }
+    //     }
 
-        // Check if this entry will prune any other entries.
-        let keys_to_prune = store
-            .collect_keys_to_prune(&namespace_keyspace, &entry)
-            .await
-            .map_err(|err| PersistentStoreError::Fjall(err))?;
+    //     // Check if this entry will prune any other entries.
+    //     let keys_to_prune = store
+    //         .collect_keys_to_prune(&namespace_keyspace, &entry)
+    //         .await
+    //         .map_err(|err| PersistentStoreError::Fjall(err))?;
 
-        let mut batch = store.database.batch();
+    //     let mut batch = store.database.batch();
 
-        for (fjall_key, payload_path_buf) in keys_to_prune {
-            batch.remove(&namespace_keyspace, fjall_key);
+    //     for (fjall_key, payload_path_buf) in keys_to_prune {
+    //         batch.remove(&namespace_keyspace, fjall_key);
 
-            SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
-                .await
-                .map_err(|err| {
-                    PersistentStoreError::Bab(OperationsError::Internal {
-                        err,
-                        is_fatal: false,
-                    })
-                })?;
-        }
+    //         SingleSliceStore::<FileBackend>::delete(&mut store.bab_key_state, &payload_path_buf)
+    //             .await
+    //             .map_err(|err| {
+    //                 PersistentStoreError::Bab(OperationsError::Internal {
+    //                     err,
+    //                     is_fatal: false,
+    //                 })
+    //             })?;
+    //     }
 
-        let entry_key = encode_spt_key(entry.subspace_id(), entry.path(), entry.timestamp()).await;
+    //     let entry_key = encode_spt_key(entry.subspace_id(), entry.path(), entry.timestamp()).await;
 
-        let entry_value = encode_entry_values(
-            entry.payload_length(),
-            entry.payload_digest(),
-            entry.authorisation_token(),
-        )
-        .await;
+    //     let entry_value = encode_entry_values(
+    //         entry.payload_length(),
+    //         entry.payload_digest(),
+    //         entry.authorisation_token(),
+    //     )
+    //     .await;
 
-        batch.insert(&namespace_keyspace, entry_key, entry_value);
+    //     batch.insert(&namespace_keyspace, entry_key, entry_value);
 
-        let key = payload_key(
-            store.payload_dir.clone(),
-            entry.namespace_id(),
-            entry.subspace_id(),
-            entry.path(),
-        )
-        .await;
+    //     let key = payload_key(
+    //         store.payload_dir.clone(),
+    //         entry.namespace_id(),
+    //         entry.subspace_id(),
+    //         entry.path(),
+    //     )
+    //     .await;
 
-        let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
-            &mut store.bab_key_state,
-            key,
-            payload_length,
-            payload_producer,
-        )
-        .await
-        .map_err(|err| {
-            PersistentStoreError::Bab(OperationsError::Internal {
-                err,
-                is_fatal: true,
-            })
-        })?;
+    //     let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
+    //         &mut store.bab_key_state,
+    //         key,
+    //         payload_length,
+    //         payload_producer,
+    //     )
+    //     .await
+    //     .map_err(|err| {
+    //         PersistentStoreError::Bab(OperationsError::Internal {
+    //             err,
+    //             is_fatal: true,
+    //         })
+    //     })?;
 
-        if &PayloadDigest(digest.into()) != entry.payload_digest() {
-            panic!(
-                "payload producer must yield a payload that hashes to the claimed digest of the entry"
-            );
-        }
+    //     if &PayloadDigest(digest.into()) != entry.payload_digest() {
+    //         panic!(
+    //             "payload producer must yield a payload that hashes to the claimed digest of the entry"
+    //         );
+    //     }
 
-        payload_store
-            .flush()
-            .await
-            .map_err(|err| PersistentStoreError::Bab(err))?;
+    //     payload_store
+    //         .flush()
+    //         .await
+    //         .map_err(|err| PersistentStoreError::Bab(err))?;
 
-        batch
-            .commit()
-            .map_err(|err| PersistentStoreError::Fjall(err))?;
+    //     batch
+    //         .commit()
+    //         .map_err(|err| PersistentStoreError::Fjall(err))?;
 
-        Ok(true)
-    }
+    //     Ok(true)
+    // }
 
     async fn forget_entry<K>(
         &mut self,

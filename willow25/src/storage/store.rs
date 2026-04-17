@@ -60,19 +60,19 @@ pub trait Store {
     where
         P: BulkProducer<Item = u8>;
 
-    /// Inserts a given [`AuthorisedEntry`] together with its payload into the store.
-    ///
-    /// The payload must be available completely via the given producer: if the producer does not emit at least `payload_length` many bytes, this method panics. It is unspecified whether an incomplete entry is created, and whether any prefix pruning takes place.
-    ///
-    /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(false)` (without producing any items from `p`), otherwise `Ok(true)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
-    async fn insert_entry_with_payload<P>(
-        &mut self,
-        entry: AuthorisedEntry,
-        payload_producer: &mut P,
-        payload_length: u64,
-    ) -> Result<bool, Self::InternalError>
-    where
-        P: BulkProducer<Item = u8>;
+    // /// Inserts a given [`AuthorisedEntry`] together with its payload into the store.
+    // ///
+    // /// The payload must be available completely via the given producer: if the producer does not emit at least `payload_length` many bytes, this method panics. It is unspecified whether an incomplete entry is created, and whether any prefix pruning takes place.
+    // ///
+    // /// If the new entry would be prefix-pruned immediately by a newer entry already in the store, this method returns `Ok(false)`, otherwise `Ok(true)`. If the new entry prefix-prunes older entries in the store, those older entries are automatically removed.
+    // async fn insert_entry_with_payload<P>(
+    //     &mut self,
+    //     entry: AuthorisedEntry,
+    //     payload_producer: &mut P,
+    //     payload_length: u64,
+    // ) -> Result<bool, Self::InternalError>
+    // where
+    //     P: BulkProducer<Item = u8>;
 
     /// Inserts a given [`AuthorisedEntry`] into the store.
     ///
