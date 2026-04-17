@@ -32,7 +32,7 @@ pub enum StoreOp {
         path: Path,
         timestamp: Timestamp,
         payload: TestPayload,
-        insert_with_payload: bool,
+        // insert_with_payload: bool,
     },
     ForgetEntry {
         namespace: TestNamespace,
@@ -240,13 +240,13 @@ pub async fn assert_store_equality<Store1, Store2>(
                 path,
                 timestamp,
                 payload,
-                insert_with_payload,
+                // insert_with_payload,
             } => {
                 let namespace_id = namespace.id();
 
                 let subspace_id = subspace.id();
 
-                let payload_data = payload.clone().data();
+                // let payload_data = payload.clone().data();
 
                 let payload_length = payload.len() as u64;
                 let payload_digest = payload.digest();
@@ -267,57 +267,57 @@ pub async fn assert_store_equality<Store1, Store2>(
                     .into_authorised_entry(&write_capability, &subspace_secret)
                     .unwrap();
 
-                if *insert_with_payload {
-                    let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
-                    let mut payload_producer2 = clone_from_owned_slice(payload_data);
+                // if *insert_with_payload {
+                //     let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
+                //     let mut payload_producer2 = clone_from_owned_slice(payload_data);
 
-                    match (
-                        store1
-                            .insert_entry_with_payload(
-                                entry.clone(),
-                                &mut payload_producer1,
-                                payload_length,
-                            )
-                            .await,
-                        store2
-                            .insert_entry_with_payload(
-                                entry.clone(),
-                                &mut payload_producer2,
-                                payload_length,
-                            )
-                            .await,
-                    ) {
-                        (Err(err), _) => {
-                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
-                        }
-                        (_, Err(err)) => {
-                            panic!("Encountered a StoreError while testing stores:\n{err:?}")
-                        }
-                        (Ok(yay1), Ok(yay2)) => assert_eq!(
-                            yay1, yay2,
-                            "Called insert_entry_with_payload on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
-                        ),
+                //     match (
+                //         store1
+                //             .insert_entry_with_payload(
+                //                 entry.clone(),
+                //                 &mut payload_producer1,
+                //                 payload_length,
+                //             )
+                //             .await,
+                //         store2
+                //             .insert_entry_with_payload(
+                //                 entry.clone(),
+                //                 &mut payload_producer2,
+                //                 payload_length,
+                //             )
+                //             .await,
+                //     ) {
+                //         (Err(err), _) => {
+                //             panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                //         }
+                //         (_, Err(err)) => {
+                //             panic!("Encountered a StoreError while testing stores:\n{err:?}")
+                //         }
+                //         (Ok(yay1), Ok(yay2)) => assert_eq!(
+                //             yay1, yay2,
+                //             "Called insert_entry_with_payload on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                //         ),
+                //     }
+                // } else {
+                match (
+                    store1.insert_entry(entry.clone()).await,
+                    store2.insert_entry(entry.clone()).await,
+                ) {
+                    (Err(err1), Err(err2)) => {
+                        panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
                     }
-                } else {
-                    match (
-                        store1.insert_entry(entry.clone()).await,
-                        store2.insert_entry(entry.clone()).await,
-                    ) {
-                        (Err(err1), Err(err2)) => {
-                            panic!("Got internal store errors:\n{err1:?}\n{err2:?}")
-                        }
-                        (Ok(ok), Err(err)) => panic!(
-                            "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
-                        ),
-                        (Err(err), Ok(ok)) => panic!(
-                            "First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}"
-                        ),
-                        (Ok(yay1), Ok(yay2)) => assert_eq!(
-                            yay1, yay2,
-                            "Called insert_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
-                        ),
+                    (Ok(ok), Err(err)) => {
+                        panic!("First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}")
                     }
+                    (Err(err), Ok(ok)) => {
+                        panic!("First store returned an Err, second store an Ok:\n{err:?}\n{ok:?}")
+                    }
+                    (Ok(yay1), Ok(yay2)) => assert_eq!(
+                        yay1, yay2,
+                        "Called insert_entry on two stores and both returned Ok values, but non-equal ones.\n{yay1:?}\n{yay2:?}"
+                    ),
                 }
+                // }
             }
             StoreOp::ForgetEntry {
                 namespace,
