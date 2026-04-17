@@ -328,6 +328,8 @@ impl Store for PersistentStore {
         )
         .await?;
 
+        println!("a");
+
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
             .namespace_id(namespace_id.clone())
@@ -347,11 +349,15 @@ impl Store for PersistentStore {
             }
         }
 
+        println!("b");
+
         // Check if this entry will prune any other entries.
         let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await
             .map_err(CreateEntryError::from)?;
+
+        println!("c");
 
         let mut batch = store.database.batch();
 
@@ -369,6 +375,8 @@ impl Store for PersistentStore {
                     ))
                 })?;
         }
+
+        println!("d");
 
         let auth_token = AuthorisationToken::new_for_entry(&entry, write_capability, secret)
             .map_err(|_| CreateEntryError::AuthorisationTokenError)?;
@@ -392,9 +400,12 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
+        println!("e");
 
         payload_store.flush().await?;
         batch.commit()?;
+
+        println!("f");
 
         Ok(Some(authed_entry))
     }
@@ -1869,6 +1880,86 @@ mod test {
                 len_of_payload_prefix3,
                 Err(InternalOrNoSuchEntryError::NoSuchEntry)
             ));
+
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_005() {
+        let fspath = "./test005_store/";
+        // Write to empty path at high timestamp, then again with a lower timestamp. Ensure that the first payload stays unaffected.
+        pollster::block_on(async {
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let subspace_id = SubspaceId::from_bytes(&ALFIE_PK);
+            let subspace_secret = SubspaceSecret::from(SigningKey::from_bytes(&ALFIE_SK));
+
+            let write_capability = write_cap(&namespace_id, &namespace_secret, &subspace_id);
+
+            let path1 = Path::new();
+            let timestamp = 0;
+
+            let payload = &[0, 1, 2];
+            let mut p = clone_from_slice(payload);
+
+            // Add an entry at the empty path, to be overwritten later.
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path1,
+                    (timestamp + 1).into(),
+                    &mut p,
+                    payload.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert_eq!(len_of_payload_prefix.unwrap(), 3);
+
+            // Add an older entry, again at the empty path.
+            let path2 = Path::new();
+            let payload2 = &[0];
+            let mut p2 = clone_from_slice(payload);
+            store
+                .create_entry(
+                    &namespace_id,
+                    &subspace_id,
+                    &path2,
+                    timestamp.into(),
+                    &mut p2,
+                    payload2.len() as u64,
+                    &write_capability,
+                    &subspace_secret,
+                )
+                .await
+                .unwrap();
+
+            // The first entry is in the store, and its payload still has length three.
+            let len_of_payload_prefix = store
+                .length_of_payload_prefix(
+                    &namespace_id,
+                    &(subspace_id.clone(), path1.clone()),
+                    None,
+                )
+                .await;
+            assert_eq!(len_of_payload_prefix.unwrap(), 3);
 
             let _ = remove_dir_all(fspath);
         });
