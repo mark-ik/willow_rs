@@ -297,10 +297,8 @@ pub enum PersistentStoreError {
     Bab(OperationsError<std::io::Error>),
 }
 
-impl Store for PersistentStore {
-    type InternalError = PersistentStoreError;
-
-    async fn create_entry<P>(
+impl PersistentStore {
+    async fn create_entry_impl<P>(
         &mut self,
         namespace_id: &NamespaceId,
         subspace_id: &SubspaceId,
@@ -310,7 +308,7 @@ impl Store for PersistentStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError>>
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<<PersistentStore as Store>::InternalError>>
     where
         P: BulkProducer<Item = u8>,
     {
@@ -319,16 +317,17 @@ impl Store for PersistentStore {
         let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
+        let mut tmp_root = store.payload_dir.clone();
+        tmp_root.push(".tmp");
+        let tmp_key = payload_key(tmp_root.clone(), namespace_id, subspace_id, path).await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
-            key,
+            tmp_key.clone(),
             payload_length,
             payload_producer,
         )
         .await?;
-
-        println!("a");
 
         // We can unwrap here because we've got all the details.
         let entry = Entry::builder()
@@ -349,15 +348,11 @@ impl Store for PersistentStore {
             }
         }
 
-        println!("b");
-
         // Check if this entry will prune any other entries.
         let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
             .await
             .map_err(CreateEntryError::from)?;
-
-        println!("c");
 
         let mut batch = store.database.batch();
 
@@ -375,8 +370,6 @@ impl Store for PersistentStore {
                     ))
                 })?;
         }
-
-        println!("d");
 
         let auth_token = AuthorisationToken::new_for_entry(&entry, write_capability, secret)
             .map_err(|_| CreateEntryError::AuthorisationTokenError)?;
@@ -400,17 +393,18 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-        println!("e");
-
-        payload_store.flush().await?;
         batch.commit()?;
 
-        println!("f");
+        SingleSliceStore::<FileBackend>::rename(&mut store.bab_key_state, &tmp_key, key).await?;
+
+        payload_store.flush().await?;
+
+        let _ = async_fs::remove_dir_all(&tmp_root).await;
 
         Ok(Some(authed_entry))
     }
 
-    async fn create_entry_nondestructive<P>(
+    async fn create_entry_nondestructive_impl<P>(
         &mut self,
         namespace_id: &NamespaceId,
         subspace_id: &SubspaceId,
@@ -420,7 +414,7 @@ impl Store for PersistentStore {
         payload_length: u64,
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
-    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError>>
+    ) -> Result<NondestructiveInsert, CreateEntryError<<PersistentStore as Store>::InternalError>>
     where
         P: BulkProducer<Item = u8>,
     {
@@ -431,10 +425,13 @@ impl Store for PersistentStore {
         let namespace_keyspace = store.namespace_keyspace(namespace_id)?;
 
         let key = payload_key(store.payload_dir.clone(), namespace_id, subspace_id, path).await;
+        let mut tmp_root = store.payload_dir.clone();
+        tmp_root.push(".tmp");
+        let tmp_key = payload_key(tmp_root.clone(), namespace_id, subspace_id, path).await;
 
         let (mut payload_store, digest) = SingleSliceStore::<FileBackend>::create_and_initialise(
             &mut store.bab_key_state,
-            key,
+            tmp_key.clone(),
             payload_length,
             payload_producer,
         )
@@ -493,11 +490,99 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-
-        payload_store.flush().await?;
         batch.commit()?;
 
+        SingleSliceStore::<FileBackend>::rename(&mut store.bab_key_state, &tmp_key, key).await?;
+
+        payload_store.flush().await?;
+
+        let _ = async_fs::remove_dir_all(&tmp_root).await;
+
         Ok(NondestructiveInsert::Success(authed_entry))
+    }
+}
+
+impl Store for PersistentStore {
+    type InternalError = PersistentStoreError;
+
+    async fn create_entry<P>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
+        payload_producer: &mut P,
+        payload_length: u64,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) -> Result<Option<AuthorisedEntry>, CreateEntryError<Self::InternalError>>
+    where
+        P: BulkProducer<Item = u8>,
+    {
+        match self
+            .create_entry_impl(
+                namespace_id,
+                subspace_id,
+                path,
+                timestamp,
+                payload_producer,
+                payload_length,
+                write_capability,
+                secret,
+            )
+            .await
+        {
+            Ok(yay) => Ok(yay),
+            Err(err) => {
+                let store = self.rc.write().await;
+
+                let mut tmp_root = store.payload_dir.clone();
+                tmp_root.push(".tmp");
+
+                let _ = async_fs::remove_dir_all(&tmp_root).await;
+                Err(err)
+            }
+        }
+    }
+
+    async fn create_entry_nondestructive<P>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        subspace_id: &SubspaceId,
+        path: &Path,
+        timestamp: Timestamp,
+        payload_producer: &mut P,
+        payload_length: u64,
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) -> Result<NondestructiveInsert, CreateEntryError<Self::InternalError>>
+    where
+        P: BulkProducer<Item = u8>,
+    {
+        match self
+            .create_entry_nondestructive_impl(
+                namespace_id,
+                subspace_id,
+                path,
+                timestamp,
+                payload_producer,
+                payload_length,
+                write_capability,
+                secret,
+            )
+            .await
+        {
+            Ok(yay) => Ok(yay),
+            Err(err) => {
+                let store = self.rc.write().await;
+
+                let mut tmp_root = store.payload_dir.clone();
+                tmp_root.push(".tmp");
+
+                let _ = async_fs::remove_dir_all(&tmp_root).await;
+                Err(err)
+            }
+        }
     }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
@@ -1748,21 +1833,23 @@ mod test {
 
             // Add a newer entry, again at the empty path.
             let path2 = Path::new();
+            let payload2 = &[0, 1, 2];
+            let mut p2 = clone_from_slice(payload2);
             store
                 .create_entry(
                     &namespace_id,
                     &subspace_id,
                     &path2,
                     (timestamp + 1).into(),
-                    &mut p,
-                    payload.len() as u64,
+                    &mut p2,
+                    payload2.len() as u64,
                     &write_capability,
                     &subspace_secret,
                 )
                 .await
                 .unwrap();
 
-            // The first entry is no longer in the store.
+            // The payload got updated.
             let len_of_payload_prefix2 = store
                 .length_of_payload_prefix(
                     &namespace_id,
@@ -1770,10 +1857,7 @@ mod test {
                     None,
                 )
                 .await;
-            assert!(matches!(
-                len_of_payload_prefix2,
-                Err(InternalOrNoSuchEntryError::NoSuchEntry)
-            ));
+            assert_eq!(len_of_payload_prefix2.unwrap(), 3);
 
             let _ = remove_dir_all(fspath);
         });

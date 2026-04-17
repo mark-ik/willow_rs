@@ -1693,6 +1693,7 @@ version = "0.5.0"
 dependencies = [
  "anyhash",
  "arbitrary",
+ "async-fs",
  "bab_rs",
  "base32",
  "base64",
