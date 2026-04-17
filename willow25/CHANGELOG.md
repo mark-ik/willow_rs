@@ -1,10 +1,8 @@
-# 0.5.0
+# 0.5.0-alpha.1
 
 #### Breaking
 
 Remove the `Arbitrary` impl of `McAuthorisationToken`.
-
-Change the `storage` module a bunch.
 
 #### Non-Breaking
 
