@@ -32,6 +32,7 @@ use bab_rs::{
     storage::SingleSliceStore,
 };
 use base64::prelude::*;
+use derive_more::{Display, Error};
 use fjall::Guard;
 use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
@@ -288,12 +289,14 @@ impl From<FjallError> for PersistentStoreError {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Display, Error)]
 /// The kinds of error a [`PersistentStore`] can return.
 pub enum PersistentStoreError {
     /// An error caused by the underlying [`Database`].
+    #[display("fjall error")]
     Fjall(FjallError),
     /// An error caused by the underlying Bab storage.
+    #[display("bab error")]
     Bab(OperationsError<std::io::Error>),
 }
 
