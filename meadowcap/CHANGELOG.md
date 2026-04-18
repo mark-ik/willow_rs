@@ -1,4 +1,8 @@
-# 0.4.
+# 0.5.0
+
+Update ufotofu dependency to `0.12.1`.
+
+# 0.4.0
 
 #### Breaking
 

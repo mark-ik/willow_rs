@@ -1,10 +1,18 @@
-# 0.4.1
+# 0.5.0-alpha.1
+
+#### Breaking
+
+Remove the `Arbitrary` impl of `McAuthorisationToken`.
+
+#### Non-Breaking
 
 Add the `defaults` module.
 
 Add the `storage` module.
 
 Add various encodings.
+
+# 0.4.0
 
 #### Breaking
 

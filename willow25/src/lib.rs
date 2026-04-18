@@ -19,9 +19,13 @@
 //!
 //! The [`authorisation`] module provides functionality around authentication of entries and read access.
 //!
+//! The [`storage`] module provides funcitonality for working with [stores](https://willowprotocol.org/specs/data-model/index.html#store), i.e., for storing entries.
+//!
 //! ## Willow’25 vs Willow
 //!
 //! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
+
+extern crate alloc;
 
 // Macro for internal use, quickly and consistently create willw25-specific wrapper types around the generic will implementations which actually power this crate.
 macro_rules! wrapper {
@@ -226,6 +230,7 @@ pub mod prelude {
     pub use super::entry::*;
     pub use super::groupings::*;
     pub use super::paths::{Component, OwnedComponent, Path, PathBuilder, component, path};
+    pub use super::storage::{PayloadPrefixStore, Store};
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
     pub use meadowcap::DoesNotAuthorise;
@@ -234,11 +239,11 @@ pub mod prelude {
     };
 }
 
-/// The [**m**ax\_**c**omponent\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_component_length) of [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model): `4096`.
+/// The [max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length) of [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model): `4096`.
 pub const MCL: usize = 4096;
 
-/// The [**m**ax\_**c**omponent\_**c**ount](https://willowprotocol.org/specs/data-model/index.html#max_component_count) of [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model): `4096`.
+/// The [max\_component\_count](https://willowprotocol.org/specs/data-model/index.html#max_component_count) of [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model): `4096`.
 pub const MCC: usize = 4096;
 
-/// The [**m**ax\_**p**ath\_**l**ength](https://willowprotocol.org/specs/data-model/index.html#max_path_length) of [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model): `4096`.
+/// The [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length) of [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model): `4096`.
 pub const MPL: usize = 4096;

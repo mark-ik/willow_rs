@@ -19,10 +19,10 @@ use crate::prelude::*;
 
 /// The width of a [`NamespaceId`] in bytes: 32.
 ///
-/// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
+/// [Specification](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model)
 pub const NAMESPACE_ID_WIDTH: usize = 32;
 
-/// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+/// The type of [NamespaceIds](https://willowprotocol.org/specs/data-model/index.html#NamespaceId) used by [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model).
 ///
 /// Namespaces serve to group Willow data into independent universes — entries with nonequal namespace ids cannot overwrite each other. Namespaces further anchor the system of read and write access in Willow: namespace ids are public keys of a [digital signature system](https://ed25519.cr.yp.to/), and knowledge of the corresponding secret key allow you to issue [read and write capabilities](https://willowprotocol.org/specs/meadowcap/) for the namespace.
 ///

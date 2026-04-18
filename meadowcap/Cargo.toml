@@ -1,6 +1,6 @@
 [package]
 name = "meadowcap"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "A capability system for controlling access to Willow data."
 license = "MIT OR Apache-2.0"
@@ -10,11 +10,11 @@ default = []
 dev = ["dep:arbitrary", "willow-data-model/dev", "compact_u64/dev"]
 
 [dependencies]
-ufotofu = { version = "0.8.3", features = ["alloc"] }
-compact_u64 = "0.3.0"
+ufotofu = { workspace = true, features = ["alloc"] }
+compact_u64 = { workspace = true }
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }
 signature = "2.2.0"
-willow-data-model = { path = "../willow_data_model", version = "0.6.0" }
+willow-data-model = { path = "../willow_data_model", version = "0.7.0" }
 order_theory = "0.1.7"
 pollster = "0.4.0"
 derive_more = { workspace = true, features = ["display", "error"] }

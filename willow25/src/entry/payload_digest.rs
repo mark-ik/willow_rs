@@ -17,11 +17,11 @@ use super::HexFormatter;
 
 /// The width of a [`PayloadDigest`] in bytes: 32.
 ///
-/// [Specification](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model)
+/// [Specification](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model)
 pub const PAYLOAD_DIGEST_WIDTH: usize = bab_rs::WIDTH;
 
 wrapper! {
-    /// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://macromania--macromania.deno.dev/specs/willow25/index.html#willow25_data_model).
+    /// The type of [PayloadDigests](https://willowprotocol.org/specs/data-model/index.html#PayloadDigest) used by [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model).
     ///
     /// This is a thin wrapper around [`William3Digest`].
     #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

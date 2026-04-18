@@ -1,3 +1,11 @@
+## 0.7.0
+
+Remove the `storage` module again; storage will only be provided in the `willow25` crate going forward.
+
+Update ufotofu to `0.12.1`.
+
+Change how the builders work (typesafe construction without requiring `.unwrap()`).
+
 ## 0.6.1
 
 Add the `storage` module, with the most basic `Store` trait and a `MemoryStore`

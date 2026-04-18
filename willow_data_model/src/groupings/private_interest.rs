@@ -14,15 +14,15 @@ use crate::is_bitflagged;
 use crate::paths::Path;
 use crate::paths::private::PrivatePathContext;
 use crate::prelude::{Keylike, Namespaced};
-use core::error::Error;
-use core::fmt::{self, Display, Formatter};
 use either::Either::Left;
 use ufotofu::{
     codec::{Blame, Decodable, DecodeError, Encodable},
     codec_relative::{RelativeDecodable, RelativeEncodable},
 };
 
-/// Confidential data that relates to determining the [`AreaOfInterest`] that peers might be interested in synchronising.
+/// Confidential data that relates to determining the [`AreaOfInterest`](crate::groupings::AreaOfInterest) that peers might be interested in synchronising.
+/// 
+/// [`AreaOfInterest`]: crate::groupings::AreaOfInterest
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateInterest<const MCL: usize, const MCC: usize, const MPL: usize, N, S> {

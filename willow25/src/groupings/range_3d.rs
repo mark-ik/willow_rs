@@ -260,3 +260,9 @@ impl GreatestElement for Range3d {
         wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::greatest().into()
     }
 }
+
+impl From<Area> for Range3d {
+    fn from(value: Area) -> Self {
+        Self(value.0.into())
+    }
+}
