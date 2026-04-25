@@ -326,10 +326,8 @@ where
             (None, Some(id)) => {
                 id.encode(consumer).await?;
             }
-            (Some(rel_id), Some(id)) => {
-                if rel_id != id {
-                    id.encode(consumer).await?;
-                }
+            (Some(rel_id), Some(id)) if rel_id != id => {
+                id.encode(consumer).await?;
             }
             _ => {}
         }

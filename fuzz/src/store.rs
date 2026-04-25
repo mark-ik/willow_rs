@@ -134,7 +134,7 @@ pub async fn assert_store_equality<Store1, Store2>(
 
                 let mut payload_producer1 = clone_from_owned_slice(payload_data.clone());
                 let mut payload_producer2 = clone_from_owned_slice(payload_data.clone());
-                let payload_length = payload.len() as u64;
+                let payload_length = payload.len();
 
                 if *nondestructive {
                     match (
@@ -248,7 +248,7 @@ pub async fn assert_store_equality<Store1, Store2>(
 
                 // let payload_data = payload.clone().data();
 
-                let payload_length = payload.len() as u64;
+                let payload_length = payload.len();
                 let payload_digest = payload.digest();
 
                 let entry: Entry = Entry::builder()

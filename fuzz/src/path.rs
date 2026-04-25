@@ -33,6 +33,10 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         self.0.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Construct a new [`PathComponentBox`] from the concatenation of `head` and the `tail`, or return a [`InvalidComponentError`] if the resulting component would be longer than `Self::MAX_COMPONENT_LENGTH`.
     ///
     /// This operation occurs when computing prefix successors, and the default implementation needs to perform an allocation. Implementers of this trait can override this with something more efficient if possible.
@@ -73,9 +77,9 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         if self.0[len - 1] == 0 {
             let mut new_component_vec = Vec::with_capacity(self.len() - 1);
             new_component_vec.extend_from_slice(&self.as_ref()[0..len - 1]);
-            return Some(Self::new(&new_component_vec).unwrap());
+            Some(Self::new(&new_component_vec).unwrap())
         } else {
-            return None;
+            None
         }
     }
 
@@ -123,9 +127,9 @@ impl<const MCL: usize> PathComponentBox<MCL> {
         dec[len - 1] = new_final_byte;
 
         let mut ret_buf = vec![255u8; core::cmp::min(MCL, max_len)];
-        (&mut ret_buf[0..len]).copy_from_slice(&dec[..]);
+        ret_buf[0..len].copy_from_slice(&dec[..]);
 
-        return Self::new(&ret_buf).unwrap();
+        Self::new(&ret_buf).unwrap()
     }
 
     /// Return the least component which is greater than `self` but which is not prefixed by `self`.
@@ -317,14 +321,13 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
     pub fn greater_but_not_prefixed(&self) -> Option<Self> {
         for (i, component) in self.components().enumerate().rev() {
-            if let Some(successor_comp) = component.try_append_zero_byte() {
-                if let Ok(path) = self
+            if let Some(successor_comp) = component.try_append_zero_byte()
+                && let Ok(path) = self
                     .create_prefix(i)
                     .unwrap()
                     .append_component(successor_comp)
-                {
-                    return Some(path);
-                }
+            {
+                return Some(path);
             }
 
             if let Some(successor_comp) = component.greater_but_not_prefixed() {
@@ -457,10 +460,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
         for (i, component) in self.components().enumerate().rev() {
             // Try and do the *next* simplest thing (add a 0 byte to the component).
-            if let Some(component) = component.try_append_zero_byte() {
-                if let Ok(path) = self.create_prefix(i).unwrap().append_component(component) {
-                    return Some(path);
-                }
+            if let Some(component) = component.try_append_zero_byte()
+                && let Ok(path) = self.create_prefix(i).unwrap().append_component(component)
+            {
+                return Some(path);
             }
 
             // Otherwise we need to increment the component fixed-width style!

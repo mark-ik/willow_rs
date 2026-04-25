@@ -1245,11 +1245,11 @@ impl PayloadPrefixStore for PersistentStore {
                 }
 
                 match store.metadata().slice_stream_resumption_info() {
-                    None => return Ok(store.metadata().string_length()),
-                    Some(info) => return Ok(info.start_chunk * CHUNK_SIZE as u64),
+                    None => Ok(store.metadata().string_length()),
+                    Some(info) => Ok(info.start_chunk * CHUNK_SIZE as u64),
                 }
             }
-            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
+            None => Err(InternalOrNoSuchEntryError::NoSuchEntry),
         }
     }
 
@@ -1274,9 +1274,9 @@ impl PayloadPrefixStore for PersistentStore {
                     return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
-                return Ok(store.metadata().slice_stream_resumption_info());
+                Ok(store.metadata().slice_stream_resumption_info())
             }
-            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
+            None => Err(InternalOrNoSuchEntryError::NoSuchEntry),
         }
     }
 

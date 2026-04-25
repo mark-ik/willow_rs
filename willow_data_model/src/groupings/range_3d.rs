@@ -239,11 +239,11 @@ where
         {
             Some(Ordering::Equal)
         } else if cmp_subspaces.is_le() && cmp_paths.is_le() && cmp_times.is_le() {
-            return Some(Ordering::Less);
+            Some(Ordering::Less)
         } else if cmp_subspaces.is_ge() && cmp_paths.is_ge() && cmp_times.is_ge() {
-            return Some(Ordering::Greater);
+            Some(Ordering::Greater)
         } else {
-            return None;
+            None
         }
     }
 }

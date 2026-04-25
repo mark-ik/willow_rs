@@ -1,9 +1,8 @@
 [package]
 name = "willow_fuzz"
 version = "0.0.0"
-authors = ["Automatically generated"]
-publish = false
 edition = "2024"
+publish = false
 
 [package.metadata]
 cargo-fuzz = true
@@ -321,9 +320,10 @@ willow25 = { path = "../willow25", features = ["dev"] }
 
 [lints.clippy]
 large_enum_variant = "allow"
+new_without_default = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 
 [lints.rust]
 async_fn_in_trait = "allow"
-missing_docs = "warn"
+missing_docs = "allow"

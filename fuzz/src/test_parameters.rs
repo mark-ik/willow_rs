@@ -4,7 +4,6 @@ use ed25519_dalek::SigningKey;
 use willow25::prelude::*;
 
 /// This module provides utilities for selecting namespaces and subspaces out of only a small pool of possible values, to make it more likely to trigger interesting test cases when fuzzing.
-
 pub static FAMILY_SK: [u8; 32] = [10; 32];
 pub static FAMILY_PK: [u8; NAMESPACE_ID_WIDTH] = [
     67, 167, 46, 113, 68, 1, 118, 45, 246, 107, 104, 194, 109, 251, 223, 38, 130, 170, 236, 159,
@@ -150,5 +149,9 @@ impl TestPayload {
             TestPayload::C => 3,
             TestPayload::Arbitrary(data) => data.len() as u64,
         }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 }

@@ -107,9 +107,9 @@ fn parse_path(
     if decoded_len > max_path_len {
         Err(ParsePathError::PathTooLong(decoded_len))
     } else if comps.len() > max_component_count {
-        return Err(ParsePathError::TooManyComponents(comps.len()));
+        Err(ParsePathError::TooManyComponents(comps.len()))
     } else {
-        return Ok(comps);
+        Ok(comps)
     }
 }
 

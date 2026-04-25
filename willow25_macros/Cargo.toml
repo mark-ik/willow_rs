@@ -7,9 +7,9 @@ repository = "https://codeberg.org/worm-blossom/willow_rs"
 license = "MIT OR Apache-2.0"
 
 [lib]
+doctest = false
 proc-macro = true
 test = false
-doctest = false
 
 [dependencies]
 proc-macro2 = "1.0.101"
