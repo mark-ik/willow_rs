@@ -22,7 +22,14 @@ fuzz_target!(
 
         assert_eq!(t1.is_full(), t1.is_greatest());
 
-        assert_eq!(t1.includes_willow_range(&t2), t1 >= t2, "t1 {:?} t2 {:?}, t1.partial_cmp(t2) {:?}", t1, t2, t1.partial_cmp(&t2));
+        assert_eq!(
+            t1.includes_willow_range(&t2),
+            t1 >= t2,
+            "t1 {:?} t2 {:?}, t1.partial_cmp(t2) {:?}",
+            t1,
+            t2,
+            t1.partial_cmp(&t2)
+        );
 
         assert_eq!(t1.strictly_includes_willow_range(&t2), t1 > t2);
 

@@ -1,9 +1,9 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use willow25::MCL;
 use willow_data_model::paths::OwnedComponent;
 use willow_fuzz::all_the_ranges::Ranges;
+use willow25::MCL;
 
 fuzz_target!(|data: (Vec<u8>, Ranges)| {
     let (buffer, range) = data;

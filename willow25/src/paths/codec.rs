@@ -75,9 +75,8 @@ impl RelativeEncodable<Path> for Path {
 
     /// Any path can be encoded relative to every path.
     fn can_be_encoded_relative_to(&self, rel: &Path) -> bool {
-        self.0.can_be_encoded_relative_to(
-            <&willow_data_model::paths::Path<MCL, MCC, MPL>>::from(rel),
-        )
+        self.0
+            .can_be_encoded_relative_to(<&willow_data_model::paths::Path<MCL, MCC, MPL>>::from(rel))
     }
 }
 

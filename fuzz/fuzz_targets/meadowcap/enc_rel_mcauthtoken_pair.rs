@@ -4,8 +4,8 @@ use codec_relative::proptest::assert_relative_codec;
 use libfuzzer_sys::fuzz_target;
 use meadowcap::{McAuthorisationToken, PriorAuthedEntryEntryPair};
 use ufotofu::codec_prelude::*;
-use willow25::entry::PayloadDigest;
 use willow_data_model::prelude::*;
+use willow25::entry::PayloadDigest;
 
 fuzz_target!(|data: (
     PriorAuthedEntryEntryPair<
