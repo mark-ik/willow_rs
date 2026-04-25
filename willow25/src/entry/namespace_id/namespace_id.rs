@@ -85,7 +85,7 @@ impl NamespaceId {
     /// assert!(!namespace_id2.is_communal());
     /// ```
     pub fn is_communal(&self) -> bool {
-        self.as_bytes()[NAMESPACE_ID_WIDTH - 1] % 2 == 0
+        self.as_bytes()[NAMESPACE_ID_WIDTH - 1].is_multiple_of(2)
     }
 
     /// Returns whether this namespace id defines an [owned namespace](https://willowprotocol.org/specs/meadowcap/index.html#is_communal) or not.

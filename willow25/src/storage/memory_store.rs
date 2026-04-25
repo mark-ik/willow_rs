@@ -474,7 +474,7 @@ impl Store for MemoryStore {
     {
         let mut store = self.rc.write().await;
 
-        let namespace_store = store.get_or_create_namespace_store(&namespace_id);
+        let namespace_store = store.get_or_create_namespace_store(namespace_id);
 
         match area.subspace() {
             Some(subspace_id) => {
@@ -697,7 +697,7 @@ impl PayloadPrefixStore for MemoryStore {
         let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
 
         match subspace_store.entries.get_mut(key.path()) {
-            None => return Err(InternalOrNoSuchEntryError::NoSuchEntry),
+            None => Err(InternalOrNoSuchEntryError::NoSuchEntry),
             Some(found) => {
                 if let Some(expected) = expected_digest
                     && found.payload_digest != expected
@@ -705,7 +705,7 @@ impl PayloadPrefixStore for MemoryStore {
                     return Err(InternalOrNoSuchEntryError::NoSuchEntry);
                 }
 
-                return Ok(found.payload.metadata().slice_stream_resumption_info());
+                Ok(found.payload.metadata().slice_stream_resumption_info())
             }
         }
     }

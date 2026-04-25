@@ -1,316 +1,329 @@
 [package]
 name = "willow_fuzz"
 version = "0.0.0"
-authors = ["Automatically generated"]
-publish = false
 edition = "2024"
+publish = false
 
 [package.metadata]
 cargo-fuzz = true
 
-[dependencies]
-willow-data-model = { path = "../willow_data_model", features = ["dev"] }
-meadowcap = { path = "../meadowcap", features = ["dev"] }
-willow25 = { path = "../willow25", features = ["dev"] }
-pollster = "0.4.0"
-arbitrary = { version = "1.0.2", features = ["derive"] }
-libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
-order_theory = { version = "0.1.6", features = ["dev"] }
-ufotofu = { workspace = true, features = ["dev"] }
-signature = "2.2.0"
-ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
-bab_rs = "0.5.0-alpha.3"
+[lib]
+doctest = false
+test = false
 
 [[bin]]
+bench = false
+doc = false
 name = "entry_codec"
 path = "fuzz_targets/entry/codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "entry_payload_sync_eq_async"
 path = "fuzz_targets/entry/payload_sync_eq_async.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_area"
 path = "fuzz_targets/groupings/area.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_area_codec_relative"
 path = "fuzz_targets/groupings/area_codec_relative.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_area_of_interest"
 path = "fuzz_targets/groupings/area_of_interest.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_range"
 path = "fuzz_targets/groupings/range.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_range_3d"
 path = "fuzz_targets/groupings/range_3d.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "meadowcap_possibly_valid_write_capability_codec"
 path = "fuzz_targets/meadowcap/possibly_valid_write_capability_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "meadowcap_write_capability_codec"
 path = "fuzz_targets/meadowcap/write_capability_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "meadowcap_write_capability_try_delegate"
 path = "fuzz_targets/meadowcap/write_capability_try_delegate.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_codec_path_extends_path"
 path = "fuzz_targets/path/codec_path_extends_path.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_codec"
 path = "fuzz_targets/path/codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_codec_relative"
 path = "fuzz_targets/path/codec_relative.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_component_index_mut"
 path = "fuzz_targets/path/component_index_mut.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_component_indexing"
 path = "fuzz_targets/path/component_indexing.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_component_indexing_range"
 path = "fuzz_targets/path/component_indexing_range.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_owned_component_indexing"
 path = "fuzz_targets/path/owned_component_indexing.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_owned_component_indexing_range"
 path = "fuzz_targets/path/owned_component_indexing_range.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path"
 path = "fuzz_targets/path/path.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path2"
 path = "fuzz_targets/path/path2.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path3"
 path = "fuzz_targets/path/path3.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor"
 path = "fuzz_targets/path/path_successor.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor_more"
 path = "fuzz_targets/path/path_successor_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor_even_more"
 path = "fuzz_targets/path/path_successor_even_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_predecessor"
 path = "fuzz_targets/path/path_predecessor.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_predecessor_more"
 path = "fuzz_targets/path/path_predecessor_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_predecessor_even_more"
 path = "fuzz_targets/path/path_predecessor_even_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor_of_prefix"
 path = "fuzz_targets/path/successor_of_prefix.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor_of_prefix_more"
 path = "fuzz_targets/path/successor_of_prefix_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_successor_of_prefix_even_more"
 path = "fuzz_targets/path/successor_of_prefix_even_more.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_ordering"
 path = "fuzz_targets/path/ordering.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_digest_codec"
 path = "fuzz_targets/test_parameters/test_digest_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_namespace_codec"
 path = "fuzz_targets/test_parameters/test_namespace_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_namespace_order"
 path = "fuzz_targets/test_parameters/test_namespace_order.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_subspace_codec"
 path = "fuzz_targets/test_parameters/test_subspace_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_subspace_order"
 path = "fuzz_targets/test_parameters/test_subspace_order.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "test_parameters_test_subspace_signature_codec"
 path = "fuzz_targets/test_parameters/test_subspace_signature_codec.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "path_private_path_context"
 path = "fuzz_targets/path/private_path_context.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "groupings_private_interest"
 path = "fuzz_targets/groupings/private_interest.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "meadowcap_enc_rel_mcauthtoken_pair"
 path = "fuzz_targets/meadowcap/enc_rel_mcauthtoken_pair.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "meadowcap_enc_rel_mcauthtoken_pair_25"
 path = "fuzz_targets/meadowcap/enc_rel_mcauthtoken_pair_25.rs"
 test = false
-doc = false
-bench = false
 
 [[bin]]
+bench = false
+doc = false
 name = "store_equiv"
 path = "fuzz_targets/store/equiv.rs"
 test = false
-doc = false
-bench = false
+
+[dependencies]
+arbitrary = { version = "1.0.2", features = ["derive"] }
+bab_rs = "0.5.0-alpha.3"
+ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
+libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+meadowcap = { path = "../meadowcap", features = ["dev"] }
+order_theory = { version = "0.1.6", features = ["dev"] }
+pollster = "0.4.0"
+signature = "2.2.0"
+ufotofu = { workspace = true, features = ["dev"] }
+willow-data-model = { path = "../willow_data_model", features = ["dev"] }
+willow25 = { path = "../willow25", features = ["dev"] }
+
+[lints.clippy]
+large_enum_variant = "allow"
+new_without_default = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
+
+[lints.rust]
+async_fn_in_trait = "allow"
+missing_docs = "allow"

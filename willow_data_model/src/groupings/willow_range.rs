@@ -6,9 +6,7 @@ use core::ops::{Bound, RangeBounds};
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, size_hint};
 
-use order_theory::{
-    GreatestElement, LeastElement, SuccessorExceptForGreatest,
-};
+use order_theory::{GreatestElement, LeastElement, SuccessorExceptForGreatest};
 
 use crate::prelude::EmptyGrouping;
 

@@ -3,13 +3,15 @@ name = "willow25-macros"
 version = "0.1.0"
 edition = "2024"
 description = "Procedural macros for the willow25 crate."
-license = "MIT OR Apache-2.0"
 repository = "https://codeberg.org/worm-blossom/willow_rs"
+license = "MIT OR Apache-2.0"
 
 [lib]
+doctest = false
 proc-macro = true
+test = false
 
 [dependencies]
-syn = { version = "2.0.106", features = ["full"] }
-quote = "1.0.40"
 proc-macro2 = "1.0.101"
+quote = "1.0.40"
+syn = { version = "2.0.106", features = ["full"] }

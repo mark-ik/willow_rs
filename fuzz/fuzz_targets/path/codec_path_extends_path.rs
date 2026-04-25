@@ -3,8 +3,8 @@
 use codec_relative::proptest::assert_relative_codec_canonic_and_known_len;
 use libfuzzer_sys::fuzz_target;
 use ufotofu::codec_prelude::*;
-use willow_data_model::prelude::*;
 use willow_data_model::paths::path_extends_path::*;
+use willow_data_model::prelude::*;
 
 fuzz_target!(|data: (
     Path<4, 4, 4>,

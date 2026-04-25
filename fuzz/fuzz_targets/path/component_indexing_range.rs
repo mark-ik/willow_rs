@@ -1,8 +1,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use willow25::MCL;
 use willow_data_model::paths::Component;
+use willow25::MCL;
 
 use willow_fuzz::all_the_ranges::Ranges;
 

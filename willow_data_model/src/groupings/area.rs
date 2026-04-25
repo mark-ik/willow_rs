@@ -274,10 +274,10 @@ where
     where
         Coord: Coordinatelike<MCL, MCC, MPL, S>,
     {
-        if let Some(s) = self.subspace() {
-            if s != coord.wdm_subspace_id() {
-                return false;
-            }
+        if let Some(s) = self.subspace()
+            && s != coord.wdm_subspace_id()
+        {
+            return false;
         }
 
         if coord.wdm_timestamp() < *self.times().start() {

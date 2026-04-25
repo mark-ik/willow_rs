@@ -21,7 +21,7 @@ use ufotofu::{
 };
 
 /// Confidential data that relates to determining the [`AreaOfInterest`](crate::groupings::AreaOfInterest) that peers might be interested in synchronising.
-/// 
+///
 /// [`AreaOfInterest`]: crate::groupings::AreaOfInterest
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
@@ -326,10 +326,8 @@ where
             (None, Some(id)) => {
                 id.encode(consumer).await?;
             }
-            (Some(rel_id), Some(id)) => {
-                if rel_id != id {
-                    id.encode(consumer).await?;
-                }
+            (Some(rel_id), Some(id)) if rel_id != id => {
+                id.encode(consumer).await?;
             }
             _ => {}
         }
