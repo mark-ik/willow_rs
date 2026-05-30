@@ -1,8 +1,14 @@
+# 0.5.0
+
+Update `bab_rs` dependency to `0.6.0`.
+
 # 0.5.0-alpha.1
 
 #### Breaking
 
 Remove the `Arbitrary` impl of `McAuthorisationToken`.
+
+Update `ufotofu` dependency to `0.12.1`.
 
 #### Non-Breaking
 
