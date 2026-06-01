@@ -38,6 +38,8 @@ use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
 use frugal_async::Mutex;
 use order_theory::GreatestElement;
+use order_theory::LeastElement;
+use order_theory::TrySuccessor;
 use std::path;
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
@@ -502,6 +504,46 @@ impl PersistentStore {
         let _ = async_fs::remove_dir_all(&tmp_root).await;
 
         Ok(NondestructiveInsert::Success(authed_entry))
+    }
+
+    /// Writes all [`Subspace`]s within a given [`Namespace`] with at least one known entry from within the store into the given consumer.
+    pub async fn subspaces<C>(
+        &self,
+        namespace_id: &NamespaceId,
+        consumer: &mut C,
+    ) -> Result<(), StoreOrConsumerError<PersistentStoreError, C::Error>>
+    where
+        C: Consumer<Item = SubspaceId, Final = ()>,
+    {
+        let store = self.rc.read().await;
+        let namespace_keyspace = store
+            .namespace_keyspace(namespace_id)
+            .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
+
+        let mut current_subspace = Some(SubspaceId::least());
+
+        while let Some(subspace) = current_subspace {
+            let mut iter = namespace_keyspace.range(subspace.to_bytes()..);
+
+            if let Some(guard) = iter.next() {
+                let key = guard.key().map_err(|err| {
+                    StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err))
+                })?;
+
+                let (subspace, _path, _timestamp) = decode_spt_key(&key).await;
+
+                current_subspace = subspace.try_successor();
+
+                consumer
+                    .consume_item(subspace)
+                    .await
+                    .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+            } else {
+                current_subspace = None
+            }
+        }
+
+        Ok(())
     }
 }
 
