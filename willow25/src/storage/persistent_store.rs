@@ -525,21 +525,22 @@ impl PersistentStore {
         while let Some(subspace) = current_subspace {
             let mut iter = namespace_keyspace.range(subspace.to_bytes()..);
 
-            if let Some(guard) = iter.next() {
-                let key = guard.key().map_err(|err| {
-                    StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err))
-                })?;
+            match iter.next() {
+                Some(guard) => {
+                    let key = guard.key().map_err(|err| {
+                        StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err))
+                    })?;
 
-                let (subspace, _path, _timestamp) = decode_spt_key(&key).await;
+                    let (subspace, _path, _timestamp) = decode_spt_key(&key).await;
 
-                current_subspace = subspace.try_successor();
+                    current_subspace = subspace.try_successor();
 
-                consumer
-                    .consume_item(subspace)
-                    .await
-                    .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
-            } else {
-                current_subspace = None
+                    consumer
+                        .consume_item(subspace)
+                        .await
+                        .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                }
+                None => current_subspace = None,
             }
         }
 
@@ -1659,9 +1660,12 @@ mod test {
             let (gemma_id, gemma_secret) = randomly_generate_subspace(&mut csprng);
             let (dalton_id, dalton_secret) = randomly_generate_subspace(&mut csprng);
 
+            let (other_namespace_id, other_namespace_secret) =
+                randomly_generate_namespace(&mut csprng);
+
             let alfie_cap = write_cap(&namespace_id, &namespace_secret, &alfie_id);
             let betty_cap = write_cap(&namespace_id, &namespace_secret, &betty_id);
-            let gemma_cap = write_cap(&namespace_id, &namespace_secret, &gemma_id);
+            let gemma_cap = write_cap(&other_namespace_id, &other_namespace_secret, &gemma_id);
             let dalton_cap = write_cap(&namespace_id, &namespace_secret, &dalton_id);
 
             write_entry(&mut store, &alfie_cap, &alfie_secret).await;
@@ -1678,7 +1682,7 @@ mod test {
 
             let subspaces: Vec<SubspaceId> = subspace_consumer.into();
 
-            assert_eq!(subspaces.len(), 4);
+            assert_eq!(subspaces.len(), 3);
 
             let has_alfie = subspaces
                 .iter()
@@ -1696,7 +1700,7 @@ mod test {
                 .iter()
                 .find(|subspace| *subspace == &gemma_id)
                 .is_some();
-            assert!(has_gemma);
+            assert!(!has_gemma);
 
             let has_dalton = subspaces
                 .iter()
