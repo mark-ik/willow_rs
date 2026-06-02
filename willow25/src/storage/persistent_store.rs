@@ -38,6 +38,8 @@ use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
 use frugal_async::Mutex;
 use order_theory::GreatestElement;
+use order_theory::LeastElement;
+use order_theory::TrySuccessor;
 use std::path;
 use ufotofu::BulkProducer;
 use ufotofu::IntoConsumer;
@@ -502,6 +504,47 @@ impl PersistentStore {
         let _ = async_fs::remove_dir_all(&tmp_root).await;
 
         Ok(NondestructiveInsert::Success(authed_entry))
+    }
+
+    /// Writes all [`Subspace`]s within a given [`Namespace`] with at least one known entry from within the store into the given consumer.
+    pub async fn subspaces<C>(
+        &self,
+        namespace_id: &NamespaceId,
+        consumer: &mut C,
+    ) -> Result<(), StoreOrConsumerError<PersistentStoreError, C::Error>>
+    where
+        C: Consumer<Item = SubspaceId, Final = ()>,
+    {
+        let store = self.rc.read().await;
+        let namespace_keyspace = store
+            .namespace_keyspace(namespace_id)
+            .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
+
+        let mut current_subspace = Some(SubspaceId::least());
+
+        while let Some(subspace) = current_subspace {
+            let mut iter = namespace_keyspace.range(subspace.to_bytes()..);
+
+            match iter.next() {
+                Some(guard) => {
+                    let key = guard.key().map_err(|err| {
+                        StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err))
+                    })?;
+
+                    let (subspace, _path, _timestamp) = decode_spt_key(&key).await;
+
+                    current_subspace = subspace.try_successor();
+
+                    consumer
+                        .consume_item(subspace)
+                        .await
+                        .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                }
+                None => current_subspace = None,
+            }
+        }
+
+        Ok(())
     }
 }
 
@@ -1552,6 +1595,8 @@ mod test {
 
     use super::*;
 
+    use rand::rngs::OsRng;
+
     pub static FAMILY_SK: [u8; 32] = [10; 32];
     pub static FAMILY_PK: [u8; NAMESPACE_ID_WIDTH] = [
         67, 167, 46, 113, 68, 1, 118, 45, 246, 107, 104, 194, 109, 251, 223, 38, 130, 170, 236,
@@ -1574,6 +1619,97 @@ mod test {
         } else {
             WriteCapability::new_owned(namespace_secret, subspace_id.clone())
         }
+    }
+
+    async fn write_entry(
+        store: &mut PersistentStore,
+        cap: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) {
+        let mut payload = String::from("Hello").into_bytes().into_producer();
+        store
+            .create_entry(
+                cap.granted_namespace(),
+                cap.receiver(),
+                &Path::new(),
+                Timestamp::from(0),
+                &mut payload,
+                5,
+                cap,
+                secret,
+            )
+            .await
+            .unwrap();
+    }
+
+    #[test]
+    fn persistent_store_subspaces() {
+        pollster::block_on(async {
+            let mut csprng = OsRng;
+
+            let fspath = "./testsubspaces_store/";
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+
+            let namespace_id = NamespaceId::from_bytes(&FAMILY_PK);
+            let namespace_secret = NamespaceSecret::from(SigningKey::from_bytes(&FAMILY_SK));
+
+            let (alfie_id, alfie_secret) = randomly_generate_subspace(&mut csprng);
+            let (betty_id, betty_secret) = randomly_generate_subspace(&mut csprng);
+            let (gemma_id, gemma_secret) = randomly_generate_subspace(&mut csprng);
+            let (dalton_id, dalton_secret) = randomly_generate_subspace(&mut csprng);
+
+            let (other_namespace_id, other_namespace_secret) =
+                randomly_generate_namespace(&mut csprng);
+
+            let alfie_cap = write_cap(&namespace_id, &namespace_secret, &alfie_id);
+            let betty_cap = write_cap(&namespace_id, &namespace_secret, &betty_id);
+            let gemma_cap = write_cap(&other_namespace_id, &other_namespace_secret, &gemma_id);
+            let dalton_cap = write_cap(&namespace_id, &namespace_secret, &dalton_id);
+
+            write_entry(&mut store, &alfie_cap, &alfie_secret).await;
+            write_entry(&mut store, &betty_cap, &betty_secret).await;
+            write_entry(&mut store, &gemma_cap, &gemma_secret).await;
+            write_entry(&mut store, &dalton_cap, &dalton_secret).await;
+
+            let mut subspace_consumer = vec![].into_consumer();
+
+            store
+                .subspaces(&namespace_id, &mut subspace_consumer)
+                .await
+                .unwrap();
+
+            let subspaces: Vec<SubspaceId> = subspace_consumer.into();
+
+            assert_eq!(subspaces.len(), 3);
+
+            let has_alfie = subspaces
+                .iter()
+                .find(|subspace| *subspace == &alfie_id)
+                .is_some();
+            assert!(has_alfie);
+
+            let has_betty = subspaces
+                .iter()
+                .find(|subspace| *subspace == &betty_id)
+                .is_some();
+            assert!(has_betty);
+
+            let has_gemma = subspaces
+                .iter()
+                .find(|subspace| *subspace == &gemma_id)
+                .is_some();
+            assert!(!has_gemma);
+
+            let has_dalton = subspaces
+                .iter()
+                .find(|subspace| *subspace == &dalton_id)
+                .is_some();
+            assert!(has_dalton);
+
+            let _ = remove_dir_all(fspath);
+        });
     }
 
     #[test]
