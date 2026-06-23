@@ -323,6 +323,8 @@ large_enum_variant = "allow"
 new_without_default = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
+unit_cmp = "allow"
+missing_safety_doc = "allow"
 
 [lints.rust]
 async_fn_in_trait = "allow"
