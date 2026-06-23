@@ -244,7 +244,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         Self::from_components(&components[..])
     }
 
-    pub fn from_slices_iter<'a, I, T>(_total_length: usize, iter: &mut I) -> Result<Self, PathError>
+    pub fn from_slices_iter<I, T>(_total_length: usize, iter: &mut I) -> Result<Self, PathError>
     where
         I: ExactSizeIterator<Item = T>,
         T: AsRef<[u8]>,
