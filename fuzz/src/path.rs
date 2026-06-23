@@ -488,7 +488,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         // This implementation is less elegant than it could be. But I don't care - the fuzz test passes, and it is for testing only.
         for (i, component) in self.components().enumerate().rev() {
             // When encountering an empty component, simply remove it.
-            if component.len() == 0 {
+            if component.is_empty() {
                 return Some(self.create_prefix(i).unwrap());
             } else {
                 let decremented = match component.try_remove_zero_byte() {
@@ -524,7 +524,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         }
 
         // There was no component; return None.
-        return None;
+        None
     }
 
     pub fn create_slice<R>(&self, range: R) -> Option<Self>
