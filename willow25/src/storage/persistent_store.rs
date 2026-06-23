@@ -538,7 +538,7 @@ impl PersistentStore {
                     consumer
                         .consume_item(subspace)
                         .await
-                        .map_err(|err| StoreOrConsumerError::ConsumerError(err))?;
+                        .map_err(StoreOrConsumerError::ConsumerError)?;
                 }
                 None => current_subspace = None,
             }
