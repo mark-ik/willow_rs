@@ -32,7 +32,7 @@ fuzz_target!(|data: (Vec<u8>, Ranges)| {
                 if r.end > buffer.len() {
                     return;
                 }
-                assert_eq!(comp[r.clone()].as_bytes(), &buffer[r]);
+                assert_eq!(comp[r].as_bytes(), &buffer[r]);
             }
             Ranges::RangeInclusive(r) => {
                 if r.end() >= &buffer.len() {
@@ -44,7 +44,7 @@ fuzz_target!(|data: (Vec<u8>, Ranges)| {
                 if r.end >= buffer.len() {
                     return;
                 }
-                assert_eq!(comp[r.clone()].as_bytes(), &buffer[r]);
+                assert_eq!(comp[r].as_bytes(), &buffer[r]);
             }
         }
     }
