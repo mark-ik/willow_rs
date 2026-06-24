@@ -927,7 +927,9 @@ where
 
         let mut delegations = Vec::new();
 
-        for _ in 0..delegations_length as usize {
+        for _ in 0..usize::try_from(delegations_length)
+            .map_err(|_| DecodeError::Other(Blame::OurFault))?
+        {
             let area = producer
                 .produce_relative_decoded(
                     delegations
@@ -1043,7 +1045,9 @@ where
 
         let mut delegations = Vec::new();
 
-        for _ in 0..delegations_length as usize {
+        for _ in 0..usize::try_from(delegations_length)
+            .map_err(|_| DecodeError::Other(Blame::OurFault))?
+        {
             let area = producer
                 .produce_relative_decoded_canonic(
                     delegations
