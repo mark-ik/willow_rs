@@ -20,6 +20,7 @@ large_enum_variant = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 cast_possible_truncation = "warn"
+cast_lossless = "warn"
 
 [workspace.lints.rust]
 async_fn_in_trait = "allow"

@@ -95,7 +95,7 @@ impl TryFrom<Duration> for Timestamp {
 /// Creates a duration which corresponds to the number of microsecond represented in the timestamp.
 impl From<Timestamp> for Duration {
     fn from(value: Timestamp) -> Self {
-        Duration::from_total_nanoseconds((value.0 as i128) * 1000)
+        Duration::from_total_nanoseconds(i128::from(value.0) * 1000)
     }
 }
 
