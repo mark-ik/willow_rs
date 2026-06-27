@@ -32,8 +32,8 @@ const DEFAULT_NAMESPACE_SECRET_BYTES: [u8; SECRET_KEY_LENGTH] = [
 
 /// The [default payload digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest) as bytes (WILLIAM3 digest of the empty string).
 const DEFAULT_PAYLOAD_DIGEST_BYTES: [u8; PAYLOAD_DIGEST_WIDTH] = [
-    59, 99, 143, 200, 242, 251, 104, 65, 131, 37, 163, 107, 71, 24, 255, 176, 125, 228, 87, 172,
-    48, 19, 147, 168, 69, 70, 106, 121, 238, 163, 40, 107,
+    150, 211, 76, 84, 120, 69, 130, 49, 227, 100, 118, 121, 82, 170, 234, 2, 163, 29, 34, 3, 198,
+    111, 67, 101, 105, 46, 249, 31, 53, 16, 104, 210,
 ];
 
 /// Since the default payload digest is the WILLIAM3 digest of the empty string, this constant is 0.
@@ -41,10 +41,10 @@ pub const DEFAULT_PAYLOAD_LENGTH: u64 = 0;
 
 /// The [signature](https://willowprotocol.org/specs/meadowcap/index.html#mcat_sig) for the [`default_authorisation_token`] as bytes.
 const DEFAULT_AUTHORISATION_TOKEN_SIGNATURE_BYTES: [u8; SIGNATURE_LENGTH] = [
-    149, 102, 47, 26, 70, 113, 114, 184, 62, 108, 253, 99, 43, 252, 101, 159, 127, 61, 86, 248,
-    177, 195, 52, 183, 27, 177, 171, 79, 4, 66, 175, 75, 179, 71, 242, 237, 58, 151, 136, 166, 205,
-    102, 219, 6, 227, 87, 33, 155, 39, 237, 251, 112, 146, 95, 149, 84, 49, 246, 154, 78, 67, 190,
-    145, 0,
+    42, 201, 58, 210, 193, 63, 237, 182, 150, 52, 93, 186, 198, 231, 18, 84, 233, 156, 180, 68,
+    229, 232, 27, 145, 111, 202, 8, 120, 240, 168, 169, 147, 43, 209, 164, 232, 70, 225, 202, 131,
+    55, 123, 116, 10, 41, 184, 87, 10, 133, 3, 141, 80, 102, 43, 168, 175, 102, 229, 104, 60, 147,
+    82, 20, 1,
 ];
 
 fn build_default_authorisation_token() -> AuthorisationToken {
