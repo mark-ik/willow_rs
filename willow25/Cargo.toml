@@ -32,12 +32,15 @@ willow25-macros = { path = "../willow25_macros", version = "0.1.0" }
 # Dependencies when enabling the `dev` feature:
 arbitrary = { version = "1.0.2", features = ["derive"], optional = true }
 
+# Depend on `futures-lite` for `zip` combinator when enabling `drop_format`:
+futures-lite = {version = "1.4.2", optional = true}
+
 [dev-dependencies]
 pollster = "0.4.0"
 rand = "0.8.0"
 
 [features]
-default = ["std"]
+default = ["std", "drop_format"]
 dev = [
   "bab_rs/dev",
   "dep:arbitrary",
@@ -45,6 +48,7 @@ dev = [
   "std",
   "willow-data-model/dev",
 ]
+drop_format = ["std", "futures-lite"]
 std = ["hifitime/std", "willow-data-model/std"]
 
 [lints]
