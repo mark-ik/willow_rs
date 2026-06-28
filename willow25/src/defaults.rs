@@ -12,7 +12,7 @@
 //! let token = default_authorisation_token();
 //! ```
 
-use crate::authorisation::{AuthorisationToken, WriteCapability};
+use crate::authorisation::{AuthorisationToken, PossiblyAuthorisedEntry, WriteCapability};
 use crate::prelude::*;
 use ed25519_dalek::{SECRET_KEY_LENGTH, SIGNATURE_LENGTH, Signature, SigningKey};
 #[cfg(feature = "std")]
@@ -155,4 +155,14 @@ pub fn default_entry() -> Entry {
         .timestamp(0)
         .default_payload()
         .build()
+}
+
+/// Returns the [default entry](https://willowprotocol.org/misc-definitions/index.html#default_entry) authorised by the
+/// [default authorisation token](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_authorisation_token).
+pub fn default_authorised_entry() -> AuthorisedEntry {
+    let entry = default_entry();
+    let authorisation_token = default_authorisation_token();
+    unsafe {
+        PossiblyAuthorisedEntry::new(entry, authorisation_token).into_authorised_entry_unchecked()
+    }
 }
