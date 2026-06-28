@@ -368,9 +368,14 @@ impl PriorAuthedEntryEntryPair {
         &self.prior_authed_entry
     }
 
-    /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
+    /// Returns the entry included by the [`WriteCapability`] being privately encoded againhttps://willowprotocol.org/specs/confidential-sync/index.html#sync_default_authorisation_tokenst.
     pub fn entry(&self) -> &Entry {
         &self.entry
+    }
+
+    /// Consumes `self` to return the underlying [`AuthorisedEntry`] and [`Entry`].
+    pub fn into_parts(self) -> (AuthorisedEntry, Entry) {
+        (self.prior_authed_entry, self.entry)
     }
 }
 
