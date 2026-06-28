@@ -209,6 +209,10 @@ pub use willow25_macros::path_internal;
 
 pub mod authorisation;
 pub mod defaults;
+
+#[cfg(feature = "drop_format")]
+pub mod drop_format;
+
 pub mod entry;
 pub mod groupings;
 pub mod paths;
@@ -247,3 +251,8 @@ pub const MCC: usize = 4096;
 
 /// The [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length) of [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model): `4096`.
 pub const MPL: usize = 4096;
+
+/// Checks if a bit of a given byte is flagged at a particular index (with 0 being the most significant bit).
+pub(crate) fn is_bitflagged(byte: u8, index: usize) -> bool {
+    byte & (1u8 << (7 - index)) != 0u8
+}
