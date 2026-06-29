@@ -34,11 +34,7 @@ pub use encode::*;
 mod slice_metadata;
 pub use slice_metadata::{DropSliceMetadata, SliceMetadataError};
 
-/// Feeds pairs of ([`DropSliceMetadata`], [`BulkProducer<Item=u8>`]) into the given `consumer` for each [`AuthorisedEntry`] in the `store` produced by the
-/// given `entry_producer`. The [`BulkProducer<Item=u8>`] in each case produces the 64-grouped verifiable slice stream of the largest available prefix of the payload of
-/// the corresponding [`AuthorisedEntry`].
-///
-/// Using a [`DropEncoder`] as the `consumer` will result in an encoding of the produced entries in the [Willow drop format](https://willowprotocol.org/specs/drop-format/index.html#drop).
+/// Reads entries from the given `entry_producer`, retrieves their payloads from the `store`, computes corresponding [`DropSliceMetadata`], and writes that data into the given `consumer`. Using a [`DropEncoder`] as the `consumer` will result in an encoding of the produced entries in the [Willow drop format](https://willowprotocol.org/specs/drop-format/index.html#drop).
 pub async fn export_drop<S, C, P>(
     store: &mut S,
     entry_producer: &mut P,
@@ -156,6 +152,11 @@ where
 ///
 /// If `skip_incompatible_slices` is `true`, partial payload slices which cannot be appended to an existing
 /// prefix are ignored, otherwise an error will be reported and the import stopped when such slices are encountered.
+///
+/// In practice, if the store already has a non-empty prefix of a payload, then it will discard any payload data
+/// for that entry (or error if `skip_incompatible_slices` is `false`), unless the payload data in the drop
+/// happens to start exactly where the stored non-empty prefix ends. This is not great, and we will update this
+/// method to successfully import payload data under more conditions in the future.
 pub async fn import_drop<S, P, PP>(
     store: &mut S,
     producer: &mut P,
@@ -248,9 +249,9 @@ pub enum ExportDropError<StoreError, ConsumerError, ProducerError> {
     ConsumerError(ConsumerError),
     /// The producer providing entries to include in the drop reported an error.
     ProducerError(ProducerError),
-    /// An entry was deleted while being exported, invalidating the drop.
+    /// An entry was deleted concurrently to it being exported, invalidating the encoding we have emitted already.
     EntryDeleted,
-    /// Some other error occurred
+    /// Some other error occurred.
     OtherError(Blame),
 }
 

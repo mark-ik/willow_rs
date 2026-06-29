@@ -26,7 +26,7 @@ where
     chunk_offset: u64,
 }
 
-/// A [`BulkProducer<Item=u8>`] produced by a [`DropDecoder`], which produces the [verifiable slice stream]() for one contiguous slice of the payload of one [`AuthorisedEntry`] decoded from the [Willow Drop Format]().
+/// A [`BulkProducer<Item=u8>`] produced by a [`DropDecoder`], which produces the [verifiable slice stream](https://bab-hash.org/spec#slice_verification) for one contiguous slice of the payload of one [`AuthorisedEntry`] decoded from the [Willow Drop Format](https://willowprotocol.org/specs/drop-format/index.html#willow_drop_format).
 ///
 /// # Warning
 ///
@@ -43,6 +43,7 @@ where
 impl<P: BulkProducer<Item = u8>> SliceStreamProducer<P> {
     /// Manually constructs a `PayloadProducer` from a [limited](ProducerExt::to_limit) [`BulkProducer<Item=u8>`]. For development and debugging purposes only.
     #[cfg(feature = "dev")]
+    #[doc(hidden)]
     pub fn new(inner: Limit<P>) -> Self {
         SliceStreamProducer {
             slice_bytes: Some(inner),
@@ -55,8 +56,7 @@ impl<P> DropDecoder<P>
 where
     P: BulkProducer<Item = u8>,
 {
-    /// Creates a new decoder from the given `drop_producer`, which produces items by attempting to decode entries encoded in the [Willow drop format](https://willowprotocol.org/specs/drop-format/index.html#drop)
-    /// from it.
+    /// Creates a new decoder from the given `drop_producer`. The `drop_producer` must emit the bytes of an encoded [Willow drop](https://willowprotocol.org/specs/drop-format/index.html#drop). The `DropDecoder` then acts as a producer of decoded entries.
     pub fn new(drop_producer: P) -> Self {
         Self {
             drop_bytes: Rc::new(TakeCell::new_with(Some(drop_producer))),
@@ -354,7 +354,7 @@ where
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-/// The errors which can be encountered when exporting a drop.
+/// The errors which can be encountered when importing a drop.
 pub enum DecodeDropError<ProducerError, OtherReason> {
     /// The drop encoding ended sooner than expected.
     UnexpectedEndOfInput,

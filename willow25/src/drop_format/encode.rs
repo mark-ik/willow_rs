@@ -20,8 +20,9 @@ pub enum EncodeDropError<ProducerError, ConsumerError> {
     OtherError(Blame),
 }
 
-/// A wrapper for a [`BulkConsumer<Item=u8>`] which consumes pairs of ([`DropSliceMetadata`], [`BulkProducer<Item=u8>`]) describing slices
-/// of a drop and producing the corresponding bytes, and writes the associated drop encoding into the wrapped consumer.
+/// A wrapper for a [`BulkConsumer<Item=u8>`]. The wrapper consumes the pairs of ([`DropSliceMetadata`], [`BulkProducer<Item=u8>`]) that describe the entries and payload slices of a drop. It writes the associated drop encoding into the wrapped consumer.
+///
+/// The bulk producers that are part of the consumed pairs must be producers that emit the payload slices. The associated [`DropSliceMetadata`] provides not only metadata about those slices, but also describes the entries that make up the drop in the first place.
 pub struct DropEncoder<C, P>
 where
     C: BulkConsumer<Item = u8>,

@@ -28,6 +28,8 @@ pub enum SliceMetadataError {
 /// This metadata consists of the [`AuthorisedEntry`] of which the slice is a part, the chunk index
 /// at which the slice starts, the number of chunks in the slice, and the [`left_skip`](https://worm-blossom.github.io/bab/#left_skip) minimising
 /// the verification data required for this slice in the context of the drop.
+///
+/// The drop format APIs usually work with producers of payload slices, paired with a [`DropSliceMetadata`]. The entries that make up a drop are typically communicated only through the `entry` field of the `DropSliceMetadata`.
 #[derive(Debug, Clone)]
 pub struct DropSliceMetadata {
     /// The [entry](AuthorisedEntry) to which this payload slice contributes.
@@ -84,7 +86,7 @@ impl DropSliceMetadata {
         self.first_chunk
     }
 
-    /// Returns the number of chunk in the payload slice described by `self`.
+    /// Returns the number of chunks in the payload slice described by `self`.
     pub fn chunk_count(&self) -> u64 {
         self.chunk_count
     }
