@@ -1,5 +1,3 @@
-use std::fmt::Debug;
-
 use super::DropSliceMetadata;
 use crate::authorisation::{PossiblyAuthorisedEntry, PriorAuthedEntryEntryPair};
 use crate::defaults::default_authorised_entry;
@@ -77,24 +75,20 @@ where
 
 impl<P> Producer for DropDecoder<P>
 where
-    P: BulkProducer<Item = u8>,
+    P: BulkProducer<Item = u8, Final = ()>,
 {
     type Item = (DropSliceMetadata, SliceStreamProducer<P>);
 
     type Final = ();
 
-    type Error = DecodeDropError<P::Error, Blame>;
+    type Error = DecodeError<(), P::Error, Blame>;
 
     async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
         let Some(mut bytes) = self.drop_bytes.take().await else {
-            return Err(DecodeDropError::UnexpectedEndOfInput);
+            return Err(DecodeError::UnexpectedEndOfInput(()));
         };
 
-        let header = match bytes
-            .produce()
-            .await
-            .map_err(DecodeDropError::ProducerError)?
-        {
+        let header = match bytes.produce().await.map_err(DecodeError::ProducerError)? {
             Left(0u8) => {
                 // The zero byte indicates that the drop is finished.
                 return Ok(Right(()));
@@ -102,7 +96,7 @@ where
             Left(header) => header,
             Right(_) => {
                 // We reached the end of the stream without the zero byte indicating the end of the drop!
-                return Err(DecodeDropError::UnexpectedEndOfInput);
+                return Err(DecodeError::UnexpectedEndOfInput(()));
             }
         };
 
@@ -119,24 +113,34 @@ where
             let subspace_is_encoded = is_bitflagged(header, 3);
 
             let namespace_id = if namespace_is_encoded {
-                NamespaceId::decode(&mut bytes).await?
+                NamespaceId::decode(&mut bytes)
+                    .await
+                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?
             } else {
                 entry_state.namespace_id().clone()
             };
 
             let subspace_id = if subspace_is_encoded {
-                SubspaceId::decode(&mut bytes).await?
+                SubspaceId::decode(&mut bytes)
+                    .await
+                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?
             } else {
                 entry_state.subspace_id().clone()
             };
 
             let path = Path::relative_decode(entry_state.path(), &mut bytes).await?;
 
-            let timestamp = cu64_decode(header, 2, 4, &mut bytes).await?;
+            let timestamp = cu64_decode(header, 2, 4, &mut bytes)
+                .await
+                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
 
-            let payload_length = cu64_decode_standalone(&mut bytes).await?;
+            let payload_length = cu64_decode_standalone(&mut bytes)
+                .await
+                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
 
-            let payload_digest = PayloadDigest::decode(&mut bytes).await?;
+            let payload_digest = PayloadDigest::decode(&mut bytes)
+                .await
+                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
 
             let entry = Entry::builder()
                 .namespace_id(namespace_id)
@@ -149,20 +153,21 @@ where
 
             let pair = PriorAuthedEntryEntryPair::new(entry_state.clone(), entry);
 
-            let auth_token = AuthorisationToken::relative_decode(&pair, &mut bytes)
-                .await
-                .map_err(DecodeDropError::from)?;
+            let auth_token = AuthorisationToken::relative_decode(&pair, &mut bytes).await?;
 
             let (_, entry) = pair.into_parts();
 
             let decoded_authed_entry = PossiblyAuthorisedEntry::new(entry, auth_token)
                 .into_authorised_entry()
-                .map_err(|_| DecodeDropError::BadEntry)?;
+                .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
             self.entry_state = Some(decoded_authed_entry.clone());
         }
 
-        let entry_state = self.entry_state.take().ok_or(DecodeDropError::BadEntry)?;
+        let entry_state = self
+            .entry_state
+            .take()
+            .ok_or(DecodeError::Other(Blame::TheirFault))?;
 
         let payload_length = entry_state.payload_length();
         let max_chunks = payload_length.div_ceil(CHUNK_SIZE as u64);
@@ -176,7 +181,9 @@ where
 
             // Single incomplete payload slice starting from 0
             0b0000_0010 => {
-                let prefix_chunks = cu64_decode_standalone(&mut bytes).await?;
+                let prefix_chunks = cu64_decode_standalone(&mut bytes)
+                    .await
+                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
                 (prefix_chunks, 0, false)
             }
 
@@ -185,24 +192,26 @@ where
                 match bytes
                     .peek(async |&next| is_bitflagged(next, 0))
                     .await
-                    .map_err(DecodeDropError::ProducerError)?
+                    .map_err(DecodeError::ProducerError)?
                 {
                     Left(true) => {
                         // The next byte is the start of a new slice, carry on
 
-                        let Left(slice_header) = bytes
-                            .produce()
-                            .await
-                            .map_err(DecodeDropError::ProducerError)?
+                        let Left(slice_header) =
+                            bytes.produce().await.map_err(DecodeError::ProducerError)?
                         else {
-                            return Err(DecodeDropError::UnexpectedEndOfInput);
+                            return Err(DecodeError::UnexpectedEndOfInput(()));
                         };
 
                         let prior_end = self.chunk_offset;
 
-                        self.chunk_offset += cu64_decode(slice_header, 3, 1, &mut bytes).await?;
+                        self.chunk_offset += cu64_decode(slice_header, 3, 1, &mut bytes)
+                            .await
+                            .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
 
-                        let chunk_count = cu64_decode(slice_header, 4, 4, &mut bytes).await?;
+                        let chunk_count = cu64_decode(slice_header, 4, 4, &mut bytes)
+                            .await
+                            .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
 
                         let left_skip =
                             optimal_left_skip(chunk_count, prior_end, self.chunk_offset);
@@ -210,7 +219,7 @@ where
                         (chunk_count, left_skip, true)
                     }
                     Left(false) => (0, 0, true), // The next byte either starts a new entry or ends the drop, so there was no slice data
-                    _ => return Err(DecodeDropError::UnexpectedEndOfInput),
+                    _ => return Err(DecodeError::UnexpectedEndOfInput(())),
                 }
             }
             _ => unreachable!(),
@@ -223,7 +232,7 @@ where
             left_skip,
             is_multislice,
         )
-        .map_err(|_| DecodeDropError::BadEntry)?;
+        .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
         let payload = SliceStreamProducer {
             slice_bytes: Some(
@@ -231,7 +240,7 @@ where
                     metadata
                         .expected_bytes()
                         .try_into()
-                        .map_err(|_| Blame::OurFault)?,
+                        .map_err(|_| DecodeError::Other(Blame::OurFault))?,
                 ),
             ),
             return_slot: Rc::clone(&self.drop_bytes),
@@ -245,14 +254,14 @@ where
 
     async fn slurp(&mut self) -> Result<(), Self::Error> {
         let Some(mut bytes) = self.drop_bytes.take().await else {
-            return Err(DecodeDropError::UnexpectedEndOfInput);
+            return Err(DecodeError::UnexpectedEndOfInput(()));
         };
 
         match bytes.slurp().await {
             Ok(()) => self.drop_bytes.set(Some(bytes)),
             Err(err) => {
                 self.drop_bytes.set(None);
-                return Err(DecodeDropError::ProducerError(err));
+                return Err(DecodeError::ProducerError(err));
             }
         }
         Ok(())
@@ -267,7 +276,7 @@ where
 
     type Final = ();
 
-    type Error = DecodeDropError<P::Error, Infallible>;
+    type Error = DecodeError<(), P::Error, Blame>;
 
     async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
         let mut bytes = self.slice_bytes.take().expect(
@@ -280,12 +289,12 @@ where
             }
             Ok(Right(_)) => {
                 self.return_slot.set(None);
-                Err(DecodeDropError::UnexpectedEndOfInput)
+                Err(DecodeError::UnexpectedEndOfInput(()))
             }
             Err(err) => match err {
                 ProduceLimitError::Inner(err) => {
                     self.return_slot.set(None);
-                    Err(DecodeDropError::ProducerError(err))
+                    Err(DecodeError::ProducerError(err))
                 }
                 ProduceLimitError::LimitReached => {
                     self.return_slot.set(Some(bytes.into_inner()));
@@ -307,7 +316,7 @@ where
             Err(err) => match err {
                 ProduceLimitError::Inner(err) => {
                     self.return_slot.set(None);
-                    Err(DecodeDropError::ProducerError(err))
+                    Err(DecodeError::ProducerError(err))
                 }
                 ProduceLimitError::LimitReached => unreachable!(
                     "slurping on a limit producer should never cause the limit to be reached"
@@ -337,61 +346,18 @@ where
             Ok(Right((f, _))) => {
                 // The slice stream contained fewer bytes than promised by the decoded entry metadata
                 self.return_slot.set(None);
-                Err((f, DecodeDropError::UnexpectedEndOfInput))
+                Err((f, DecodeError::UnexpectedEndOfInput(())))
             }
             Err((f, err)) => match err {
                 ProduceLimitError::Inner(err) => {
                     self.return_slot.set(None);
-                    Err((f, DecodeDropError::ProducerError(err)))
+                    Err((f, DecodeError::ProducerError(err)))
                 }
                 ProduceLimitError::LimitReached => {
                     self.return_slot.set(Some(bytes.into_inner()));
                     Ok(Right((f, ())))
                 }
             },
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-/// The errors which can be encountered when importing a drop.
-pub enum DecodeDropError<ProducerError, OtherReason> {
-    /// The drop encoding ended sooner than expected.
-    UnexpectedEndOfInput,
-    /// The producer responsible for producing the bytes of the encoded drop returned an error.
-    ProducerError(ProducerError),
-    /// The drop contained a malformed entry.
-    BadEntry,
-    /// Decoding produced some other kind of error.
-    OtherDecodingError(OtherReason),
-}
-
-impl<Fin, ProducerError, OtherErr> From<DecodeError<Fin, ProducerError, OtherErr>>
-    for DecodeDropError<ProducerError, OtherErr>
-{
-    fn from(value: DecodeError<Fin, ProducerError, OtherErr>) -> Self {
-        match value {
-            DecodeError::UnexpectedEndOfInput(_) => Self::UnexpectedEndOfInput,
-            DecodeError::ProducerError(err) => Self::ProducerError(err),
-            DecodeError::Other(reason) => Self::OtherDecodingError(reason),
-        }
-    }
-}
-
-impl<ProducerError> From<Blame> for DecodeDropError<ProducerError, Blame> {
-    fn from(value: Blame) -> Self {
-        Self::OtherDecodingError(value)
-    }
-}
-
-impl<Fin, ProducerError> From<DecodeError<Fin, ProducerError, Infallible>>
-    for DecodeDropError<ProducerError, Blame>
-{
-    fn from(value: DecodeError<Fin, ProducerError, Infallible>) -> Self {
-        match value {
-            DecodeError::UnexpectedEndOfInput(_) => Self::UnexpectedEndOfInput,
-            DecodeError::ProducerError(err) => Self::ProducerError(err),
-            DecodeError::Other(_) => unreachable!("infallible decoding"),
         }
     }
 }
