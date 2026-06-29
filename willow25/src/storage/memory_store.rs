@@ -22,7 +22,7 @@ use bab_rs::{
     },
     storage::SingleSliceStore,
 };
-use frugal_async::Mutex;
+use frugal_async::RwLock;
 use std::{collections::BTreeMap, rc::Rc};
 use ufotofu::prelude::*;
 
@@ -39,14 +39,14 @@ pub(crate) struct OwnedNamespacedKey {
 /// A non-persistent, in-memory Willow store implementation.
 #[derive(Debug)]
 pub struct MemoryStore {
-    rc: Rc<Mutex<Store_>>,
+    rc: Rc<RwLock<Store_>>,
 }
 
 impl MemoryStore {
     /// Creates a new, empty Willow store.
     pub fn new() -> Self {
         MemoryStore {
-            rc: Rc::new(Mutex::new(Store_::new())),
+            rc: Rc::new(RwLock::new(Store_::new())),
         }
     }
 
@@ -363,11 +363,17 @@ impl Store for MemoryStore {
     where
         K: Keylike,
     {
-        let mut store = self.rc.write().await;
+        let store = self.rc.read().await;
 
-        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+        let namespace_store = match store.get_namespace_store(namespace_id) {
+            Some(namespace_store) => namespace_store,
+            None => return Ok(None),
+        };
 
-        let subspace_store = namespace_store.get_or_create_subspace_store(key.subspace_id());
+        let subspace_store = match namespace_store.get_subspace_store(key.subspace_id()) {
+            Some(subspace_store) => subspace_store,
+            None => return Ok(None),
+        };
 
         match subspace_store.entries.get(key.path()) {
             None => Ok(None),
@@ -472,14 +478,20 @@ impl Store for MemoryStore {
     where
         C: Consumer<Item = AuthorisedEntry>,
     {
-        let mut store = self.rc.write().await;
+        let store = self.rc.read().await;
 
-        let namespace_store = store.get_or_create_namespace_store(namespace_id);
+        let namespace_store = match store.get_namespace_store(namespace_id) {
+            Some(namespace_store) => namespace_store,
+            None => return Ok(()),
+        };
 
         match area.subspace() {
             Some(subspace_id) => {
                 // Write entries for a single-subspace area.
-                let subspace_store = namespace_store.get_or_create_subspace_store(subspace_id);
+                let subspace_store = match namespace_store.get_subspace_store(subspace_id) {
+                    Some(subspace_store) => subspace_store,
+                    None => return Ok(()),
+                };
 
                 for (path, entry) in subspace_store.entries.iter() {
                     if !area.times().includes_value(&entry.timestamp) {
@@ -770,6 +782,10 @@ impl Store_ {
         }
     }
 
+    fn get_namespace_store(&self, namespace_id: &NamespaceId) -> Option<&NamespaceStore> {
+        self.namespaces.get(namespace_id)
+    }
+
     fn get_or_create_namespace_store(&mut self, namespace_id: &NamespaceId) -> &mut NamespaceStore {
         if !self.namespaces.contains_key(namespace_id) {
             let _ = self
@@ -836,6 +852,10 @@ impl NamespaceStore {
         NamespaceStore {
             subspaces: BTreeMap::new(),
         }
+    }
+
+    fn get_subspace_store(&self, subspace_id: &SubspaceId) -> Option<&SubspaceStore> {
+        self.subspaces.get(subspace_id)
     }
 
     fn get_or_create_subspace_store(&mut self, subspace_id: &SubspaceId) -> &mut SubspaceStore {
