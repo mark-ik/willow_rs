@@ -18,7 +18,6 @@ use futures_lite::future::zip;
 use ufotofu::{
     ExpectedFinalError, PipeError, ProduceAtLeastError,
     channels::{new_sssr, sssr::Receiver},
-    codec::Blame,
     consumer::compat::fn_mut::*,
     pipe,
     prelude::*,
@@ -268,8 +267,8 @@ pub enum ImportDropError<ImportProducerError, SliceProducerError, StoreError> {
     VerificationError,
     /// An entry was removed from the store before the corresponding verifiable slice stream from the drop could be appended.
     EntryDeleted,
-    /// Some other error occurred.
-    OtherError(Blame),
+    /// A payload of more than [`usize::MAX`] bytes was encountered. This can occur on 32-byte architectures. Our implementation cannot handle this, so it emits an error in this case.
+    ArchitectureTooSmall,
     /// A partial payload slice appeared in the drop and was not compatible with the existing prefix, and the caller of [`import_drop`] indicated that this should be treated as a fatal error.
     PartialPayloadSliceEncountered,
 }
@@ -283,7 +282,7 @@ async fn skip_slice<P: BulkProducer<Item = u8>, DropProducerError, StoreError>(
             metadata
                 .expected_bytes()
                 .try_into()
-                .map_err(|_| ImportDropError::OtherError(Blame::OurFault))?,
+                .map_err(|_| ImportDropError::ArchitectureTooSmall)?,
         )
         .await?;
 

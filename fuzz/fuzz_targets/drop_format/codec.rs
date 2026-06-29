@@ -53,12 +53,11 @@ impl Encodable for DropFormatCodec {
             ExportDropError::ConsumerError(err) => match err {
                 EncodeDropError::ConsumerError(err) => return err,
                 EncodeDropError::ConsumedBytesMismatch => panic!("byte count mismatch"),
-                EncodeDropError::OtherError(_) => panic!("oversized payload"),
+                EncodeDropError::ArchitectureTooSmall => panic!("oversized payload"),
             },
             ExportDropError::EntryDeleted => {
                 unreachable!("no entry should be deleted during encode")
             }
-            ExportDropError::OtherError(_) => panic!("some other error occurred"),
         })
     }
 }
@@ -68,6 +67,7 @@ enum DropFormatDecodeFailure {
     BadEntry,
     EntryDeleted,
     SliceError,
+    ArchitectureTooSmall,
     OtherError(Blame),
 }
 
@@ -81,22 +81,22 @@ impl Decodable for DropFormatCodec {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        let mut decoder = DropDecoder::from(producer);
+        let mut decoder = DropDecoder::from(producer.to_map_final(|_| ()));
         let mut store = MemoryStore::new();
 
         import_drop(&mut store, &mut decoder, true)
             .await
             .map_err(|err| match err {
                 ImportDropError::ImportProducerError(err) => match err {
-                    DecodeDropError::UnexpectedEndOfInput => {
+                    DecodeError::UnexpectedEndOfInput(()) => {
                         DecodeError::Other(DropFormatDecodeFailure::BadEntry)
                     }
-                    DecodeDropError::ProducerError(err) => DecodeError::ProducerError(err),
-                    DecodeDropError::BadEntry => {
+                    DecodeError::ProducerError(err) => DecodeError::ProducerError(err),
+                    DecodeError::Other(Blame::TheirFault) => {
                         DecodeError::Other(DropFormatDecodeFailure::BadEntry)
                     }
-                    DecodeDropError::OtherDecodingError(blame) => {
-                        DecodeError::Other(DropFormatDecodeFailure::OtherError(blame))
+                    DecodeError::Other(Blame::OurFault) => {
+                        DecodeError::Other(DropFormatDecodeFailure::OtherError(Blame::OurFault))
                     }
                 },
                 ImportDropError::SliceProducerError(_) => {
@@ -112,8 +112,8 @@ impl Decodable for DropFormatCodec {
                 ImportDropError::VerificationError => {
                     DecodeError::Other(DropFormatDecodeFailure::BadEntry)
                 }
-                ImportDropError::OtherError(blame) => {
-                    DecodeError::Other(DropFormatDecodeFailure::OtherError(blame))
+                ImportDropError::ArchitectureTooSmall => {
+                    DecodeError::Other(DropFormatDecodeFailure::ArchitectureTooSmall)
                 }
                 ImportDropError::PartialPayloadSliceEncountered => {
                     unreachable!("partial payload slices are not considered fatal errors")
