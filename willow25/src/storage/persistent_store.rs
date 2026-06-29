@@ -36,7 +36,7 @@ use derive_more::{Display, Error};
 use fjall::Guard;
 use fjall::PersistMode;
 use fjall::{Database, Error as FjallError, Keyspace, KeyspaceCreateOptions};
-use frugal_async::Mutex;
+use frugal_async::RwLock;
 use order_theory::GreatestElement;
 use order_theory::LeastElement;
 use order_theory::TrySuccessor;
@@ -51,7 +51,7 @@ use ufotofu::producer::clone_from_slice;
 
 /// A Willow data [store](https://willowprotocol.org/specs/data-model/index.html#store) that persists Willow data to disk.
 pub struct PersistentStore {
-    rc: Rc<Mutex<InnerPersistentStore_>>,
+    rc: Rc<RwLock<InnerPersistentStore_>>,
 }
 
 impl PersistentStore {
@@ -69,7 +69,7 @@ impl PersistentStore {
                 payload_path_buf.push(path::Path::new("payloads"));
 
                 Ok(Self {
-                    rc: Rc::new(Mutex::new(InnerPersistentStore_::new(
+                    rc: Rc::new(RwLock::new(InnerPersistentStore_::new(
                         database,
                         &payload_path_buf.as_path(),
                     ))),
