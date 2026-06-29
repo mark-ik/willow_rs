@@ -1,3 +1,13 @@
+# 0.6.0
+
+#### Breaking
+
+Update `bab_rs` dependency to `0.8.0`, with corresponding updates to all digests.
+
+#### Non-Breaking
+
+Add the `drop_format` module.
+
 # 0.5.0
 
 Update `bab_rs` dependency to `0.6.0`.
