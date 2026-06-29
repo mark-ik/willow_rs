@@ -14,6 +14,20 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "drop_format_codec"
+path = "fuzz_targets/drop_format/codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "drop_format_slice_producer"
+path = "fuzz_targets/drop_format/drop_slice_producer.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "entry_codec"
 path = "fuzz_targets/entry/codec.rs"
 test = false
