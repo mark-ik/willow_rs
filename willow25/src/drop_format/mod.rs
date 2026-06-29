@@ -251,8 +251,6 @@ pub enum ExportDropError<StoreError, ConsumerError, ProducerError> {
     ProducerError(ProducerError),
     /// An entry was deleted concurrently to it being exported, invalidating the encoding we have emitted already.
     EntryDeleted,
-    /// Some other error occurred.
-    OtherError(Blame),
 }
 
 /// The ways in which importing a [drop](link_the_spec) into a [store](PayloadPrefixStore) can fail.

@@ -16,8 +16,8 @@ pub enum EncodeDropError<ProducerError, ConsumerError> {
     ConsumerError(ConsumerError),
     /// The given consumer consumed a different number of bytes than was expected.
     ConsumedBytesMismatch,
-    /// A payload of more than [`usize::MAX`] bytes was encountered.
-    OtherError(Blame),
+    /// A payload of more than [`usize::MAX`] bytes was encountered. This can occur on 32-byte architectures. Our implementation cannot handle this, so it emits an error in this case.
+    ArchitectureTooSmall,
 }
 
 /// A wrapper for a [`BulkConsumer<Item=u8>`]. The wrapper consumes the pairs of ([`DropSliceMetadata`], [`BulkProducer<Item=u8>`]) that describe the entries and payload slices of a drop. It writes the associated drop encoding into the wrapped consumer.
@@ -204,7 +204,7 @@ where
                             Left(progress) => {
                                 consumed_bytes = consumed_bytes
                                     .checked_add(progress?)
-                                    .ok_or(EncodeDropError::OtherError(Blame::OurFault))?;
+                                    .ok_or(EncodeDropError::ArchitectureTooSmall)?;
                                 if consumed_bytes as u64 > expected_bytes {
                                     return Err(EncodeDropError::ConsumedBytesMismatch);
                                 }
@@ -251,7 +251,7 @@ where
                 Left(progress) => {
                     consumed_bytes = consumed_bytes
                         .checked_add(progress?)
-                        .ok_or(EncodeDropError::OtherError(Blame::OurFault))?;
+                        .ok_or(EncodeDropError::ArchitectureTooSmall)?;
                     if (consumed_bytes as u64) > expected_bytes {
                         return Err(EncodeDropError::ConsumedBytesMismatch);
                     }
