@@ -151,7 +151,8 @@ where
 /// appends data to the given `store` from the 64-grouped verifiable slice stream produced by the bulk producer
 /// when it is compatible with the current state of the store.
 ///
-/// Using a [`DropDecoder`] as the `producer`
+/// Using a [`DropDecoder`] as the `producer` will result in importing all compatible entries from a corresponding
+/// encoding in the [Willow drop format](https://willowprotocol.org/specs/drop-format/index.html#drop).
 ///
 /// If `skip_incompatible_slices` is `true`, partial payload slices which cannot be appended to an existing
 /// prefix are ignored, otherwise an error will be reported and the import stopped when such slices are encountered.
