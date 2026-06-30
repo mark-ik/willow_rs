@@ -49,7 +49,7 @@ dev = [
   "willow-data-model/dev",
 ]
 drop_format = ["std", "futures-lite"]
-std = ["hifitime/std", "willow-data-model/std"]
+std = ["hifitime/std", "willow-data-model/std", "ufotofu/std"]
 
 [lints]
 workspace = true
