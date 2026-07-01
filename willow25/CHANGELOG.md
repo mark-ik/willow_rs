@@ -1,3 +1,9 @@
+# 0.6.0-alpha.2
+
+Avoid redundantly importing duplicate entries from drops.
+
+Correctly retain payloads from verifiable slice streams when working with `PersistentStore`s.
+
 # 0.6.0-alpha.1
 
 #### Breaking
