@@ -1260,6 +1260,10 @@ impl PayloadPrefixStore for PersistentStore {
                     }
                 })?;
 
+            store.flush().await.map_err(|err| {
+                AppendToPayloadPrefixError::StoreError(PersistentStoreError::Bab(err))
+            })?;
+
             Ok(())
         } else {
             Err(AppendToPayloadPrefixError::NoSuchEntry)
