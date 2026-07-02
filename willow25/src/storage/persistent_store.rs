@@ -645,6 +645,27 @@ impl Store for PersistentStore {
             }
         }
 
+        let key = payload_key(
+            store.payload_dir.clone(),
+            entry.namespace_id(),
+            entry.subspace_id(),
+            entry.path(),
+        )
+        .await;
+
+        // Check whether we are already storing this entry. If we are, we have no work to do!
+        let None = SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &key)
+            .await
+            .map_err(|err| {
+                PersistentStoreError::Bab(OperationsError::Internal {
+                    err,
+                    is_fatal: false,
+                })
+            })?
+        else {
+            return Ok(true);
+        };
+
         // Check if this entry will prune any other entries.
         let keys_to_prune = store
             .collect_keys_to_prune(&namespace_keyspace, &entry)
@@ -675,14 +696,6 @@ impl Store for PersistentStore {
         .await;
 
         batch.insert(&namespace_keyspace, entry_key, entry_value);
-
-        let key = payload_key(
-            store.payload_dir.clone(),
-            entry.namespace_id(),
-            entry.subspace_id(),
-            entry.path(),
-        )
-        .await;
 
         let mut store = SingleSliceStore::<FileBackend>::create(
             &mut store.bab_key_state,

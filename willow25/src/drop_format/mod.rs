@@ -174,21 +174,14 @@ where
         let entry = metadata.entry();
         let expected_digest = Some(entry.payload_digest().clone());
 
-        if store
-            .get_entry(entry.namespace_id(), entry, expected_digest.clone())
+        if !store
+            .insert_entry(entry.clone())
             .await
             .map_err(ImportDropError::StoreError)?
-            .is_none()
         {
-            if !store
-                .insert_entry(entry.clone())
-                .await
-                .map_err(ImportDropError::StoreError)?
-            {
-                // This entry is outdated, we can skip it and move on to the next.
-                skip_slice(&metadata, slice).await?;
-                continue;
-            }
+            // This entry is outdated, we can skip it and move on to the next.
+            skip_slice(&metadata, slice).await?;
+            continue;
         }
 
         let Some(resumption_info) = store
