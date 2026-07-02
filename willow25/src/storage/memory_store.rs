@@ -221,6 +221,14 @@ impl Store for MemoryStore {
             path: entry.path().clone(),
         };
 
+        // Check whether we are already storing this entry. If we are, we have no work to do!
+        let None =
+            SingleSliceStore::<InMemoryBackend<_>>::load(&mut store.bab_key_state, &owned_key)
+                .await?
+        else {
+            return Ok(true);
+        };
+
         let payload_store = SingleSliceStore::create(
             &mut store.bab_key_state,
             owned_key,

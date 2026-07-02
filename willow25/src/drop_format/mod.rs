@@ -172,6 +172,7 @@ where
         .map_err(ImportDropError::ImportProducerError)?
     {
         let entry = metadata.entry();
+        let expected_digest = Some(entry.payload_digest().clone());
 
         if !store
             .insert_entry(entry.clone())
@@ -184,7 +185,7 @@ where
         }
 
         let Some(resumption_info) = store
-            .prefix_stream_resumption_info(entry.namespace_id(), entry, None)
+            .prefix_stream_resumption_info(entry.namespace_id(), entry, expected_digest)
             .await
             .map_err(|err| match err {
                 InternalOrNoSuchEntryError::NoSuchEntry => ImportDropError::EntryDeleted,

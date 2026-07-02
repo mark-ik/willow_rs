@@ -5,10 +5,12 @@ use willow_fuzz::store::*;
 use willow25::storage::MemoryStore;
 use willow25::storage::PersistentStore;
 
-use std::fs::remove_dir_all;
+use std::fs::{exists, remove_dir_all};
 
 fuzz_target!(|store_ops: Box<[StoreOp]>| {
-    remove_dir_all("./fuzz_store/").unwrap();
+    if exists("./fuzz_store/").unwrap() {
+        remove_dir_all("./fuzz_store/").unwrap();
+    }
 
     pollster::block_on(async {
         let mut store1 = MemoryStore::new();
