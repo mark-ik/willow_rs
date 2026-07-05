@@ -1113,11 +1113,11 @@ mod test {
                 .await
                 .unwrap();
 
-            // Inserting entries with equal keys should succeed when inserted in timestamp-ascending order
+            // Inserting entries with equal keys should return Ok(true) when inserted in timestamp-ascending order
             assert!(store.insert_entry(default_authed.clone()).await.unwrap());
             assert!(store.insert_entry(later_authed.clone()).await.unwrap());
 
-            // Inserting entries with equal keys should fail when inserted in timestamp-descending order
+            // Inserting entries with equal keys should return Ok(false) when inserted in timestamp-descending order
             assert!(!store.insert_entry(default_authed).await.unwrap());
 
             // Retrieving an entry should give the most recently inserted entry with that key.
