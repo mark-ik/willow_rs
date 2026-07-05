@@ -213,20 +213,24 @@ impl Store for MemoryStore {
     // }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
+        // Check whether we are already storing this entry. If we are, we have no work to do!
+        if let Some(_) = self
+            .get_entry(
+                entry.namespace_id(),
+                &entry,
+                Some(entry.payload_digest().clone()),
+            )
+            .await?
+        {
+            return Ok(true);
+        }
+
         let mut store = self.rc.write().await;
 
         let owned_key = OwnedNamespacedKey {
             namespace_id: entry.namespace_id().clone(),
             subspace_id: entry.subspace_id().clone(),
             path: entry.path().clone(),
-        };
-
-        // Check whether we are already storing this entry. If we are, we have no work to do!
-        let None =
-            SingleSliceStore::<InMemoryBackend<_>>::load(&mut store.bab_key_state, &owned_key)
-                .await?
-        else {
-            return Ok(true);
         };
 
         let payload_store = SingleSliceStore::create(

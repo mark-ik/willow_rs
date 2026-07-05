@@ -1,3 +1,7 @@
+# 0.6.0-alpha.3
+
+Fix identification of existing entries in `PersistentStore::insert_entry` and `MemoryStore::insert_entry`.
+
 # 0.6.0-alpha.2
 
 Avoid redundantly importing duplicate entries from drops.

@@ -632,6 +632,18 @@ impl Store for PersistentStore {
     }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
+        // Check whether we are already storing this entry. If we are, we have no work to do!
+        if let Some(_) = self
+            .get_entry(
+                entry.namespace_id(),
+                &entry,
+                Some(entry.payload_digest().clone()),
+            )
+            .await?
+        {
+            return Ok(true);
+        }
+
         let mut store = self.rc.write().await;
 
         let namespace_keyspace = store.namespace_keyspace(entry.namespace_id())?;
@@ -652,19 +664,6 @@ impl Store for PersistentStore {
             entry.path(),
         )
         .await;
-
-        // Check whether we are already storing this entry. If we are, we have no work to do!
-        let None = SingleSliceStore::<FileBackend>::load(&mut store.bab_key_state, &key)
-            .await
-            .map_err(|err| {
-                PersistentStoreError::Bab(OperationsError::Internal {
-                    err,
-                    is_fatal: false,
-                })
-            })?
-        else {
-            return Ok(true);
-        };
 
         // Check if this entry will prune any other entries.
         let keys_to_prune = store
