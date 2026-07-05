@@ -633,13 +633,14 @@ impl Store for PersistentStore {
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
         // Check whether we are already storing this entry. If we are, we have no work to do!
-        if let Some(_) = self
+        if let Some(existing_entry) = self
             .get_entry(
                 entry.namespace_id(),
                 &entry,
                 Some(entry.payload_digest().clone()),
             )
             .await?
+            && entry == existing_entry
         {
             return Ok(true);
         }
@@ -1609,6 +1610,12 @@ mod test {
 
     use ufotofu::producer::clone_from_slice;
 
+    use crate::defaults::{
+        DEFAULT_PAYLOAD_LENGTH, default_authorisation_token, default_authorised_entry,
+        default_entry, default_namespace_id, default_payload_digest, default_subspace_id,
+        default_subspace_secret,
+    };
+
     use super::*;
 
     use rand::rngs::OsRng;
@@ -2199,6 +2206,61 @@ mod test {
                 )
                 .await;
             assert_eq!(len_of_payload_prefix.unwrap(), 3);
+
+            let _ = remove_dir_all(fspath);
+        });
+    }
+
+    #[test]
+    fn regression_test_006() {
+        let fspath = "./test006_store/";
+        // Write to empty path at high timestamp, then again with a lower timestamp. Ensure that the first payload stays unaffected.
+        pollster::block_on(async {
+            let _ = remove_dir_all(fspath);
+
+            let mut store = PersistentStore::new(fspath).await.unwrap();
+            let default_authed = default_authorised_entry();
+
+            // Add an entry at the empty path, to be overwritten later.
+            let later_authed = store
+                .create_entry(
+                    &default_namespace_id(),
+                    &default_subspace_id(),
+                    &Path::new(),
+                    (1).into(),
+                    &mut [].into_producer(),
+                    DEFAULT_PAYLOAD_LENGTH,
+                    &default_authorisation_token().capability(),
+                    &default_subspace_secret(),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+
+            store
+                .forget_area(&default_namespace_id(), &Area::full())
+                .await
+                .unwrap();
+
+            // Inserting entries with equal keys should succeed when inserted in timestamp-ascending order
+            assert!(store.insert_entry(default_authed.clone()).await.unwrap());
+            assert!(store.insert_entry(later_authed.clone()).await.unwrap());
+
+            // Inserting entries with equal keys should fail when inserted in timestamp-descending order
+            assert!(!store.insert_entry(default_authed).await.unwrap());
+
+            // Retrieving an entry should give the most recently inserted entry with that key.
+            assert_eq!(
+                store
+                    .get_entry(
+                        &default_namespace_id(),
+                        &default_entry(),
+                        Some(default_payload_digest())
+                    )
+                    .await
+                    .unwrap(),
+                Some(later_authed)
+            );
 
             let _ = remove_dir_all(fspath);
         });
