@@ -213,20 +213,25 @@ impl Store for MemoryStore {
     // }
 
     async fn insert_entry(&mut self, entry: AuthorisedEntry) -> Result<bool, Self::InternalError> {
+        // Check whether we are already storing this entry. If we are, we have no work to do!
+        if let Some(existing_entry) = self
+            .get_entry(
+                entry.namespace_id(),
+                &entry,
+                Some(entry.payload_digest().clone()),
+            )
+            .await?
+            && existing_entry == entry
+        {
+            return Ok(true);
+        }
+
         let mut store = self.rc.write().await;
 
         let owned_key = OwnedNamespacedKey {
             namespace_id: entry.namespace_id().clone(),
             subspace_id: entry.subspace_id().clone(),
             path: entry.path().clone(),
-        };
-
-        // Check whether we are already storing this entry. If we are, we have no work to do!
-        let None =
-            SingleSliceStore::<InMemoryBackend<_>>::load(&mut store.bab_key_state, &owned_key)
-                .await?
-        else {
-            return Ok(true);
         };
 
         let payload_store = SingleSliceStore::create(
@@ -972,6 +977,12 @@ mod test {
 
     use ufotofu::producer::clone_from_slice;
 
+    use crate::defaults::{
+        DEFAULT_PAYLOAD_LENGTH, default_authorisation_token, default_authorised_entry,
+        default_entry, default_namespace_id, default_payload_digest, default_subspace_id,
+        default_subspace_secret,
+    };
+
     use super::*;
 
     pub static FAMILY_SK: [u8; 32] = [10; 32];
@@ -1071,6 +1082,56 @@ mod test {
                 len_of_payload_prefix2,
                 Err(InternalOrNoSuchEntryError::NoSuchEntry)
             ));
+        });
+    }
+
+    #[test]
+    fn regression_test_002() {
+        // Write to empty path at high timestamp, then again with a lower timestamp. Ensure that the first payload stays unaffected.
+        pollster::block_on(async {
+            let mut store = MemoryStore::new();
+            let default_authed = default_authorised_entry();
+
+            // Add an entry at the empty path, to be overwritten later.
+            let later_authed = store
+                .create_entry(
+                    &default_namespace_id(),
+                    &default_subspace_id(),
+                    &Path::new(),
+                    (1).into(),
+                    &mut [].into_producer(),
+                    DEFAULT_PAYLOAD_LENGTH,
+                    &default_authorisation_token().capability(),
+                    &default_subspace_secret(),
+                )
+                .await
+                .unwrap()
+                .unwrap();
+
+            store
+                .forget_area(&default_namespace_id(), &Area::full())
+                .await
+                .unwrap();
+
+            // Inserting entries with equal keys should return Ok(true) when inserted in timestamp-ascending order
+            assert!(store.insert_entry(default_authed.clone()).await.unwrap());
+            assert!(store.insert_entry(later_authed.clone()).await.unwrap());
+
+            // Inserting entries with equal keys should return Ok(false) when inserted in timestamp-descending order
+            assert!(!store.insert_entry(default_authed).await.unwrap());
+
+            // Retrieving an entry should give the most recently inserted entry with that key.
+            assert_eq!(
+                store
+                    .get_entry(
+                        &default_namespace_id(),
+                        &default_entry(),
+                        Some(default_payload_digest())
+                    )
+                    .await
+                    .unwrap(),
+                Some(later_authed)
+            );
         });
     }
 }
