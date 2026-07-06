@@ -244,7 +244,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         Self::from_components(&components[..])
     }
 
-    pub fn from_slices_iter<'a, I, T>(_total_length: usize, iter: &mut I) -> Result<Self, PathError>
+    pub fn from_slices_iter<I, T>(_total_length: usize, iter: &mut I) -> Result<Self, PathError>
     where
         I: ExactSizeIterator<Item = T>,
         T: AsRef<[u8]>,
@@ -486,9 +486,9 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
     /// Return the greatest path which is less than `self`, or return `None` if `self` is the least possible path.
     pub fn predecessor(&self) -> Option<Self> {
         // This implementation is less elegant than it could be. But I don't care - the fuzz test passes, and it is for testing only.
-        for (i, component) in self.components().enumerate().rev() {
+        if let Some((i, component)) = self.components().enumerate().next_back() {
             // When encountering an empty component, simply remove it.
-            if component.len() == 0 {
+            if component.is_empty() {
                 return Some(self.create_prefix(i).unwrap());
             } else {
                 let decremented = match component.try_remove_zero_byte() {
@@ -524,7 +524,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         }
 
         // There was no component; return None.
-        return None;
+        None
     }
 
     pub fn create_slice<R>(&self, range: R) -> Option<Self>

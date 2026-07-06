@@ -48,9 +48,8 @@ fuzz_target!(|data: (
         val1.wdm_subspace_id() == &subspace_id
     );
 
-    if !t1.admits_pruning_by(&val1) {
-        if t1.wdm_includes(&val2) {
+    if !t1.admits_pruning_by(&val1)
+        && t1.wdm_includes(&val2) {
             assert!(!val1.wdm_prunes(&val2));
         }
-    }
 });
