@@ -481,13 +481,13 @@ fn byte_is_unreserved(byte: u8) -> bool {
 
 fn percent_encode_fmt(f: &mut fmt::Formatter<'_>, byte: u8) -> fmt::Result {
     if byte_is_unreserved(byte) {
-        f.write_char(unsafe { char::from_u32_unchecked(byte as u32) })
+        f.write_char(unsafe { char::from_u32_unchecked(u32::from(byte)) })
     } else {
         f.write_char('%')?;
         let low = byte & 0b0000_1111;
         let high = byte >> 4;
-        f.write_char(char::from_digit(high as u32, 16).unwrap())?;
-        f.write_char(char::from_digit(low as u32, 16).unwrap())
+        f.write_char(char::from_digit(u32::from(high), 16).unwrap())?;
+        f.write_char(char::from_digit(u32::from(low), 16).unwrap())
     }
 }
 

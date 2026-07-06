@@ -153,7 +153,10 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize>
             } else {
                 let decoded = rel
                     .private
-                    .create_prefix(private_component_count as usize)
+                    .create_prefix(
+                        usize::try_from(private_component_count)
+                            .map_err(|_| DecodeError::Other(Blame::OurFault))?,
+                    )
                     .ok_or(DecodeError::Other(Blame::TheirFault))?;
 
                 Ok(decoded)
