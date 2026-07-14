@@ -1,5 +1,4 @@
 use core::cmp::Ordering;
-use core::fmt::Debug;
 
 use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
 use ufotofu::codec_prelude::*;
@@ -29,7 +28,7 @@ pub trait Entrylike: Coordinatelike + Namespaced {
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
 /// This trait is automatically implemented by all types implementing [`Entrylike`].
-pub trait EntrylikeExt {
+pub trait EntrylikeExt: Entrylike {
     /// Returns whether `self` and `other` describe equal entries.
     ///
     /// # Examples
