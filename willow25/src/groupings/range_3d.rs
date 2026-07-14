@@ -1,56 +1,76 @@
-use core::fmt;
+use core::cmp::Ordering;
+use core::fmt::Debug;
+use core::hash::Hash;
 use core::ops::RangeBounds;
 
 #[cfg(feature = "dev")]
-use arbitrary::Arbitrary;
+use arbitrary::{Arbitrary, size_hint};
 
 use order_theory::GreatestElement;
 
-use willow_data_model::prelude as wdm;
-
 use crate::prelude::*;
 
-wrapper! {
-    /// An arbitrary non-empty box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
-    ///
-    /// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let r = Range3d::new(
-    ///     SubspaceRange::full(),
-    ///     PathRange::full(),
-    ///     TimeRange::new_closed(0.into(), 17.into()),
-    /// );
-    ///
-    /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
-    /// assert_eq!(r.subspaces(), &SubspaceRange::full());
-    ///
-    /// let r2 = Range3d::new(
-    ///     SubspaceRange::full(),
-    ///     PathRange::full(),
-    ///     TimeRange::new_open(15.into()),
-    /// );
-    /// assert_eq!(
-    ///     r.intersection(&r2),
-    ///     Ok(Range3d::new(
-    ///         SubspaceRange::full(),
-    ///         PathRange::full(),
-    ///         TimeRange::new_closed(15.into(), 17.into()),
-    ///     )),
-    /// );
-    /// ```
-    ///
-    /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
-    #[derive(Clone, Hash, PartialEq, Eq, PartialOrd)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    Range3d; wdm::Range3d<MCL, MCC, MPL, SubspaceId>
+/// An arbitrary non-empty box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
+///
+/// As an application developer, you probably do not need to interact with 3d ranges, you should prefer [`Areas`](super::Area) — the latter work well with encrypted data, whereas 3d ranges do not define human-meaningful subsets of data when working with encryption.
+///
+/// ```
+/// use willow25::prelude::*;
+///
+/// let r = Range3d::new(
+///     SubspaceRange::full(),
+///     PathRange::full(),
+///     TimeRange::new_closed(0.into(), 17.into()),
+/// );
+///
+/// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(9))));
+/// assert_eq!(r.subspaces(), &SubspaceRange::full());
+///
+/// let r2 = Range3d::new(
+///     SubspaceRange::full(),
+///     PathRange::full(),
+///     TimeRange::new_open(15.into()),
+/// );
+/// assert_eq!(
+///     r.intersection(&r2),
+///     Ok(Range3d::new(
+///         SubspaceRange::full(),
+///         PathRange::full(),
+///         TimeRange::new_closed(15.into(), 17.into()),
+///     )),
+/// );
+/// ```
+///
+/// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#D3Range)
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Range3d {
+    subspaces: SubspaceRange,
+    paths: PathRange,
+    times: TimeRange,
 }
 
-impl fmt::Debug for Range3d {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for Range3d {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let subspaces = SubspaceRange::arbitrary(u)?;
+        let paths = PathRange::<MCL, MCC, MPL>::arbitrary(u)?;
+        let times = TimeRange::arbitrary(u)?;
+
+        Ok(Self {
+            subspaces,
+            paths,
+            times,
+        })
+    }
+
+    fn try_size_hint(
+        depth: usize,
+    ) -> arbitrary::Result<(usize, Option<usize>), arbitrary::MaxRecursionReached> {
+        Ok(size_hint::and_all(&[
+            SubspaceRange::try_size_hint(depth)?,
+            PathRange::try_size_hint(depth)?,
+            TimeRange::try_size_hint(depth)?,
+        ]))
     }
 }
 
@@ -59,14 +79,68 @@ impl Grouping for Range3d {
     where
         Coord: Coordinatelike + ?Sized,
     {
-        wdm::Grouping::wdm_includes(&self.0, coord)
+        self.times().includes_value(&coord.wdm_timestamp())
+            && self.subspaces().includes_value(coord.subspace_id())
+            && self.paths().includes_value(coord.path())
     }
 
-    fn intersection(
-        &self,
-        other: &Self,
-    ) -> Result<Self, willow_data_model::prelude::EmptyGrouping> {
-        wdm::Grouping::wdm_intersection(&self.0, &other.0).map(Into::into)
+    fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
+        Ok(Self {
+            subspaces: self
+                .subspaces()
+                .intersection_willow_range(other.subspaces())?,
+            paths: self.paths().intersection_willow_range(other.paths())?,
+            times: self.times().intersection_willow_range(other.times())?,
+        })
+    }
+}
+
+/// A 3d-range is less than another iff all values included in the first are also included in the other.
+impl PartialOrd<Self> for Range3d {
+    /// A 3d-range is less than another iff all values included in the first are also included in the other.
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        let cmp_subspaces = self.subspaces().partial_cmp(other.subspaces())?;
+        let cmp_paths = self.paths().partial_cmp(other.paths())?;
+        let cmp_times = self.times().partial_cmp(other.times())?;
+
+        if cmp_subspaces == Ordering::Equal
+            && cmp_paths == Ordering::Equal
+            && cmp_times == Ordering::Equal
+        {
+            Some(Ordering::Equal)
+        } else if cmp_subspaces.is_le() && cmp_paths.is_le() && cmp_times.is_le() {
+            Some(Ordering::Less)
+        } else if cmp_subspaces.is_ge() && cmp_paths.is_ge() && cmp_times.is_ge() {
+            Some(Ordering::Greater)
+        } else {
+            None
+        }
+    }
+}
+
+impl GreatestElement for Range3d {
+    fn greatest() -> Self {
+        Self::new(SubspaceRange::full(), PathRange::full(), TimeRange::full())
+    }
+
+    fn is_greatest(&self) -> bool {
+        self.times().is_full() && self.subspaces().is_full() && self.paths().is_full()
+    }
+}
+
+impl From<Area> for Range3d {
+    fn from(value: Area) -> Self {
+        let subspaces = match value.subspace() {
+            None => WillowRange::full(),
+            Some(s) => WillowRange::singleton(s.clone()),
+        };
+
+        let paths = match value.path().greater_but_not_prefixed() {
+            Some(succ) => WillowRange::new_closed(value.path().clone(), succ),
+            None => WillowRange::new_open(value.path().clone()),
+        };
+
+        Self::new(subspaces, paths, *value.times())
     }
 }
 
@@ -121,12 +195,11 @@ impl Range3d {
         PR: Into<PathRange>,
         TR: Into<TimeRange>,
     {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::new(
-            subspaces,
-            paths.into().map(Into::into),
-            times,
-        )
-        .into()
+        Self {
+            subspaces: subspaces.into(),
+            paths: paths.into(),
+            times: times.into(),
+        }
     }
 
     /// Returns a reference to the inner [`SubspaceRange`](super::SubspaceRange).
@@ -144,7 +217,7 @@ impl Range3d {
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeSubspace).
     pub fn subspaces(&self) -> &SubspaceRange {
-        self.0.subspaces()
+        &self.subspaces
     }
 
     /// Returns a reference to the inner [`PathRange`](super::PathRange).
@@ -162,7 +235,7 @@ impl Range3d {
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangePath).
     pub fn paths(&self) -> &PathRange {
-        unsafe { self.0.paths().cast() }
+        &self.paths
     }
 
     /// Returns a reference to the inner [`TimeRange`](super::TimeRange).
@@ -180,7 +253,7 @@ impl Range3d {
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/index.html#D3RangeTime).
     pub fn times(&self) -> &TimeRange {
-        self.0.times()
+        &self.times
     }
 
     /// Sets the inner [`SubspaceRange`](super::SubspaceRange).
@@ -188,7 +261,7 @@ impl Range3d {
     where
         SR: Into<SubspaceRange>,
     {
-        self.0.set_subspaces(new_range);
+        self.subspaces = new_range.into();
     }
 
     /// Sets the inner [`PathRange`](super::PathRange).
@@ -196,7 +269,7 @@ impl Range3d {
     where
         PR: Into<PathRange>,
     {
-        self.0.set_paths(new_range.into().map(Into::into));
+        self.paths = new_range.into();
     }
 
     /// Sets the inner [`TimeRange`](super::TimeRange).
@@ -204,7 +277,7 @@ impl Range3d {
     where
         TR: Into<TimeRange>,
     {
-        self.0.set_times(new_range)
+        self.times = new_range.into();
     }
 
     /// Returns the [`Range3d`] which [includes](Range3d::includes) `coord` but no other value.
@@ -221,7 +294,11 @@ impl Range3d {
     where
         Coord: Coordinatelike,
     {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::singleton(coord).into()
+        Self::new(
+            SubspaceRange::singleton(coord.subspace_id().clone()),
+            PathRange::singleton(coord.path().clone()),
+            TimeRange::singleton(coord.timestamp()),
+        )
     }
 
     /// Returns the `Range3d` which [includes](Range3d::includes) every [coordinate](Coordinatelike).
@@ -235,7 +312,7 @@ impl Range3d {
     /// assert!(r.includes(&([5; 32].into(), Path::new(), Timestamp::from(10))));
     /// ```
     pub fn full() -> Self {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::full().into()
+        Self::greatest()
     }
 
     /// Returns whether `self` is the full 3d range, i.e., the 3d range which [includes](Range3d::includes) every [coordinate](Coordinatelike).
@@ -251,18 +328,6 @@ impl Range3d {
     /// ).is_full());
     /// ```
     pub fn is_full(&self) -> bool {
-        self.0.is_full()
-    }
-}
-
-impl GreatestElement for Range3d {
-    fn greatest() -> Self {
-        wdm::Range3d::<MCL, MCC, MPL, SubspaceId>::greatest().into()
-    }
-}
-
-impl From<Area> for Range3d {
-    fn from(value: Area) -> Self {
-        Self(value.0.into())
+        self.is_greatest()
     }
 }

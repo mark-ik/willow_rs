@@ -1,5 +1,7 @@
 use core::cmp::Ordering;
+use core::fmt::Debug;
 
+use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
 use ufotofu::codec_prelude::*;
 
 use crate::prelude::*;
@@ -22,19 +24,6 @@ pub trait Entrylike: Coordinatelike + Namespaced {
 
     /// Returns the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of `self`.
     fn payload_digest(&self) -> &PayloadDigest;
-}
-
-impl<T> Entrylike for T
-where
-    T: Coordinatelike + Namespaced + ?Sized,
-{
-    fn payload_length(&self) -> u64 {
-        self.wdm_payload_length()
-    }
-
-    fn payload_digest(&self) -> &PayloadDigest {
-        self.wdm_payload_digest()
-    }
 }
 
 /// Methods for working with [`Entrylikes`](Entrylike).
@@ -67,7 +56,10 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_entry_eq(other)
+        self.namespace_id() == other.namespace_id()
+            && self.coordinate_eq(other)
+            && self.payload_digest() == other.payload_digest()
+            && self.payload_length() == other.payload_length()
     }
 
     /// Returns whether `self` and `other` describe non-equal entries.
@@ -96,7 +88,10 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_entry_ne(other)
+        self.namespace_id() != other.namespace_id()
+            || self.coordinate_ne(other)
+            || self.payload_digest() != other.payload_digest()
+            || self.payload_length() != other.payload_length()
     }
 
     /// Compares `self` to another entry by [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp), [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (in case of a tie), and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) third (in case of yet another tie). See also [`EntrylikeExt::is_newer_than`] and [`EntrylikeExt::is_older_than`].
@@ -144,7 +139,11 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_cmp_recency(other)
+        self.timestamp().cmp(&other.timestamp()).then_with(|| {
+            self.payload_digest()
+                .cmp(other.payload_digest())
+                .then_with(|| self.payload_length().cmp(&other.payload_length()))
+        })
     }
 
     /// Returns whether this entry is strictly [newer](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_older_than`].
@@ -189,7 +188,7 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_is_newer_than(other)
+        self.cmp_recency(other) == Ordering::Greater
     }
 
     /// Returns whether this entry is strictly [older](https://willowprotocol.org/specs/data-model/index.html#entry_newer) than another entry. See also [`EntrylikeExt::cmp_recency`] and [`EntrylikeExt::is_newer_than`].
@@ -234,7 +233,7 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_is_older_than(other)
+        self.cmp_recency(other) == Ordering::Less
     }
 
     /// Returns whether this entry would [prefix prune](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) another entry.
@@ -295,7 +294,10 @@ pub trait EntrylikeExt {
     where
         OtherEntry: Entrylike,
     {
-        self.wdm_prunes(other)
+        self.is_newer_than(other)
+            && self.namespace_id() == other.namespace_id()
+            && self.subspace_id() == other.subspace_id()
+            && self.path().is_prefix_of(other.path())
     }
 
     /// Returns whether this entry would be [prefix pruned](https://willowprotocol.org/specs/data-model/index.html#prefix_pruning) by another entry.
@@ -357,7 +359,7 @@ pub trait EntrylikeExt {
         OtherEntry: Entrylike,
         Self: Sized,
     {
-        self.wdm_is_pruned_by(other)
+        other.prunes(self)
     }
 
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
@@ -395,13 +397,12 @@ pub trait EntrylikeExt {
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
     ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
-        let authorisation_token =
-            AuthorisationToken::new_for_entry(self, write_capability, secret)?;
+        let authorisation_token = AuthorisationToken::new_for_entry(self, ingredients)?;
 
-        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
-                Entry::from_entrylike(self),
+        Ok(PossiblyAuthorisedEntry {
+                entry: Entry::from_entrylike(self),
                 authorisation_token,
-        )
+            }
             .into_authorised_entry().expect("`AuthorisationToken::new_for_entry` must produce an authorisation token that authorises the entry"))
     }
 
@@ -410,12 +411,25 @@ pub trait EntrylikeExt {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.wdm_encode_entry(consumer).await
+        consumer.consume_encoded(self.namespace_id()).await?;
+        consumer.consume_encoded(self.subspace_id()).await?;
+        consumer.consume_encoded(self.path()).await?;
+        cu64_encode_standalone(u64::from(self.timestamp()), consumer).await?;
+        cu64_encode_standalone(self.payload_length(), consumer).await?;
+        consumer.consume_encoded(self.payload_digest()).await?;
+        Ok(())
     }
 
     /// Computes the length of the encoding of `self` according to the [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry) encoding function.
     fn length_of_entry_encoding(&self) -> usize {
-        self.wdm_length_of_entry_encoding()
+        self.namespace_id().len_of_encoding()
+            + self.subspace_id().len_of_encoding()
+            + self.path().len_of_encoding()
+            + 1
+            + cu64_len_of_encoding(8, u64::from(self.timestamp()))
+            + 1
+            + cu64_len_of_encoding(8, self.payload_length())
+            + self.payload_digest().len_of_encoding()
     }
 }
 

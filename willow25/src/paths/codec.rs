@@ -4,7 +4,7 @@ use ufotofu::{ConsumeAtLeastError, codec_prelude::*};
 use super::*;
 
 /// Essentially how to encode a Path, but working with an arbitrary iterator of components. Path encoding consists of calling this directly, relative path encoding consists of first encoding the length of the greatest common suffix and *then* calling this.
-async fn encode_from_iterator_of_components<'a, const MCL: usize, C, I>(
+async fn encode_from_iterator_of_components<'a, C, I>(
     consumer: &mut C,
     path_length: u64,
     component_count: u64,
@@ -51,7 +51,7 @@ impl Encodable for Path {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        encode_from_iterator_of_components::<MCL, _, _>(
+        encode_from_iterator_of_components(
             consumer,
             self.total_length() as u64,
             self.component_count() as u64,
@@ -102,13 +102,7 @@ where
 
 // Decodes the components of a path encoding, generic over whether the encoding must be canonic or not. Appends them into a PathBuilder. Needs to know the total length of components that had already been appended to that PathBuilder before.
 // Implemented as a dedicated function so that it can be used in both absolute and relative decoding.
-async fn decode_components_maybe_canonic<
-    const CANONIC: bool,
-    const MCL: usize,
-    const MCC: usize,
-    const MPL: usize,
-    P,
->(
+async fn decode_components_maybe_canonic<const CANONIC: bool, P>(
     producer: &mut P,
     mut builder: PathBuilder,
     initial_accumulated_component_length: usize,
@@ -183,13 +177,7 @@ where
 }
 
 // Decodes a path, generic over whether the encoding must be canonic or not.
-async fn decode_maybe_canonic<
-    const CANONIC: bool,
-    const MCL: usize,
-    const MCC: usize,
-    const MPL: usize,
-    P,
->(
+async fn decode_maybe_canonic<const CANONIC: bool, P>(
     producer: &mut P,
 ) -> Result<Path, DecodeError<P::Final, P::Error, Blame>>
 where
@@ -202,7 +190,7 @@ where
     let builder = PathBuilder::new(total_length, component_count)
         .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
-    decode_components_maybe_canonic::<CANONIC, MCL, MCC, MPL, _>(
+    decode_components_maybe_canonic::<CANONIC, _>(
         producer,
         builder,
         0,
@@ -222,7 +210,7 @@ impl Decodable for Path {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        decode_maybe_canonic::<false, MCL, MCC, MPL, _>(producer).await
+        decode_maybe_canonic::<false, _>(producer).await
     }
 }
 
@@ -236,12 +224,12 @@ impl DecodableCanonic for Path {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        decode_maybe_canonic::<true, MCL, MCC, MPL, _>(producer).await
+        decode_maybe_canonic::<true, _>(producer).await
     }
 }
 
 // Separate function to allow for reuse in relative encoding.
-fn encoding_len_from_iterator_of_components<'a, const MCL: usize, I>(
+fn encoding_len_from_iterator_of_components<'a, I>(
     path_length: u64,
     component_count: usize,
     components: I,
@@ -297,7 +285,7 @@ impl RelativeEncodable<Path> for Path {
         let suffix_length = self.total_length() - lcp.total_length();
         let suffix_component_count = self.component_count() - lcp.component_count();
 
-        encode_from_iterator_of_components::<MCL, _, _>(
+        encode_from_iterator_of_components(
             consumer,
             suffix_length as u64,
             suffix_component_count as u64,
@@ -313,13 +301,7 @@ impl RelativeEncodable<Path> for Path {
 }
 
 // Decodes a path relative to another path, generic over whether the encoding must be canonic or not.
-async fn relative_decode_maybe_canonic<
-    const CANONIC: bool,
-    const MCL: usize,
-    const MCC: usize,
-    const MPL: usize,
-    P,
->(
+async fn relative_decode_maybe_canonic<const CANONIC: bool, P>(
     producer: &mut P,
     rel: &Path,
 ) -> Result<Path, DecodeError<P::Final, P::Error, Blame>>
@@ -362,7 +344,7 @@ where
     .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
     // Decode the remaining components, add them to the builder, then build.
-    let decoded = decode_components_maybe_canonic::<CANONIC, MCL, MCC, MPL, _>(
+    let decoded = decode_components_maybe_canonic::<CANONIC, _>(
         producer,
         builder,
         prefix_path_length,
@@ -410,7 +392,7 @@ impl RelativeDecodable<Path> for Path {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        relative_decode_maybe_canonic::<false, MCL, MCC, MPL, _>(producer, rel).await
+        relative_decode_maybe_canonic::<false, _>(producer, rel).await
     }
 }
 
@@ -425,7 +407,7 @@ impl RelativeDecodableCanonic<Path> for Path {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        relative_decode_maybe_canonic::<true, MCL, MCC, MPL, _>(producer, rel).await
+        relative_decode_maybe_canonic::<true, _>(producer, rel).await
     }
 }
 
@@ -534,12 +516,7 @@ pub mod path_extends_path {
     }
 
     /// Implements canonic decoding for the [path_extends_path](https://willowprotocol.org/specs/encodings/index.html#path_extends_path) encoding function.
-    pub async fn decode_path_extends_path_canonic<
-        const MCL: usize,
-        const MCC: usize,
-        const MPL: usize,
-        P,
-    >(
+    pub async fn decode_path_extends_path_canonic<P>(
         prefix: &Path,
         producer: &mut P,
     ) -> Result<Path, DecodeError<P::Final, P::Error, Blame>>
