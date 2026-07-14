@@ -27,6 +27,75 @@
 
 extern crate alloc;
 
+// Macro for internal use, quickly and consistently create willow25-specific wrapper types around less specific types.
+macro_rules! wrapper {
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty ) => {
+        wrapper! {$(#[$attr])* $new; $wrapped; dst}
+
+        impl core::convert::From<$wrapped> for $new {
+            fn from(value: $wrapped) -> Self {
+                Self(value)
+            }
+        }
+
+        impl core::convert::From<$new> for $wrapped {
+            fn from(value: $new) -> Self {
+                value.0
+            }
+        }
+    };
+
+    ($(#[$attr:meta])* $new:ident; $wrapped:ty; dst ) => {
+        $(#[$attr])*
+        #[repr(transparent)]
+        pub struct $new(pub(crate) $wrapped);
+
+        impl<'a> core::convert::From<&'a $wrapped> for &'a $new {
+            fn from(value: &'a $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &*(value as *const $wrapped as *const $new) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $wrapped> for &'a mut $new {
+            fn from(value: &'a mut $wrapped) -> Self {
+                // Safe because `$new` is `#[rep(transparent)]`.
+                unsafe { &mut *(value as *mut $wrapped as *mut $new) }
+            }
+        }
+
+        impl<'a> core::convert::From<&'a $new> for &'a $wrapped {
+            fn from(value: &'a $new) -> Self {
+                &value.0
+            }
+        }
+
+        impl<'a> core::convert::From<&'a mut $new> for &'a mut $wrapped {
+            fn from(value: &'a mut $new) -> Self {
+                &mut value.0
+            }
+        }
+    };
+
+    ($(#[$attr:meta])* $new:ident <$($T:ident: $T_bound:path = $T_default:ty),*>; $wrapped:ty ) => {
+        $(#[$attr])*
+        #[repr(transparent)]
+        pub struct $new<$($T: $T_bound = $T_default,)*>(pub(crate) $wrapped);
+
+        impl<$($T: $T_bound,)*> core::convert::From<$wrapped> for $new<$($T,)*> {
+            fn from(value: $wrapped) -> Self {
+                Self(value)
+            }
+        }
+
+        impl<$($T: $T_bound,)*> core::convert::From<$new<$($T,)*>> for $wrapped {
+            fn from(value: $new<$($T,)*>) -> Self {
+                value.0
+            }
+        }
+    };
+}
+
 /// Creates a statically-known [`Component`](prelude::Component).
 ///
 /// Use this macro when you need to create a statically known path component. You can specify the component as ascii:
