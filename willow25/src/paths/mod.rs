@@ -1598,7 +1598,7 @@ impl Debug for Path {
 
 struct FmtHelper<'a>(&'a Path);
 
-impl<'a> fmt::Debug for FmtHelper<'a, MCL, MCC, MPL> {
+impl<'a> fmt::Debug for FmtHelper<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.0.is_empty() {
             write!(f, "<empty>")
