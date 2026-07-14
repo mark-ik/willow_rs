@@ -1737,6 +1737,7 @@ dependencies = [
  "bab_rs",
  "base32",
  "base64",
+ "bon",
  "bytes",
  "compact_u64",
  "const-hex",

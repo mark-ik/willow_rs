@@ -13,6 +13,7 @@ async-fs = "2.2.0"
 bab_rs = "0.8.0"
 base32 = "0.5.1"
 base64 = "0.22.1"
+bon = { workspace = true, features = ["experimental-overwritable"] }
 bytes = { version = "1.10.1", default-features = false }
 compact_u64 = { workspace = true }
 const-hex = { version = "1.17.0", default-features = false }

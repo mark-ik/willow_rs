@@ -31,17 +31,12 @@
 //! ```
 use core::fmt;
 
-pub use willow_data_model::Timestamp;
-
 #[allow(clippy::module_inception)]
 mod entry;
 pub use entry::*;
 
 mod entrylike;
 pub use entrylike::*;
-
-mod builder;
-pub use builder::*;
 
 mod namespace_id;
 pub use namespace_id::*;

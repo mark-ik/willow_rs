@@ -1,97 +1,107 @@
-use core::fmt;
+use core::fmt::Debug;
 
+use anyhash::Hasher;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use bab_rs::William3Hasher;
+use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
 use ufotofu::codec_prelude::*;
 
-use willow_data_model::prelude as wdm;
-
-use crate::prelude::*;
-
-wrapper! {
-    /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
-    ///
-    /// [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry) are the central concept in Willow. In order to make any bytestring of data accessible to Willow, you need to create an Entry describing its metadata. Specifically, an Entry consists of
-    ///
-    /// - a [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) (roughly, this addresses a universe of Willow data, fully independent from all data (i.e., Entries) of different namespace ids) of type [`NamespaceId`],
-    /// - a [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) (roughly, a fully indendent part of a namespace, typically subspaces correspond to individual users) of type [`SubspaceId`],
-    /// - a [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) (roughly, a file-system-like way of arranging payloads hierarchically within a subspace) of type [`Path`],
-    /// - a [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) (newer Entries can overwrite certain older Entries) of type [`Timestamp`],
-    /// - a [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) (the length of the payload string), and
-    /// - a [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (a secure hash of the payload string being inserted into Willow) of type [`PayloadDigest`].
-    ///
-    /// To access these six fields, use the methods of the [`Entrylike`] trait (which [`Entry`] implements). The [`EntrylikeExt`] trait provides additional helper methods, for example, methods to check which Entries can delete which other Entries.
-    ///
-    /// To create Entries, use the [`Entry::builder`] or [`Entry::prefilled_builder`] functions.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    ///
-    /// let entry = Entry::builder()
-    ///     .namespace_id([0; 32].into())
-    ///     .subspace_id([1; 32].into())
-    ///     .path(path!("/vacation/plan"))
-    ///     .timestamp(12345)
-    ///     .payload_digest([77; 32].into())
-    ///     .payload_length(17)
-    ///     .build();
-    ///
-    /// assert_eq!(*entry.subspace_id(), [1; 32].into());
-    ///
-    /// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
-    /// assert!(newer.prunes(&entry));
-    /// ```
-    ///
-    /// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
-    #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Hash)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    Entry; wdm::Entry<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
+use crate::{groupings::Coordinatelike, prelude::*};
+/// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
+///
+/// [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry) are the central concept in Willow. In order to make any bytestring of data accessible to Willow, you need to create an Entry describing its metadata. Specifically, an Entry consists of
+///
+/// - a [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) (roughly, this addresses a universe of Willow data, fully independent from all data (i.e., Entries) of different namespace ids) of type [`NamespaceId`],
+/// - a [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) (roughly, a fully indendent part of a namespace, typically subspaces correspond to individual users) of type [`SubspaceId`],
+/// - a [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) (roughly, a file-system-like way of arranging payloads hierarchically within a subspace) of type [`Path`],
+/// - a [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) (newer Entries can overwrite certain older Entries) of type [`Timestamp`],
+/// - a [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) (the length of the payload string), and
+/// - a [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (a secure hash of the payload string being inserted into Willow) of type [`PayloadDigest`].
+///
+/// To access these six fields, use the methods of the [`Entrylike`] trait (which [`Entry`] implements). The [`EntrylikeExt`] trait provides additional helper methods, for example, methods to check which Entries can delete which other Entries.
+///
+/// To create Entries, use the [`Entry::builder`] or [`Entry::prefilled_builder`] functions.
+///
+/// # Example
+///
+/// ```
+/// use willow25::prelude::*;
+///
+/// let entry = Entry::builder()
+///     .namespace_id([0; 32].into())
+///     .subspace_id([1; 32].into())
+///     .path(path!("/vacation/plan"))
+///     .timestamp(12345)
+///     .payload_digest([77; 32].into())
+///     .payload_length(17)
+///     .build();
+///
+/// assert_eq!(*entry.subspace_id(), [1; 32].into());
+///
+/// let newer = Entry::prefilled_builder(&entry).timestamp(99999).build();
+/// assert!(newer.prunes(&entry));
+/// ```
+///
+/// [Spec definition](https://willowprotocol.org/specs/data-model/index.html#Entry).
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Hash, bon::Builder)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+#[builder(state_mod(vis = "pub"), on(_, overwritable))]
+pub struct Entry {
+    pub(crate) namespace_id: NamespaceId,
+    pub(crate) subspace_id: SubspaceId,
+    pub(crate) path: Path,
+    #[builder(into)]
+    pub(crate) timestamp: Timestamp,
+    pub(crate) payload_length: u64,
+    pub(crate) payload_digest: PayloadDigest,
 }
 
-impl fmt::Debug for Entry {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
+#[doc(hidden)]
+pub type BuilderComplete = entry_builder::SetPayloadLength<
+    entry_builder::SetPayloadDigest<
+        entry_builder::SetTimestamp<
+            entry_builder::SetPath<entry_builder::SetSubspaceId<entry_builder::SetNamespaceId>>,
+        >,
+    >,
+>;
 
 impl Entry {
-    /// Creates a builder for [`Entry`].
-    ///
-    /// # Examples
-    ///
-    /// ```compile_fail
-    /// use willow25::prelude::*;
-    ///
-    /// // Supplying incomplete data errors.
-    /// Entry::builder()
-    ///     .path(path!(""))
-    ///     .namespace_id([0; 32].into())
-    ///     .subspace_id([1; 32].into())
-    ///     .payload_digest([77; 32].into())
-    ///     // fails to compile because timestamp and payload_length are missing!
-    ///     .build();
-    /// ```
-    ///
-    /// ```
-    /// # use willow25::prelude::*;
-    /// // Supplying all necessary data yields an entry.
-    /// let entry = Entry::builder()
-    ///     .namespace_id([0; 32].into())
-    ///     .subspace_id([1; 32].into())
-    ///     .path(path!(""))
-    ///     .timestamp(12345)
-    ///     .payload_digest([77; 32].into())
-    ///     .payload_length(17)
-    ///     .build();
-    ///
-    /// assert_eq!(*entry.subspace_id(), [1; 32].into());
-    /// ```
-    pub fn builder() -> EntryBuilder {
-        wdm::Entry::builder().into()
-    }
+    // /// Creates a builder for [`Entry`].
+    // ///
+    // /// # Examples
+    // ///
+    // /// ```compile_fail
+    // /// use willow25::prelude::*;
+    // ///
+    // /// // Supplying incomplete data errors.
+    // /// Entry::builder()
+    // ///     .path(path!(""))
+    // ///     .namespace_id([0; 32].into())
+    // ///     .subspace_id([1; 32].into())
+    // ///     .payload_digest([77; 32].into())
+    // ///     // fails to compile because timestamp and payload_length are missing!
+    // ///     .build();
+    // /// ```
+    // ///
+    // /// ```
+    // /// # use willow25::prelude::*;
+    // /// // Supplying all necessary data yields an entry.
+    // /// let entry = Entry::builder()
+    // ///     .namespace_id([0; 32].into())
+    // ///     .subspace_id([1; 32].into())
+    // ///     .path(path!(""))
+    // ///     .timestamp(12345)
+    // ///     .payload_digest([77; 32].into())
+    // ///     .payload_length(17)
+    // ///     .build();
+    // ///
+    // /// assert_eq!(*entry.subspace_id(), [1; 32].into());
+    // /// ```
+    // pub fn builder() -> EntryBuilder {
+    //     wdm::Entry::builder().into()
+    // }
 
     /// Creates a builder which is prefilled with the data from some other entry.
     ///
@@ -122,13 +132,17 @@ impl Entry {
     ///
     /// assert_eq!(*second_entry.payload_digest(), [78; 32].into());
     /// ```
-    pub fn prefilled_builder<E>(
-        source: &E,
-    ) -> EntryBuilder<willow_data_model::entry::BuilderComplete>
+    pub fn prefilled_builder<E>(source: &E) -> EntryBuilder<BuilderComplete>
     where
         E: Entrylike + ?Sized,
     {
-        wdm::Entry::prefilled_builder(source).into()
+        Self::builder()
+            .namespace_id(source.namespace_id().clone())
+            .subspace_id(source.subspace_id().clone())
+            .path(source.path().clone())
+            .timestamp(source.timestamp())
+            .payload_digest(source.payload_digest().clone())
+            .payload_length(source.payload_length())
     }
 
     /// Creates an [`Entry`] with [equal data](EntrylikeExt::entry_eq) to that of the given [`Entrylike`].
@@ -187,51 +201,49 @@ impl Entry {
     /// assert!(authed.is_ok());
     /// # }
     /// ```
-    pub fn into_authorised_entry(
+    pub fn into_authorised_entry<AT>(
         self,
-        write_capability: &WriteCapability,
-        secret: &SubspaceSecret,
-    ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
-        let authorisation_token =
-            AuthorisationToken::new_for_entry(&self, write_capability, secret)?;
+        ingredients: &AT::Ingredients,
+    ) -> Result<AuthorisedEntry, AT::CreationError> {
+        let authorisation_token = AuthorisationToken::new_for_entry(&self, ingredients)?;
 
-        Ok(crate::authorisation::PossiblyAuthorisedEntry::new(
-                self,
+        Ok(PossiblyAuthorisedEntry {
+                entry: self,
                 authorisation_token,
-        )
+            }
             .into_authorised_entry().expect("`AuthorisationToken::new_for_entry` must produce an authorisation token that authorises the entry"))
     }
 }
 
-impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for Entry {
-    fn wdm_subspace_id(&self) -> &SubspaceId {
-        wdm::Keylike::wdm_subspace_id(&self.0)
+impl Keylike for Entry {
+    fn subspace_id(&self) -> &SubspaceId {
+        &self.subspace_id
     }
 
-    fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        wdm::Keylike::wdm_path(&self.0)
-    }
-}
-
-impl wdm::Coordinatelike<MCL, MCC, MPL, SubspaceId> for Entry {
-    fn wdm_timestamp(&self) -> Timestamp {
-        wdm::Coordinatelike::wdm_timestamp(&self.0)
+    fn path(&self) -> &Path {
+        &self.path
     }
 }
 
-impl wdm::Namespaced<NamespaceId> for Entry {
-    fn wdm_namespace_id(&self) -> &NamespaceId {
-        self.0.wdm_namespace_id()
+impl Coordinatelike for Entry {
+    fn timestamp(&self) -> Timestamp {
+        self.timestamp
     }
 }
 
-impl wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest> for Entry {
-    fn wdm_payload_length(&self) -> u64 {
-        self.0.wdm_payload_length()
+impl Namespaced for Entry {
+    fn namespace_id(&self) -> &NamespaceId {
+        &self.namespace_id
+    }
+}
+
+impl Entrylike for Entry {
+    fn payload_length(&self) -> u64 {
+        self.payload_length
     }
 
-    fn wdm_payload_digest(&self) -> &PayloadDigest {
-        self.0.wdm_payload_digest()
+    fn payload_digest(&self) -> &PayloadDigest {
+        &self.payload_digest
     }
 }
 
@@ -241,14 +253,14 @@ impl Encodable for Entry {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.0.encode(consumer).await
+        self.encode_entry(consumer).await
     }
 }
 
 /// Implements [encode_entry](https://willowprotocol.org/specs/encodings/index.html#encode_entry).
 impl EncodableKnownLength for Entry {
     fn len_of_encoding(&self) -> usize {
-        self.0.len_of_encoding()
+        self.length_of_entry_encoding()
     }
 }
 
@@ -263,9 +275,28 @@ impl Decodable for Entry {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        wdm::Entry::<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>::decode(producer)
-            .await
-            .map(Into::into)
+        Ok(Self {
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            path: producer.produce_decoded().await?,
+            timestamp: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+        })
     }
 }
 
@@ -280,10 +311,169 @@ impl DecodableCanonic for Entry {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        wdm::Entry::<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>::decode_canonic(
-            producer,
-        )
-        .await
-        .map(Into::into)
+        Ok(Self {
+            namespace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            subspace_id: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+            path: producer.produce_decoded_canonic().await?,
+            timestamp: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .into(),
+            payload_length: cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| unreachable!()))?,
+            payload_digest: producer
+                .produce_decoded_canonic()
+                .await
+                .map_err(|err| err.map_other(Into::into))?,
+        })
+    }
+}
+
+impl<State: entry_builder::State> EntryBuilder<State> {
+    /// Sets the [timestamp](https://willowprotocol.org/specs/data-model/index.html#entry_timestamp) of the entry being built to the current time.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .now().unwrap()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .payload_digest([77; 32].into())
+    ///     .payload_length(17)
+    ///     .build();
+    ///
+    /// assert!(entry.timestamp() > 814673376414009.into());
+    /// // 814673376414009 is the timestamp for 26.10.2025 afternoon-ish in Berlin.
+    /// ```
+    #[cfg(feature = "std")]
+    pub fn now(self) -> Result<EntryBuilder<entry_builder::SetTimestamp<State>>, HifitimeError> {
+        Timestamp::now().map(|ts| self.timestamp(ts))
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the given [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload).
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .timestamp(12345)
+    ///     .payload(b"See all the sights!")
+    ///     .build();
+    ///
+    /// assert_eq!(*entry.payload_digest(), [
+    ///     91, 29, 243, 211, 140, 181, 127, 138,
+    ///     116, 79, 56, 47, 85, 50, 157, 82,
+    ///     55, 192, 253, 122, 72, 250, 70, 43,
+    ///     56, 116, 99, 53, 188, 85, 83, 234,
+    /// ].into());
+    /// assert_eq!(entry.payload_length(), 19);
+    /// ```
+    pub fn payload<Payload>(
+        self,
+        payload: Payload,
+    ) -> EntryBuilder<entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>>
+    where
+        Payload: AsRef<[u8]>,
+    {
+        let mut hasher = William3Hasher::default();
+        hasher.write(payload.as_ref());
+
+        let digest = hasher.finish().into();
+        // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
+        let length = u64::try_from(payload.as_ref().len()).expect("payload too long");
+
+        self.payload_digest(digest).payload_length(length)
+
+        // bab_rs::William3Digest
+    }
+
+    /// Sets the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) and [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) of the entry being built to those of the payload given by the producer.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    /// use ufotofu::producer::clone_from_slice;
+    ///
+    /// # pollster::block_on(async {
+    /// let mut producer = clone_from_slice(b"See all the sights!");
+    ///
+    /// let entry = Entry::builder()
+    ///     .namespace_id([0; 32].into())
+    ///     .subspace_id([1; 32].into())
+    ///     .path(path!("/vacation/plan"))
+    ///     .timestamp(12345)
+    ///     .payload_async(&mut producer).await.unwrap()
+    ///     .build();
+    ///
+    /// assert_eq!(*entry.payload_digest(), [
+    ///     91, 29, 243, 211, 140, 181, 127, 138,
+    ///     116, 79, 56, 47, 85, 50, 157, 82,
+    ///     55, 192, 253, 122, 72, 250, 70, 43,
+    ///     56, 116, 99, 53, 188, 85, 83, 234,
+    /// ].into());
+    /// assert_eq!(entry.payload_length(), 19);
+    /// # })
+    /// ```
+    pub async fn payload_async<P>(
+        self,
+        payload_producer: &mut P,
+    ) -> Result<
+        EntryBuilder<entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>>,
+        P::Error,
+    >
+    where
+        P: BulkProducer<Item = u8, Final = ()>,
+    {
+        let mut hasher = William3Hasher::default();
+        let mut payload_len = 0;
+        loop {
+            match payload_producer
+                .expose_items_sync(|partial_payload| {
+                    hasher.write(partial_payload);
+                    payload_len += partial_payload.len();
+                    (partial_payload.len(), ())
+                })
+                .await?
+            {
+                Either::Left(_) => {}
+                Either::Right(_) => {
+                    let payload_digest = hasher.finish().into();
+                    // realistically this shouldn't panic; a payload should never be longer than `u64::MAX` bytes
+                    let payload_length = u64::try_from(payload_len).expect("payload too long");
+                    return Ok(self
+                        .payload_digest(payload_digest)
+                        .payload_length(payload_length));
+                }
+            }
+        }
+    }
+
+    /// Sets the [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id) of the entry being built to the [default_namespace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_namespace_id).
+    pub fn default_namespace_id(self) -> EntryBuilder<entry_builder::SetNamespaceId<State>> {
+        self.namespace_id(crate::defaults::default_namespace_id())
+    }
+
+    /// Sets the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of the entry being built to the [default_subspace_id](https://willowprotocol.org/specs/willow25/index.html#willow25_default_subspace_id).
+    pub fn default_subspace_id(self) -> EntryBuilder<entry_builder::SetSubspaceId<State>> {
+        self.subspace_id(crate::defaults::default_subspace_id())
+    }
+
+    /// Sets the [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) and [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entry being built to the [default_payload_digest](https://willowprotocol.org/specs/confidential-sync/index.html#sync_default_payload_digest).
+    pub fn default_payload(
+        self,
+    ) -> EntryBuilder<entry_builder::SetPayloadLength<entry_builder::SetPayloadDigest<State>>> {
+        self.payload_digest(crate::defaults::default_payload_digest())
+            .payload_length(crate::defaults::DEFAULT_PAYLOAD_LENGTH)
     }
 }

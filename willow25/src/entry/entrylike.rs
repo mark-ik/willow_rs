@@ -2,8 +2,6 @@ use core::cmp::Ordering;
 
 use ufotofu::codec_prelude::*;
 
-use willow_data_model::prelude as wdm;
-
 use crate::prelude::*;
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
@@ -18,9 +16,7 @@ use crate::prelude::*;
 /// - a [payload_digest](https://willowprotocol.org/specs/data-model/index.html#entry_payload_digest) (a secure hash of the payload string being inserted into Willow).
 ///
 /// We use this trait in order to be able to abstract over specific implementations of entries. If you want a concrete type for representing entries, use the [`Entry`] struct.
-pub trait Entrylike:
-    Coordinatelike + Namespaced + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
-{
+pub trait Entrylike: Coordinatelike + Namespaced {
     /// Returns the [payload_length](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of `self`.
     fn payload_length(&self) -> u64;
 
@@ -30,10 +26,7 @@ pub trait Entrylike:
 
 impl<T> Entrylike for T
 where
-    T: Coordinatelike
-        + Namespaced
-        + wdm::Entrylike<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
-        + ?Sized,
+    T: Coordinatelike + Namespaced + ?Sized,
 {
     fn payload_length(&self) -> u64 {
         self.wdm_payload_length()
@@ -47,9 +40,7 @@ where
 /// Methods for working with [`Entrylikes`](Entrylike).
 ///
 /// This trait is automatically implemented by all types implementing [`Entrylike`].
-pub trait EntrylikeExt:
-    wdm::EntrylikeExt<MCL, MCC, MPL, NamespaceId, SubspaceId, PayloadDigest>
-{
+pub trait EntrylikeExt {
     /// Returns whether `self` and `other` describe equal entries.
     ///
     /// # Examples

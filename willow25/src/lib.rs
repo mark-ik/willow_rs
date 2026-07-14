@@ -218,6 +218,9 @@ pub mod groupings;
 pub mod paths;
 pub mod storage;
 
+mod timestamp;
+pub use timestamp::Timestamp;
+
 /// A “prelude” for crates using the `willow25` crate.
 ///
 /// This prelude is similar to the standard library’s prelude in that you’ll almost always want to import its entire contents, but unlike the standard library’s prelude you’ll have to do so manually:
@@ -238,6 +241,7 @@ pub mod prelude {
         PathFromComponentsError, component, path,
     };
     pub use super::storage::{PayloadPrefixStore, Store};
+    pub use super::timestamp::Timestamp;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
     pub use meadowcap::DoesNotAuthorise;
