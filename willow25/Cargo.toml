@@ -47,10 +47,14 @@ dev = [
   "dep:arbitrary",
   "meadowcap/dev",
   "std",
-  "willow-data-model/dev",
+  # "willow-data-model/dev",
 ]
 drop_format = ["std", "futures-lite"]
-std = ["hifitime/std", "willow-data-model/std", "ufotofu/std"]
+std = [
+  "hifitime/std",
+  # "willow-data-model/std",
+  "ufotofu/std",
+]
 
 [lints]
 workspace = true
