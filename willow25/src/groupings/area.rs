@@ -313,10 +313,7 @@ impl PartialOrd<Self> for Area {
     }
 }
 
-fn cmp_subspace<S: PartialEq>(
-    s1: Option<&SubspaceId>,
-    s2: Option<&SubspaceId>,
-) -> Option<Ordering> {
+fn cmp_subspace(s1: Option<&SubspaceId>, s2: Option<&SubspaceId>) -> Option<Ordering> {
     match (s1, s2) {
         (None, None) => Some(Ordering::Equal),
         (Some(_), None) => Some(Ordering::Less),
@@ -682,19 +679,16 @@ where
 
 /// Returns an [`Arbitrary`] area which is guaranteed to be included in the reference area.
 #[cfg(feature = "dev")]
-pub fn arbitrary_area_in_area<'a, const MCL: usize, const MCC: usize, const MPL: usize, S>(
+pub fn arbitrary_area_in_area<'a>(
     reference: &Area,
     u: &mut arbitrary::Unstructured<'a>,
-) -> arbitrary::Result<Area>
-where
-    S: Arbitrary<'a> + Clone,
-{
+) -> arbitrary::Result<Area> {
     let subspace = match reference.subspace() {
         None => Option::<SubspaceId>::arbitrary(u)?,
         Some(s) => Some(s.clone()),
     };
 
-    let path_suffix = Path::<MCL, MCC, MPL>::arbitrary(u)?;
+    let path_suffix = Path::arbitrary(u)?;
     let path = reference
         .path()
         .append_path(&path_suffix)

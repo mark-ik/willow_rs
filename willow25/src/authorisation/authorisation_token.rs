@@ -78,13 +78,13 @@ use crate::prelude::*;
 /// assert!(!auth_token.does_authorise(&my_entry));
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub struct McAuthorisationToken {
+#[derive(Clone, PartialEq, Eq)]
+pub struct AuthorisationToken {
     capability: WriteCapability,
     signature: SubspaceSignature,
 }
 
-impl fmt::Debug for McAuthorisationToken {
+impl fmt::Debug for AuthorisationToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("McAuthorisationToken")
             .field("capability", &self.capability)
@@ -94,7 +94,7 @@ impl fmt::Debug for McAuthorisationToken {
 }
 
 #[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for McAuthorisationToken {
+impl<'a> Arbitrary<'a> for AuthorisationToken {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(Self::new(
             Arbitrary::arbitrary(u)?,

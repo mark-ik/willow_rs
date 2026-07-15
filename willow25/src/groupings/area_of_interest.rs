@@ -183,7 +183,7 @@ impl AreaOfInterest {
     /// ```
     pub fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
         Ok(Self::new(
-            self.area().wdm_intersection(other.area())?,
+            self.area().intersection(other.area())?,
             core::cmp::min(self.max_count(), other.max_count()),
             self.max_size().greatest_lower_bound(&other.max_size()),
         ))

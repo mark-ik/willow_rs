@@ -53,7 +53,7 @@ pub struct Range3d {
 impl<'a> Arbitrary<'a> for Range3d {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let subspaces = SubspaceRange::arbitrary(u)?;
-        let paths = PathRange::<MCL, MCC, MPL>::arbitrary(u)?;
+        let paths = PathRange::arbitrary(u)?;
         let times = TimeRange::arbitrary(u)?;
 
         Ok(Self {
@@ -79,7 +79,7 @@ impl Grouping for Range3d {
     where
         Coord: Coordinatelike + ?Sized,
     {
-        self.times().includes_value(&coord.wdm_timestamp())
+        self.times().includes_value(&coord.timestamp())
             && self.subspaces().includes_value(coord.subspace_id())
             && self.paths().includes_value(coord.path())
     }
@@ -146,31 +146,31 @@ impl From<Area> for Range3d {
 
 impl RangeBounds<SubspaceId> for Range3d {
     fn start_bound(&self) -> core::ops::Bound<&SubspaceId> {
-        self.0.subspaces().start_bound()
+        self.subspaces().start_bound()
     }
 
     fn end_bound(&self) -> core::ops::Bound<&SubspaceId> {
-        self.0.subspaces().end_bound()
+        self.subspaces().end_bound()
     }
 }
 
 impl RangeBounds<Path> for Range3d {
     fn start_bound(&self) -> core::ops::Bound<&Path> {
-        self.0.paths().start_bound().map(Into::into)
+        self.paths().start_bound().map(Into::into)
     }
 
     fn end_bound(&self) -> core::ops::Bound<&Path> {
-        self.0.paths().end_bound().map(Into::into)
+        self.paths().end_bound().map(Into::into)
     }
 }
 
 impl RangeBounds<Timestamp> for Range3d {
     fn start_bound(&self) -> core::ops::Bound<&Timestamp> {
-        self.0.times().start_bound()
+        self.times().start_bound()
     }
 
     fn end_bound(&self) -> core::ops::Bound<&Timestamp> {
-        self.0.times().end_bound()
+        self.times().end_bound()
     }
 }
 

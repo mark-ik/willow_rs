@@ -10,7 +10,7 @@ use ufotofu::ProducerExt;
 use ufotofu::codec::Decodable;
 
 use crate::entry::{Entry, NamespaceId, SubspaceId};
-use crate::groupings::{Area, TimeRange, subspace_includes_subspace};
+use crate::groupings::{Area, Namespaced, TimeRange, subspace_includes_subspace};
 use crate::is_bitflagged;
 use crate::paths::Path;
 use crate::paths::private_context::PrivatePathContext;
@@ -95,13 +95,13 @@ impl PrivateInterest {
     }
 
     /// Returns `true` if the given [`Entry`] is [included](https://willowprotocol.org/specs/pio/index.html#pi_include_entry) by `self`.
-    pub fn includes_entry<PD>(&self, entry: &Entry) -> bool {
-        &self.namespace == entry.wdm_namespace_id()
+    pub fn includes_entry(&self, entry: &Entry) -> bool {
+        &self.namespace == entry.namespace_id()
             && self
                 .subspace()
-                .map(|subspace_id| subspace_id == entry.wdm_subspace_id())
+                .map(|subspace_id| subspace_id == entry.subspace_id())
                 .unwrap_or(true)
-            && self.path.is_prefix_of(entry.wdm_path())
+            && self.path.is_prefix_of(entry.path())
     }
 
     /// Returns `true` if the given [`Area`] in [included](https://willowprotocol.org/specs/pio/index.html#pi_include_area) by `self`.

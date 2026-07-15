@@ -40,7 +40,7 @@ use crate::{
 /// assert_eq!(cap.receiver(), &new_receiver);
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ReadCapability {
     pub(crate) inner: PossiblyValidReadCapability,
 }
@@ -402,7 +402,7 @@ impl ReadCapability {
     where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        if !self.granted_area().wdm_includes_grouping(&new_area) {
+        if !self.granted_area().includes_grouping(&new_area) {
             return Err(InvalidCapability);
         }
 

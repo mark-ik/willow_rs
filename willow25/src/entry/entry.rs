@@ -4,7 +4,7 @@ use anyhash::Hasher;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use bab_rs::William3Hasher;
+use bab_rs::{HasherWrite, William3Hasher};
 use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
 use ufotofu::codec_prelude::*;
 

@@ -1,3 +1,5 @@
+use core::fmt::Debug;
+use core::fmt::Write;
 use core::ops::{
     Index, IndexMut, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo, RangeToInclusive,
 };

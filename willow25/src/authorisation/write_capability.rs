@@ -41,7 +41,7 @@ use crate::{
 /// assert_eq!(cap.receiver(), &new_receiver);
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct WriteCapability {
     pub(crate) inner: PossiblyValidWriteCapability,
 }

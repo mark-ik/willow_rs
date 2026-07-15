@@ -46,7 +46,7 @@ use crate::{
 /// assert_eq!(cap.receiver(), &delegated_user);
 /// # }
 /// ```
-#[derive(Clone, PartialEq, Eq, Hash)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PossiblyValidReadCapability {
     pub(crate) inner: RawCapability,
 }

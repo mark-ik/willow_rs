@@ -256,7 +256,7 @@ where
 /// Implements [encode_path](https://willowprotocol.org/specs/encodings/index.html#encode_path).
 impl EncodableKnownLength for Path {
     fn len_of_encoding(&self) -> usize {
-        encoding_len_from_iterator_of_components::<MCL, _>(
+        encoding_len_from_iterator_of_components(
             self.total_length() as u64,
             self.component_count(),
             self.components(),
@@ -423,7 +423,7 @@ impl RelativeEncodableKnownLength<Path> for Path {
         // Number of components in the longest common prefix, encoded as a CompactU64 with an 8-bit tag.
         total_enc_len += cu64_len_of_encoding(8, lcp.component_count() as u64) + 1;
 
-        total_enc_len += encoding_len_from_iterator_of_components::<MCL, _>(
+        total_enc_len += encoding_len_from_iterator_of_components(
             path_len_of_suffix as u64,
             component_count_of_suffix,
             self.suffix_components(lcp.component_count()),

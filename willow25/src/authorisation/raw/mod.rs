@@ -44,7 +44,7 @@ pub struct CommunalGenesis {
 }
 
 /// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct OwnedGenesis {
     /// The [access_mode](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_access_mode) of the capability.
@@ -60,7 +60,7 @@ pub struct OwnedGenesis {
 /// The information in a capability except for its delegations.
 ///
 /// Selling England by the pound.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub enum Genesis {
     /// All non-[delegation](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_delegations) information of a [communal capability](https://willowprotocol.org/specs/meadowcap/index.html#CommunalCapability).
@@ -100,10 +100,7 @@ impl Genesis {
     }
 
     /// Returns whether the given area is contained in the [granted area](PossiblyValidWriteCapability::granted_area_ref) of this genesis.
-    pub fn includes_area<const MCL: usize, const MCC: usize, const MPL: usize>(
-        &self,
-        area: &Area,
-    ) -> bool {
+    pub fn includes_area(&self, area: &Area) -> bool {
         match &self {
             Genesis::Communal(comcap) => Some(&comcap.user_key) == area.subspace(),
             Genesis::Owned(_) => true,
@@ -162,7 +159,7 @@ where
 /// The information describing a single delegation of a capability.
 ///
 /// Specification: [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_delegations) and [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations) (both are identical data types).
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct Delegation {
     /// The area for which to bestow access rights.
@@ -188,47 +185,12 @@ impl Delegation {
             signature,
         }
     }
-
-    /// Returns a reference to the area of the delegation.
-    pub fn area(&self) -> &Area {
-        (&self.0.area).into()
-    }
-
-    /// Sets the area of the delegation.
-    pub fn set_area(&mut self, area: Area) {
-        self.0.area = area.into();
-    }
-
-    /// Returns a reference to the user public key of the delegation.
-    pub fn user(&self) -> &SubspaceId {
-        &self.0.user
-    }
-
-    /// Sets the user public key of the delegation.
-    pub fn set_user(&mut self, user: SubspaceId) {
-        self.0.user = user;
-    }
-
-    /// Returns a reference to the signature of the delegation.
-    pub fn signature(&self) -> &SubspaceSignature {
-        &self.0.signature
-    }
-
-    /// Sets the signature of the delegation.
-    pub fn set_signature(&mut self, signature: SubspaceSignature) {
-        self.0.signature = signature;
-    }
-
-    /// Takes ownership of the delegation and returns its area, user, and signature.
-    pub fn into_parts(self) -> (Area, SubspaceId, SubspaceSignature) {
-        (self.0.area.into(), self.0.user, self.0.signature)
-    }
 }
 
 /// Our internal representation of a capability that must not necessarily be valid.
 ///
 /// This type *does* enforce that each delegation is contained in the prior granted area.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct RawCapability {
     pub genesis: Genesis,
     pub delegations: Vec<Delegation>,
@@ -917,7 +879,7 @@ impl DecodableCanonic for RawCapability {
 #[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for RawCapability {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let genesis = Genesis::<NamespaceId, NamespaceSignature, SubspaceId>::arbitrary(u)?;
+        let genesis = Genesis::arbitrary(u)?;
 
         let delegation_count = usize::arbitrary(u)? % 8;
         let mut delegations = Vec::with_capacity(delegation_count);

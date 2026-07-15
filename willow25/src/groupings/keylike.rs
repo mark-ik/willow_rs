@@ -34,7 +34,7 @@ impl Keylike for (Path, SubspaceId) {
 /// Methods for working with [`Keylikes`](Keylike).
 ///
 /// This trait is automatically implemented by all types implementing [`Keylike`].
-pub trait KeylikeExt {
+pub trait KeylikeExt: Keylike {
     /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are both equal.
     ///
     /// # Examples
@@ -59,7 +59,7 @@ pub trait KeylikeExt {
     where
         OtherKey: Keylike,
     {
-        self.wdm_subspace_id() == other.wdm_subspace_id() && self.wdm_path() == other.wdm_path()
+        self.subspace_id() == other.subspace_id() && self.path() == other.path()
     }
 
     /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are not both equal.
@@ -86,7 +86,7 @@ pub trait KeylikeExt {
     where
         OtherKey: Keylike,
     {
-        self.wdm_subspace_id() != other.wdm_subspace_id() || self.wdm_path() != other.wdm_path()
+        self.subspace_id() != other.subspace_id() || self.path() != other.path()
     }
 }
 
