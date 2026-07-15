@@ -3,50 +3,54 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use meadowcap::raw::InvalidCapability;
-
 use signature::{Keypair, Signer};
+
 use ufotofu::codec_prelude::*;
 
 use crate::{
-    authorisation::raw::{Delegation, Genesis},
+    authorisation::raw::{
+        AccessMode, Delegation, Genesis, InvalidCapability, PossiblyValidReadCapability,
+        owned_genesis_data_to_sign,
+    },
     prelude::*,
 };
 
-wrapper! {
-    /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) read capability.
-    ///
-    /// ```
-    /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, authorisation::*};
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
-    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
-    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
-    ///
-    /// let mut cap = ReadCapability::new_communal(
-    ///     namespace_id,
-    ///     subspace_id.clone(),
-    /// );
-    ///
-    /// assert_eq!(cap.receiver(), &subspace_id);
-    ///
-    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
-    ///
-    /// cap.delegate(&secret, Area::new_subspace_area(subspace_id), new_receiver.clone());
-    ///
-    /// assert_eq!(cap.receiver(), &new_receiver);
-    /// # }
-    /// ```
-    #[derive(PartialEq, Eq, Clone)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    ReadCapability; meadowcap::ReadCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
+/// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) read capability.
+///
+/// ```
+/// use rand::rngs::OsRng;
+/// use willow25::{prelude::*, authorisation::*};
+///
+/// # #[cfg(feature = "dev")] {
+/// let mut csprng = OsRng;
+/// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+/// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+///
+/// let mut cap = ReadCapability::new_communal(
+///     namespace_id,
+///     subspace_id.clone(),
+/// );
+///
+/// assert_eq!(cap.receiver(), &subspace_id);
+///
+/// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+///
+/// cap.delegate(&secret, Area::new_subspace_area(subspace_id), new_receiver.clone());
+///
+/// assert_eq!(cap.receiver(), &new_receiver);
+/// # }
+/// ```
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ReadCapability {
+    pub(crate) inner: PossiblyValidReadCapability,
 }
 
 impl fmt::Debug for ReadCapability {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        f.debug_struct("ReadCapability")
+            .field("genesis", &self.inner.inner.genesis)
+            .field("delegations", &self.inner.inner.delegations)
+            .finish()
     }
 }
 
@@ -66,7 +70,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn receiver(&self) -> &SubspaceId {
-        self.0.receiver()
+        self.inner.receiver()
     }
 
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace).
@@ -84,7 +88,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn granted_namespace(&self) -> &NamespaceId {
-        self.0.granted_namespace()
+        self.inner.granted_namespace()
     }
 
     /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area), or `None` if there is no delegation step which restricts the initial area.
@@ -115,7 +119,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
-        self.0.granted_area_ref().map(Into::into)
+        self.inner.granted_area_ref()
     }
 
     /// Returns the [`Genesis`] of this capability.
@@ -137,7 +141,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn genesis(&self) -> &Genesis {
-        self.0.genesis().into()
+        self.inner.genesis()
     }
 
     /// Returns `true` if and only if this is an owned capability.
@@ -164,7 +168,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn is_owned(&self) -> bool {
-        self.0.is_owned()
+        self.inner.is_owned()
     }
 
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
@@ -192,11 +196,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn delegations(&self) -> &[Delegation] {
-        let inner_delegations = self.0.delegations();
-        let as_delegation25_ptr = inner_delegations.as_ptr() as *const Delegation;
-
-        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::authorisation::raw::Delegation` is `repr(transparent)`
-        unsafe { core::slice::from_raw_parts(as_delegation25_ptr, inner_delegations.len()) }
+        self.inner.delegations()
     }
 
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) read capability with no delegations.
@@ -218,10 +218,9 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn new_communal(namespace_key: NamespaceId, user_key: SubspaceId) -> Self {
-        Self(meadowcap::ReadCapability::new_communal(
-            namespace_key,
-            user_key,
-        ))
+        Self {
+            inner: PossiblyValidReadCapability::new_communal(namespace_key, user_key),
+        }
     }
 
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) read capability with no delegations.
@@ -251,7 +250,17 @@ impl ReadCapability {
     where
         NamespaceKeypair: Signer<NamespaceSignature> + Keypair<VerifyingKey = NamespaceId>,
     {
-        Self(meadowcap::ReadCapability::new_owned(keypair, user_key))
+        let data_to_sign = owned_genesis_data_to_sign(AccessMode::Read, &user_key);
+
+        let initial_authorisation = keypair.sign(&data_to_sign[..]);
+
+        Self {
+            inner: PossiblyValidReadCapability::new_owned(
+                keypair.verifying_key(),
+                user_key,
+                initial_authorisation,
+            ),
+        }
     }
 
     /// Returns whether the given area is contained in the [granted area](ReadCapability::granted_area_ref) of this capability.
@@ -270,7 +279,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn includes_area(&self, area: &Area) -> bool {
-        self.0.includes_area(area.into())
+        self.inner.includes_area(area)
     }
 
     /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area).
@@ -300,7 +309,7 @@ impl ReadCapability {
     /// # }
     /// ```
     pub fn granted_area(&self) -> Area {
-        self.0.granted_area().into()
+        self.inner.granted_area()
     }
 
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
@@ -335,7 +344,7 @@ impl ReadCapability {
     where
         T: Namespaced + Coordinatelike + ?Sized,
     {
-        self.0.includes(t)
+        self.inner.includes(t)
     }
 
     /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
@@ -393,7 +402,33 @@ impl ReadCapability {
     where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.0.try_delegate(keypair, new_area.into(), new_receiver)
+        if !self.granted_area().wdm_includes_grouping(&new_area) {
+            return Err(InvalidCapability);
+        }
+
+        let handover =
+            self.inner
+                .inner
+                .create_handover(&new_area, &new_receiver, self.delegations().last());
+
+        let prev_receiver = self.receiver();
+
+        if prev_receiver != &keypair.verifying_key() {
+            return Err(InvalidCapability);
+        }
+
+        let signature = keypair.sign(&handover);
+
+        let delegation = Delegation {
+            area: new_area,
+            user: new_receiver,
+            signature,
+        };
+
+        // We already performed all required checks, so we append directly to the vec of delegations.
+        self.inner.inner.delegations.push(delegation);
+
+        Ok(())
     }
 
     /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
@@ -480,7 +515,7 @@ impl ReadCapability {
     ) where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.0.delegate(keypair, new_area.into(), new_receiver)
+        self.try_delegate(keypair, new_area, new_receiver).unwrap()
     }
 }
 
@@ -490,13 +525,13 @@ impl Encodable for ReadCapability {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.0.encode(consumer).await
+        self.inner.encode(consumer).await
     }
 }
 
 impl EncodableKnownLength for ReadCapability {
     fn len_of_encoding(&self) -> usize {
-        self.0.len_of_encoding()
+        self.inner.len_of_encoding()
     }
 }
 
@@ -511,17 +546,13 @@ impl Decodable for ReadCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::ReadCapability::<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        >::decode(producer)
-        .await
-        .map(Into::into)
+        let decoded: PossiblyValidReadCapability = producer.produce_decoded().await?;
+
+        if decoded.is_valid() {
+            Ok(Self { inner: decoded })
+        } else {
+            Err(DecodeError::Other(Blame::TheirFault))
+        }
     }
 }
 
@@ -536,16 +567,25 @@ impl DecodableCanonic for ReadCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::ReadCapability::<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        >::decode_canonic(producer)
-        .await
-        .map(Into::into)
+        let decoded: PossiblyValidReadCapability = producer.produce_decoded_canonic().await?;
+
+        if decoded.is_valid() {
+            Ok(Self { inner: decoded })
+        } else {
+            Err(DecodeError::Other(Blame::TheirFault))
+        }
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for ReadCapability {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let inner_cap: PossiblyValidReadCapability = Arbitrary::arbitrary(u)?;
+
+        if inner_cap.is_valid() {
+            Ok(Self { inner: inner_cap })
+        } else {
+            Err(arbitrary::Error::IncorrectFormat)
+        }
     }
 }
