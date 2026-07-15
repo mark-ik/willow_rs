@@ -338,7 +338,7 @@ impl RawCapability {
                     Err(InvalidCapability) => false,
                     Ok((mut prev_area, mut prev_signature, mut prev_receiver)) => {
                         for delegation in self.delegations[1..].iter() {
-                            if !prev_area.includes_grouping(&delegation.area.as_ref_subspace()) {
+                            if !prev_area.includes_grouping(&delegation.area) {
                                 return false;
                             }
 
@@ -379,7 +379,7 @@ impl RawCapability {
                 Some(prev_delegation) => {
                     Self::validate_non_first_delegation(
                         &new_delegation,
-                        &prev_delegation.area.as_ref_subspace(),
+                        &prev_delegation.area,
                         &prev_delegation.signature,
                         &prev_delegation.user,
                     )?;
@@ -408,7 +408,7 @@ impl RawCapability {
                 }) => {
                     let initial_area = Area::new_subspace_area(user_key.clone());
 
-                    let delegation_area = new_area.as_ref_subspace();
+                    let delegation_area = new_area;
 
                     let mut handover = vec![
                         0;
@@ -488,14 +488,7 @@ impl RawCapability {
     fn validate_first_delegation<'dele>(
         &self,
         first_delegation: &'dele Delegation,
-    ) -> Result<
-        (
-            Area<MCL, MCC, MPL, &'dele SubspaceId>,
-            &'dele SubspaceSignature,
-            &'dele SubspaceId,
-        ),
-        InvalidCapability,
-    > {
+    ) -> Result<(&'dele Area, &'dele SubspaceSignature, &'dele SubspaceId), InvalidCapability> {
         Ok(match self.genesis() {
             Genesis::Communal(CommunalGenesis { user_key, .. }) => {
                 let handover =
@@ -506,7 +499,7 @@ impl RawCapability {
                     .is_ok()
                 {
                     (
-                        first_delegation.area.as_ref_subspace(),
+                        &first_delegation.area,
                         &first_delegation.signature,
                         &first_delegation.user,
                     )
@@ -523,7 +516,7 @@ impl RawCapability {
                     .is_ok()
                 {
                     (
-                        first_delegation.area.as_ref_subspace(),
+                        &first_delegation.area,
                         &first_delegation.signature,
                         &first_delegation.user,
                     )
@@ -536,18 +529,11 @@ impl RawCapability {
 
     fn validate_non_first_delegation<'dele>(
         delegation: &'dele Delegation,
-        prev_area: &Area<MCL, MCC, MPL, &'dele SubspaceId>,
+        prev_area: &'dele Area,
         prev_signature: &'dele SubspaceSignature,
         prev_receiver: &'dele SubspaceId,
-    ) -> Result<
-        (
-            Area<MCL, MCC, MPL, &'dele SubspaceId>,
-            &'dele SubspaceSignature,
-            &'dele SubspaceId,
-        ),
-        InvalidCapability,
-    > {
-        let current_area = delegation.area.as_ref_subspace();
+    ) -> Result<(&'dele Area, &'dele SubspaceSignature, &'dele SubspaceId), InvalidCapability> {
+        let current_area = &delegation.area;
 
         let mut handover = Vec::with_capacity(
             current_area.len_of_relative_encoding(prev_area)
@@ -675,7 +661,7 @@ impl EncodableKnownLength for RawCapability {
         let mut current_area;
 
         for delegation in self.delegations.iter() {
-            current_area = delegation.area.as_ref_subspace();
+            current_area = delegation.area.clone();
 
             len += current_area.len_of_relative_encoding(&prev_area);
             len += delegation.user.len_of_encoding();
