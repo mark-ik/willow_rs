@@ -161,7 +161,7 @@ impl AuthorisationToken {
 
     /// Creates an authorisation token for a given entry and capability by computing the correct signature from the given secret.
     ///
-    /// Returns an error if the capability does not grant write access to the entry being authorised.
+    /// Returns an error if the capability does not grant write access to the entry being authorised, or if the secret key does not correspond to the receiver of the write capability.
     ///
     /// ```
     /// use rand::rngs::OsRng;

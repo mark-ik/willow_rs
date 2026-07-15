@@ -8,7 +8,7 @@ use bab_rs::{HasherWrite, William3Hasher};
 use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
 use ufotofu::codec_prelude::*;
 
-use crate::{groupings::Coordinatelike, prelude::*};
+use crate::{authorisation::PossiblyAuthorisedEntry, groupings::Coordinatelike, prelude::*};
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
 /// [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry) are the central concept in Willow. In order to make any bytestring of data accessible to Willow, you need to create an Entry describing its metadata. Specifically, an Entry consists of
@@ -201,11 +201,13 @@ impl Entry {
     /// assert!(authed.is_ok());
     /// # }
     /// ```
-    pub fn into_authorised_entry<AT>(
+    pub fn into_authorised_entry(
         self,
-        ingredients: &AT::Ingredients,
-    ) -> Result<AuthorisedEntry, AT::CreationError> {
-        let authorisation_token = AuthorisationToken::new_for_entry(&self, ingredients)?;
+        write_capability: &WriteCapability,
+        secret: &SubspaceSecret,
+    ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
+        let authorisation_token =
+            AuthorisationToken::new_for_entry(&self, write_capability, secret)?;
 
         Ok(PossiblyAuthorisedEntry {
                 entry: self,

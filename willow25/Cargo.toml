@@ -23,7 +23,7 @@ ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 fjall = "3.0.3"
 frugal_async = "0.1.0"
 hifitime = { version = "4.2.2", default-features = false }
-meadowcap = { path = "../meadowcap", version = "0.5.0" }
+# meadowcap = { path = "../meadowcap", version = "0.5.0" }
 order_theory = "0.1.6"
 pollster = "0.4.0"
 rand_core = "0.6.4"
@@ -47,7 +47,7 @@ default = ["std", "drop_format"]
 dev = [
   "bab_rs/dev",
   "dep:arbitrary",
-  "meadowcap/dev",
+  # "meadowcap/dev",
   "std",
   # "willow-data-model/dev",
 ]

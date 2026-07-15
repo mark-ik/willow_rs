@@ -1748,7 +1748,6 @@ dependencies = [
  "frugal_async",
  "futures-lite 1.13.0",
  "hifitime",
- "meadowcap",
  "order_theory",
  "pollster",
  "rand",

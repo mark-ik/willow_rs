@@ -232,7 +232,7 @@ pub mod prelude {
     // pub use super::entry::{Entry, EntryBuilder, Entrylike, EntrylikeExt, Keylike, Timestamp};
     // pub use super::ordering::{Maximum, Minimum, Successor};
     pub use super::authorisation::{
-        AuthorisationToken, AuthorisedEntry, ReadCapability, WriteCapability,
+        AuthorisationToken, AuthorisedEntry, DoesNotAuthorise, ReadCapability, WriteCapability,
     };
     pub use super::entry::*;
     pub use super::groupings::*;
@@ -244,7 +244,6 @@ pub mod prelude {
     pub use super::timestamp::Timestamp;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
-    pub use meadowcap::DoesNotAuthorise;
 }
 
 /// The [max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length) of [Willow’25](https://willowprotocol.org/specs/willow25/index.html#willow25_data_model): `4096`.

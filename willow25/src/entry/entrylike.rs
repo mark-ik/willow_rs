@@ -3,7 +3,7 @@ use core::cmp::Ordering;
 use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
 use ufotofu::codec_prelude::*;
 
-use crate::prelude::*;
+use crate::{authorisation::PossiblyAuthorisedEntry, prelude::*};
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -396,7 +396,8 @@ pub trait EntrylikeExt: Entrylike {
         write_capability: &WriteCapability,
         secret: &SubspaceSecret,
     ) -> Result<AuthorisedEntry, DoesNotAuthorise> {
-        let authorisation_token = AuthorisationToken::new_for_entry(self, ingredients)?;
+        let authorisation_token =
+            AuthorisationToken::new_for_entry(self, write_capability, secret)?;
 
         Ok(PossiblyAuthorisedEntry {
                 entry: Entry::from_entrylike(self),
