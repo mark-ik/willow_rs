@@ -1,5 +1,3 @@
-# Meadowcap
+# Deprecated
 
-Rust implementation of the
-[Meadowcap](https://willowprotocol.org/specs/meadowcap/) capability system for
-controlling access to [Willow](https://willowprotocol.org/) data.
+We do not maintain a fully generic willow implementation anymore. See the [`willow25` crate](https://crates.io/crates/willow25) for a non-generic implementation, and see [here](https://worm-blossom.org/archive/full/#y2026w9a4) for the reasoning.

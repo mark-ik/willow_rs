@@ -1,4 +1,4 @@
-//! A [drop format](https://willowprotocol.org/specs/drop-format/index.html#willow_drop_format) for Willow stores.
+//! This module implements the [drop format](https://willowprotocol.org/specs/drop-format/index.html#willow_drop_format), allowing you to export and import the contents of Willow stores.
 
 // POSSIBLE IMPROVEMENT: Re-order the areas in a way which would give the highest probability of an efficiently relatively encoded entries.
 // POSSIBLE IMPROVEMENT: De-duplicate entries from overlapping areas.

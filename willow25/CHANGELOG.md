@@ -1,18 +1,31 @@
+# 0.7.0
+
+Deprecate the `willow_data_model` and `meadowcap` crates, and implement willow25
+directly instead of delegating to a generic implementation. See
+[here](https://worm-blossom.org/archive/full/#y2026w9a4) for the reasoning
+behind this apparent regression.
+
+This is a breaking change for the `willow25` crate because it stops implementing
+several interfaces from the now-deprecated crates.
+
 # 0.6.0-alpha.3
 
-Fix identification of existing entries in `PersistentStore::insert_entry` and `MemoryStore::insert_entry`.
+Fix identification of existing entries in `PersistentStore::insert_entry` and
+`MemoryStore::insert_entry`.
 
 # 0.6.0-alpha.2
 
 Avoid redundantly importing duplicate entries from drops.
 
-Correctly retain payloads from verifiable slice streams when working with `PersistentStore`s.
+Correctly retain payloads from verifiable slice streams when working with
+`PersistentStore`s.
 
 # 0.6.0-alpha.1
 
 #### Breaking
 
-Update `bab_rs` dependency to `0.8.0`, with corresponding updates to all digests.
+Update `bab_rs` dependency to `0.8.0`, with corresponding updates to all
+digests.
 
 #### Non-Breaking
 

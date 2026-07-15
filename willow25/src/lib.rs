@@ -1,7 +1,7 @@
 #![doc(html_logo_url = "https://willowprotocol.org/assets/willow_emblem_standalone.png")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
-//! An implementation of the [Willow specifications](https://willowprotocol.org/).
+//! An implementation of the [Willow specifications](https://willowprotocol.org/), using the [Willow’25](https://willowprotocol.org/specs/willow25) parameterisation.
 //!
 //! See the [tutorials](https://willowprotocol.org/rust/) if you prefer hands-on learning over API docs.
 //!
@@ -19,11 +19,9 @@
 //!
 //! The [`authorisation`] module provides functionality around authentication of entries and read access.
 //!
-//! The [`storage`] module provides funcitonality for working with [stores](https://willowprotocol.org/specs/data-model/index.html#store), i.e., for storing entries.
+//! The [`storage`] module provides functionality for working with [stores](https://willowprotocol.org/specs/data-model/index.html#store), i.e., for storing entries.
 //!
-//! ## Willow’25 vs Willow
-//!
-//! The Willow specifications are generic over certain choices of parameters. [Willow25](https://willowprotocol.org/specs/willow25) is a specific choice of these parameters. As such, this crate is ready to use as-is, there are no parameters to configure. If you do need the full genericity of Willow, see the [`willow_data_model`] crate.
+//! The [`drop_format`] module provides functionality for exporting and importing the contents of stores.
 
 extern crate alloc;
 

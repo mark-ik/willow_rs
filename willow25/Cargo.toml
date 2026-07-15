@@ -1,6 +1,6 @@
 [package]
 name = "willow25"
-version = "0.6.0-alpha.3"
+version = "0.7.0"
 edition = "2024"
 description = "A ready-to-use implementation of the Willow specifications."
 homepage = "https://willowprotocol.org/rust/"
@@ -23,13 +23,11 @@ ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 fjall = "3.0.3"
 frugal_async = "0.1.0"
 hifitime = { version = "4.2.2", default-features = false }
-# meadowcap = { path = "../meadowcap", version = "0.5.0" }
 order_theory = "0.1.6"
 pollster = "0.4.0"
 rand_core = "0.6.4"
 signature = "2.2.0"
 ufotofu = { workspace = true }
-# willow-data-model = { path = "../willow_data_model", version = "0.7.0" }
 willow25-macros = { path = "../willow25_macros", version = "0.1.0" }
 
 # Dependencies when enabling the `dev` feature:
@@ -44,19 +42,9 @@ rand = "0.8.0"
 
 [features]
 default = ["std", "drop_format"]
-dev = [
-  "bab_rs/dev",
-  "dep:arbitrary",
-  # "meadowcap/dev",
-  "std",
-  # "willow-data-model/dev",
-]
+dev = ["bab_rs/dev", "dep:arbitrary", "std"]
 drop_format = ["std", "futures-lite"]
-std = [
-  "hifitime/std",
-  # "willow-data-model/std",
-  "ufotofu/std",
-]
+std = ["hifitime/std", "ufotofu/std"]
 
 [lints]
 workspace = true
