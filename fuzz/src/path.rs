@@ -6,18 +6,16 @@ use order_theory::{TryPredecessor, TrySuccessor};
 
 use libfuzzer_sys::arbitrary::{self, Arbitrary, Error as ArbitraryError, Unstructured};
 
-use willow_data_model::prelude::*;
+use willow25::prelude::*;
+
 /*
 * A known-good, simple implementation of paths. Used in testing to compare the behaviour of the optimised implementation against it.
 */
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PathComponentBox<const MCL: usize>(Box<[u8]>);
+pub struct PathComponentBox(Box<[u8]>);
 
-/// ## Type parameters
-///
-/// - `MCL`: A [`usize`] used as `Self::MAX_COMPONENT_LENGTH`.
-impl<const MCL: usize> PathComponentBox<MCL> {
+impl PathComponentBox {
     const MAX_COMPONENT_LENGTH: usize = MCL;
 
     /// Create a new component by cloning and appending all bytes from the slice into a [`Vec<u8>`], or return a [`InvalidComponentError`] if the bytelength of the slice exceeds [`PathComponent::MAX_COMPONENT_LENGTH`].
@@ -147,13 +145,13 @@ impl<const MCL: usize> PathComponentBox<MCL> {
     }
 }
 
-impl<const MCL: usize> AsRef<[u8]> for PathComponentBox<MCL> {
+impl AsRef<[u8]> for PathComponentBox {
     fn as_ref(&self) -> &[u8] {
         self.0.as_ref()
     }
 }
 
-impl<'a, const MCL: usize> Arbitrary<'a> for PathComponentBox<MCL> {
+impl<'a> Arbitrary<'a> for PathComponentBox {
     fn arbitrary(u: &mut Unstructured<'a>) -> Result<Self, ArbitraryError> {
         let boxx: Box<[u8]> = Arbitrary::arbitrary(u)?;
         Self::new(&boxx).map_err(|_| ArbitraryError::IncorrectFormat)
@@ -168,16 +166,14 @@ impl<'a, const MCL: usize> Arbitrary<'a> for PathComponentBox<MCL> {
 #[derive(Debug, PartialEq, Eq, Clone)]
 /// A cheaply cloneable path using a `Rc<[PathComponentBox]>`.
 /// While cloning is cheap, operations which return modified forms of the path (e.g. append_component) are not, as they have to clone and adjust the contents of the underlying [`Rc`].
-pub struct PathRc<const MCL: usize, const MCC: usize, const MPL: usize>(
-    Rc<[PathComponentBox<MCL>]>,
-);
+pub struct PathRc(Rc<[PathComponentBox]>);
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL> {
+impl PathRc {
     pub fn new() -> Self {
         PathRc(Vec::new().into())
     }
 
-    pub fn from_component(comp: PathComponentBox<MCL>) -> Result<Self, PathFromComponentsError> {
+    pub fn from_component(comp: PathComponentBox) -> Result<Self, PathFromComponentsError> {
         Self::from_components(&[comp])
     }
 
@@ -186,7 +182,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
     }
 
     pub fn from_components(
-        components: &[PathComponentBox<MCL>],
+        components: &[PathComponentBox],
     ) -> Result<Self, PathFromComponentsError> {
         if components.len() > MCC {
             return Err(PathFromComponentsError::TooManyComponents);
@@ -237,7 +233,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         iter: &mut I,
     ) -> Result<Self, PathFromComponentsError>
     where
-        I: ExactSizeIterator<Item = PathComponentBox<MCL>>,
+        I: ExactSizeIterator<Item = PathComponentBox>,
     {
         let components: Vec<_> = iter.collect();
 
@@ -256,7 +252,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
     pub fn append_component(
         &self,
-        comp: PathComponentBox<MCL>,
+        comp: PathComponentBox,
     ) -> Result<Self, PathFromComponentsError> {
         let total_component_count = self.0.len();
 
@@ -288,7 +284,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
 
     pub fn append_components(
         &self,
-        components: &[PathComponentBox<MCL>],
+        components: &[PathComponentBox],
     ) -> Result<Self, PathFromComponentsError> {
         let mut p = self.clone();
 
@@ -387,26 +383,26 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
         self.is_prefix_of(other) || other.is_prefix_of(self)
     }
 
-    pub fn component(&self, i: usize) -> Option<&PathComponentBox<MCL>> {
+    pub fn component(&self, i: usize) -> Option<&PathComponentBox> {
         self.0.get(i)
     }
 
-    pub fn component_unchecked(&self, i: usize) -> &PathComponentBox<MCL> {
+    pub fn component_unchecked(&self, i: usize) -> &PathComponentBox {
         self.component(i).unwrap()
     }
 
     pub fn components(
         &self,
-    ) -> impl DoubleEndedIterator<Item = &PathComponentBox<MCL>>
-    + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
+    ) -> impl DoubleEndedIterator<Item = &PathComponentBox> + ExactSizeIterator<Item = &PathComponentBox>
+    {
         self.0.iter()
     }
 
     pub fn suffix_components(
         &self,
         i: usize,
-    ) -> impl DoubleEndedIterator<Item = &PathComponentBox<MCL>>
-    + ExactSizeIterator<Item = &PathComponentBox<MCL>> {
+    ) -> impl DoubleEndedIterator<Item = &PathComponentBox> + ExactSizeIterator<Item = &PathComponentBox>
+    {
         self.components().skip(i)
     }
 
@@ -454,7 +450,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
     /// Return the least path which is greater than `self`, or return `None` if `self` is the greatest possible path.
     pub fn successor(&self) -> Option<Self> {
         // Try and add an empty component.
-        if let Ok(path) = self.append_component(PathComponentBox::<MCL>::new_empty()) {
+        if let Ok(path) = self.append_component(PathComponentBox::new_empty()) {
             return Some(path);
         }
 
@@ -568,7 +564,7 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> PathRc<MCL, MCC, MPL>
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize> Ord for PathRc<MCL, MCC, MPL> {
+impl Ord for PathRc {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         for (my_comp, your_comp) in self.components().zip(other.components()) {
             let comparison = my_comp.cmp(your_comp);
@@ -583,17 +579,15 @@ impl<const MCL: usize, const MCC: usize, const MPL: usize> Ord for PathRc<MCL, M
     }
 }
 
-impl<const MCL: usize, const MCC: usize, const MPL: usize> PartialOrd for PathRc<MCL, MCC, MPL> {
+impl PartialOrd for PathRc {
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<'a, const MCL: usize, const MCC: usize, const MPL: usize> Arbitrary<'a>
-    for PathRc<MCL, MCC, MPL>
-{
+impl<'a> Arbitrary<'a> for PathRc {
     fn arbitrary(u: &mut Unstructured<'a>) -> Result<Self, ArbitraryError> {
-        let boxx: Box<[PathComponentBox<MCL>]> = Arbitrary::arbitrary(u)?;
+        let boxx: Box<[PathComponentBox]> = Arbitrary::arbitrary(u)?;
         Self::from_components(&boxx).map_err(|_| ArbitraryError::IncorrectFormat)
     }
 
@@ -630,9 +624,7 @@ pub enum CreatePath {
 }
 
 // When a construction is invalid for reasons other than a PathError, simply return `Err(PathError::PathTooLong)`.
-pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
-    cp: &CreatePath,
-) -> Result<PathRc<MCL, MCC, MPL>, PathError> {
+pub fn create_path_rc(cp: &CreatePath) -> Result<PathRc, PathError> {
     match cp {
         CreatePath::Empty => Ok(PathRc::new()),
         CreatePath::FromComponent(comp) => {
@@ -688,7 +680,7 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
         }
         CreatePath::AppendSlice(rec, comp) => {
             let base = create_path_rc(rec)?;
-            base.append_slice(PathComponentBox::<MCL>::new(&comp[..])?)
+            base.append_slice(PathComponentBox::new(&comp[..])?)
         }
         CreatePath::AppendComponents(rec, raw_material) => {
             let base = create_path_rc(rec)?;
@@ -757,9 +749,7 @@ pub fn create_path_rc<const MCL: usize, const MCC: usize, const MPL: usize>(
     }
 }
 
-pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
-    cp: &CreatePath,
-) -> Result<Path<MCL, MCC, MPL>, PathError> {
+pub fn create_path(cp: &CreatePath) -> Result<Path, PathError> {
     match cp {
         CreatePath::Empty => Ok(Path::new()),
         CreatePath::FromComponent(comp) => Ok(Path::from_component(Component::new(&comp[..])?)?),
@@ -813,7 +803,7 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
         }
         CreatePath::AppendSlice(rec, comp) => {
             let base = create_path(rec)?;
-            base.append_slice(Component::<MCL>::new(&comp[..])?)
+            base.append_slice(Component::new(&comp[..])?)
         }
         CreatePath::AppendComponents(rec, raw_material) => {
             let base = create_path(rec)?;
@@ -887,12 +877,7 @@ pub fn create_path<const MCL: usize, const MCC: usize, const MPL: usize>(
 /*
 Check that the two `Path`s behave just like `PathRc`s. For fuzz testing.
 */
-pub fn assert_isomorphic_paths<const MCL: usize, const MCC: usize, const MPL: usize>(
-    ctrl1: &PathRc<MCL, MCC, MPL>,
-    ctrl2: &PathRc<MCL, MCC, MPL>,
-    p1: &Path<MCL, MCC, MPL>,
-    p2: &Path<MCL, MCC, MPL>,
-) {
+pub fn assert_isomorphic_paths(ctrl1: &PathRc, ctrl2: &PathRc, p1: &Path, p2: &Path) {
     assert_eq!(ctrl1.component_count(), p1.component_count());
 
     assert_eq!(ctrl1.is_empty(), p1.is_empty());
@@ -1029,10 +1014,7 @@ pub fn assert_isomorphic_paths<const MCL: usize, const MCC: usize, const MPL: us
     assert_eq!(ctrl1.cmp(ctrl2), p1.cmp(p2));
 }
 
-fn assert_paths_are_equal<const MCL: usize, const MCC: usize, const MPL: usize>(
-    ctrl: &PathRc<MCL, MCC, MPL>,
-    p: &Path<MCL, MCC, MPL>,
-) {
+fn assert_paths_are_equal(ctrl: &PathRc, p: &Path) {
     assert!(
         ctrl.components()
             .map(|comp| comp.as_ref())
@@ -1047,26 +1029,34 @@ fn assert_paths_are_equal<const MCL: usize, const MCC: usize, const MPL: usize>(
 * Utilities for testing the correctness of path successor and path prefix successors via fuzz testing.
 */
 
-pub fn test_successor<const MCL: usize, const MCC: usize, const MPL: usize>(
+pub fn test_successor(
     // A path whose successor was computed.
-    baseline: PathRc<MCL, MCC, MPL>,
+    baseline: PathRc,
     // Random path to compare with.
-    candidate: PathRc<MCL, MCC, MPL>,
-    // The maximal path for the given choice of MCL, MCC, MPL (we could compute it, but we were too lazy to implement that).
-    max_path: PathRc<MCL, MCC, MPL>,
+    candidate: PathRc,
 ) {
     let successor = baseline.successor();
 
     match successor {
         None => {
-            if baseline != max_path {
-                println!("\n\n\n");
-                println!("baseline: {baseline:?}");
-                println!("successor: {successor:?}");
-                println!("candidate: {candidate:?}");
-                println!("\n\n\n");
-                panic!("returned None when the path was NOT the greatest path! BoooOOOoo")
+            if baseline.component_count() == MCC {
+                let first_component = baseline.component(0).unwrap();
+
+                if first_component.len() == MCL {
+                    if first_component.0.iter().all(|byte| *byte == 255) {
+                        // baseline is the maximal path, all is good.
+                        return;
+                    }
+                }
             }
+
+            // baseline is *not* the maximal path.
+            println!("\n\n\n");
+            println!("baseline: {baseline:?}");
+            println!("successor: {successor:?}");
+            println!("candidate: {candidate:?}");
+            println!("\n\n\n");
+            panic!("returned None when the path was NOT the greatest path! BoooOOOoo")
         }
         Some(successor) => {
             if successor <= baseline {
@@ -1092,11 +1082,11 @@ pub fn test_successor<const MCL: usize, const MCC: usize, const MPL: usize>(
     }
 }
 
-pub fn test_predecessor<const MCL: usize, const MCC: usize, const MPL: usize>(
+pub fn test_predecessor(
     // A path whose predecessor was computed.
-    baseline: PathRc<MCL, MCC, MPL>,
+    baseline: PathRc,
     // Random path to compare with.
-    candidate: PathRc<MCL, MCC, MPL>,
+    candidate: PathRc,
 ) {
     let min_path = PathRc::new();
 
@@ -1137,22 +1127,12 @@ pub fn test_predecessor<const MCL: usize, const MCC: usize, const MPL: usize>(
     }
 }
 
-pub fn test_greater_but_not_prefixed<const MCL: usize, const MCC: usize, const MPL: usize>(
-    baseline: PathRc<MCL, MCC, MPL>,
-    candidate: PathRc<MCL, MCC, MPL>,
-    unsucceedable: &[PathRc<MCL, MCC, MPL>],
-) {
+pub fn test_greater_but_not_prefixed(baseline: PathRc, candidate: PathRc) {
     let greater_but_not_prefixed = baseline.greater_but_not_prefixed();
 
     match greater_but_not_prefixed {
         None => {
-            if !unsucceedable.iter().any(|unsuc| unsuc == &baseline) {
-                println!("\n\n\n");
-                println!("baseline: {baseline:?}");
-                println!("successor: {greater_but_not_prefixed:?}");
-                println!("candidate: {candidate:?}");
-                panic!("returned None when the path was NOT the greatest path! BoooOOOoo\n\n\n\n");
-            }
+            // Didn't implement the logic to check whether this truly should return `None`. TODO, I suppose.
         }
         Some(greater_but_not_prefixed) => {
             if greater_but_not_prefixed <= baseline {

@@ -1,8 +1,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use willow_data_model::paths::Component;
-use willow25::MCL;
+use willow25::prelude::*;
 
 fuzz_target!(|data: (Vec<u8>, usize, u8)| {
     let (buffer, index, a_byte_to_swap) = data;
@@ -13,7 +12,7 @@ fuzz_target!(|data: (Vec<u8>, usize, u8)| {
     let modified = clone2.as_mut_slice();
 
     if buffer.len() > index {
-        let comp = Component::<MCL>::new_mut(clone1.as_mut_slice());
+        let comp = Component::new_mut(clone1.as_mut_slice());
 
         if let Ok(comp) = comp {
             comp[index] = a_byte_to_swap;

@@ -6,7 +6,7 @@ use core::ops::RangeBounds;
 use order_theory::property_checks::*;
 use order_theory::*;
 
-use willow_data_model::prelude::*;
+use willow25::prelude::*;
 
 fuzz_target!(
     |data: (TimeRange, TimeRange, TimeRange, Timestamp, Timestamp)| {

@@ -2,15 +2,14 @@
 
 use codec_relative::proptest::assert_relative_codec;
 use ufotofu::codec_prelude::*;
-use willow_data_model::paths::Path;
-use willow_data_model::paths::private::PrivatePathContext;
 
 use libfuzzer_sys::fuzz_target;
+use willow25::paths::{Path, private_context::PrivatePathContext};
 
 fuzz_target!(|data: (
-    Path<4, 4, 4>,
-    Path<4, 4, 4>,
-    PrivatePathContext<4, 4, 4>,
+    Path,
+    Path,
+    PrivatePathContext,
     TestConsumer<u8, (), ()>,
     TestConsumer<u8, (), ()>,
     TestProducer<u8, (), ()>,

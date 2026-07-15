@@ -3,7 +3,7 @@
 use libfuzzer_sys::fuzz_target;
 use willow_fuzz::path::*;
 
-fuzz_target!(|data: (PathRc<2, 3, 3>, PathRc<2, 3, 3>)| {
+fuzz_target!(|data: (PathRc, PathRc)| {
     let (baseline, candidate) = data;
 
     test_predecessor(baseline, candidate);
