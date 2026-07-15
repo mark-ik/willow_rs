@@ -1,3 +1,7 @@
+# 0.6.0-alpha.4
+
+Update `bab_rs` dependency to `0.8.1`, with corresponding bug fix to entry deletion for `PersistentStore`.
+
 # 0.6.0-alpha.3
 
 Fix identification of existing entries in `PersistentStore::insert_entry` and `MemoryStore::insert_entry`.
