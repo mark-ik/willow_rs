@@ -324,12 +324,10 @@ arbitrary = { version = "1.0.2", features = ["derive"] }
 bab_rs = "0.8.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
-meadowcap = { path = "../meadowcap", features = ["dev"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
 pollster = "0.4.0"
 signature = "2.2.0"
 ufotofu = { workspace = true, features = ["dev"] }
-willow-data-model = { path = "../willow_data_model", features = ["dev"] }
 willow25 = { path = "../willow25", features = ["dev"] }
 
 [lints.clippy]
