@@ -22,7 +22,7 @@ use order_theory::{
 ///
 /// ```
 /// # #[cfg(feature = "std")] {
-/// use willow_data_model::prelude::*;
+/// use willow25::prelude::*;
 ///
 /// let now = Timestamp::now().expect("`std` should provide a valid timestamp");
 /// let three_days_later = now + 3.days();

@@ -1,9 +1,5 @@
-use core::fmt;
-
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
-
-use signature::Verifier;
 
 use ufotofu::codec_prelude::*;
 

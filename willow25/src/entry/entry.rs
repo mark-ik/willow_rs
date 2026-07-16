@@ -149,17 +149,10 @@ impl Entry {
     ///
     /// ```
     /// # #[cfg(feature = "dev")] {
-    /// use willow_data_model::prelude::*;
-    /// use willow_data_model::test_parameters::*;
+    /// use willow25::prelude::*;
+    /// use willow25::defaults::default_entry;
     ///
-    /// let entry1 = Entry::builder()
-    ///     .namespace_id(Family)
-    ///     .subspace_id(Alfie)
-    ///     .path(Path::<4, 4, 4>::new())
-    ///     .timestamp(12345)
-    ///     .payload_digest(Spades)
-    ///     .payload_length(2)
-    ///     .build();
+    /// let entry1 = default_entry();
     ///
     /// let entry2 = Entry::from_entrylike(&entry1);
     /// assert_eq!(entry1, entry2);

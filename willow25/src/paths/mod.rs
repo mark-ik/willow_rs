@@ -52,23 +52,6 @@ pub use crate::component;
 pub use crate::path;
 
 /// An error arising from trying to construct an invalid [`Path`] from valid [`Component`]s.
-///
-/// #### Examples
-///
-/// ```
-/// use willow_data_model::prelude::*;
-/// assert_eq!(
-///     Path::<4, 4, 2>::from_component(Component::new(b"oops").unwrap()),
-///     Err(PathFromComponentsError::PathTooLong),
-/// );
-/// assert_eq!(
-///     Path::<4, 1, 9>::from_components(&[
-///         Component::new(b"").unwrap(),
-///         Component::new(b"").unwrap()
-///     ]),
-///     Err(PathFromComponentsError::TooManyComponents),
-/// );
-/// ```
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathFromComponentsError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
@@ -80,15 +63,6 @@ pub enum PathFromComponentsError {
 }
 
 /// An error arising from trying to construct an invalid [`Path`].
-///
-/// #### Examples
-///
-/// ```
-/// use willow_data_model::prelude::*;
-/// assert_eq!(Path::<4, 4, 2>::from_slice(b"oops"), Err(PathError::PathTooLong));
-/// assert_eq!(Path::<2, 2, 9>::from_slices(&[b"", b"", b""]), Err(PathError::TooManyComponents));
-/// assert_eq!(Path::<4, 4, 9>::from_slice(b"oopsie"), Err(PathError::ComponentTooLong));
-/// ```
 #[derive(Debug, Display, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PathError {
     /// The [`Path`]'s total length in bytes would have been greater than the [max\_path\_length](https://willowprotocol.org/specs/data-model/index.html#max_path_length).
@@ -162,7 +136,7 @@ impl Default for Path {
     /// #### Examples
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     /// assert_eq!(Path::default().component_count(), 0);
     /// assert_eq!(Path::default(), Path::new());
     /// ```

@@ -449,13 +449,6 @@ impl Index<RangeToInclusive<usize>> for OwnedComponent {
 }
 
 /// An error arising from trying to construct a [`Component`] of length strictly greater than the `MCL` ([max\_component\_length](https://willowprotocol.org/specs/data-model/index.html#max_component_length)).
-///
-/// #### Example
-///
-/// ```
-/// use willow_data_model::prelude::*;
-/// assert_eq!(Component::<4>::new(b"too_long"), Err(InvalidComponentError));
-/// ```
 #[derive(Debug, Display, Error, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[display("component length exceeded maximum")]
 pub struct InvalidComponentError;
