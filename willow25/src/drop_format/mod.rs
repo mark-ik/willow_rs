@@ -3,7 +3,7 @@
 // POSSIBLE IMPROVEMENT: Re-order the areas in a way which would give the highest probability of an efficiently relatively encoded entries.
 // POSSIBLE IMPROVEMENT: De-duplicate entries from overlapping areas.
 
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use crate::{
     entry::Entrylike,

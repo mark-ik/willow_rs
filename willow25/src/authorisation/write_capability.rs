@@ -525,7 +525,7 @@ impl WriteCapability {
     pub fn longest_common_delegation_prefix_len(&self, delegations: &[Delegation]) -> usize {
         let mut count = 0;
 
-        while count < std::cmp::min(self.delegations().len(), delegations.len()) {
+        while count < core::cmp::min(self.delegations().len(), delegations.len()) {
             if self.delegations()[count] == delegations[count] {
                 count += 1;
             } else {

@@ -1514,9 +1514,9 @@ checksum = "562d481066bde0658276a35467c4af00bdc6ee726305698a55b86e61d7ad82bb"
 
 [[package]]
 name = "ufotofu"
-version = "0.12.4"
+version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2b7b8b3ca3fa6d6be0221a7564131a0d3591d21a32f6b7972d48bbf9900e401"
+checksum = "4665e174eab437816a325837072726d9a0cc90efac96a5d1718b3e55a0bedf78"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -1529,9 +1529,9 @@ dependencies = [
 
 [[package]]
 name = "ufotofu_macros"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c60b81b4e85f519940c10d8745e05bb210a141538c8204ac08fa3a3c80a83fb5"
+checksum = "e20cba04be5cc3f59f34019aa7cda6a23c950c5a716ca8913228b43d28b28e70"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

@@ -48,7 +48,7 @@ pub struct PossiblyValidReadCapability {
 }
 
 impl core::fmt::Debug for PossiblyValidReadCapability {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("PossiblyValidReadCapability")
             .field("genesis", &self.inner.genesis)
             .field("delegations", &self.inner.delegations)

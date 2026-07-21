@@ -1,5 +1,7 @@
 use core::fmt;
 
+use alloc::vec::Vec;
+
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
@@ -85,7 +87,7 @@ pub struct AuthorisationToken {
 }
 
 impl fmt::Debug for AuthorisationToken {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("McAuthorisationToken")
             .field("capability", &self.capability)
             .field("signature", &self.signature)
