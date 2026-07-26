@@ -573,7 +573,7 @@ impl Path {
             }
 
             if let Some(next_component_length) = next_component_length {
-                // Yay, we can replace the i-th comopnent and then we are done.
+                // Yay, we can replace the i-th component and then we are done.
 
                 let mut buf = clone_prefix_and_lengthen_final_component(
                     &self.data,
@@ -1429,7 +1429,7 @@ impl TryPredecessor for Path {
                 .unwrap();
 
                 // The meaning of "decrement the final component" depends on the final byte.
-                // In either case we do not actually construct a coponent, but merely apend the decremented component to the builder.
+                // In either case we do not actually construct a component, but merely append the decremented component to the builder.
                 if final_byte == 0 {
                     // If the final byte is zero, we simply remove it from the component.
                     builder.append_component(unsafe {

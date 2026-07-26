@@ -128,7 +128,7 @@ where
     } else {
         // We have at least one component.
 
-        // Decode all but the final one (because the final one is encoded without its lenght and hence requires dedicated logic to decode).
+        // Decode all but the final one (because the final one is encoded without its length and hence requires dedicated logic to decode).
         for _ in 1..remaining_component_count {
             let component_len = Blame::u64_to_usize(if CANONIC {
                 cu64_decode_canonic_standalone(producer)

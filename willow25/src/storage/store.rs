@@ -13,7 +13,7 @@ use ufotofu::prelude::*;
 ///
 /// Important: persistent stores are not required to persist mutations immediately. Call the [`Store::flush`] method to ensure that an operation is persisted.
 ///
-/// Implementations of this trait ands its subtraits must guarantee not to panic unless explicitly speicfied otherwise, even under adversarial inputs. It must be save to call those methods of a store based on input from an untrusted peer over the network.
+/// Implementations of this trait and its subtraits must guarantee not to panic unless explicitly specified otherwise, even under adversarial inputs. It must be save to call those methods of a store based on input from an untrusted peer over the network.
 pub trait Store {
     /// The type of errors the store implementation might yield on any operation.
     type InternalError;

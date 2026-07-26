@@ -1751,7 +1751,6 @@ dependencies = [
  "libfuzzer-sys",
  "order_theory",
  "pollster",
- "signature",
  "ufotofu",
  "willow25",
 ]

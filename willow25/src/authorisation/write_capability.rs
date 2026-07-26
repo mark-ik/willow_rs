@@ -120,7 +120,8 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
-        self.inner.granted_area_ref()}
+        self.inner.granted_area_ref()
+    }
 
     /// Returns the [`Genesis`] of this capability.
     ///
@@ -644,7 +645,7 @@ impl<'a> Arbitrary<'a> for PriorCapEntryPair {
     }
 }
 
-/// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+/// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
 impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
     async fn relative_encode<C>(
         &self,
@@ -736,7 +737,7 @@ impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
     }
 }
 
-/// Implements relative decoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+/// Implements relative decoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
 impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
     type ErrorReason = Blame;
 

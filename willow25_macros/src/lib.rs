@@ -99,7 +99,7 @@ fn parse_path(
         comps.push(comp);
     }
 
-    // Due to the way the parser is implemented, a trailing slash is swallowed, so we explicity add an empty component here if the literal ends with a slash.
+    // Due to the way the parser is implemented, a trailing slash is swallowed, so we explicitly add an empty component here if the literal ends with a slash.
     if s.as_bytes()[input_len - 1] == 0x2f {
         comps.push(vec![]);
     }

@@ -206,7 +206,7 @@ where
 }
 
 impl<T> ClosedRange<T> {
-    /// Creates a new closed range, without enforcing non-emptyness.
+    /// Creates a new closed range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
@@ -547,7 +547,7 @@ impl<T> WillowRange<T> {
         unsafe { &*(self as *const Self as *const WillowRange<U>) }
     }
 
-    /// Creates a new Willow range, without enforcing non-emptyness.
+    /// Creates a new Willow range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
@@ -566,7 +566,7 @@ impl<T> WillowRange<T> {
         }
     }
 
-    /// Creates a new closed Willow range, without enforcing non-emptyness.
+    /// Creates a new closed Willow range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
@@ -733,7 +733,7 @@ where
         self != other && self.includes_willow_range(other)
     }
 
-    /// Only use this internally to check whether the non-emptyness invariant would be upheld by something. Not a public method because we *never publicly expose empty ranges.
+    /// Only use this internally to check whether the non-emptiness invariant would be upheld by something. Not a public method because we *never publicly expose empty ranges.
     fn is_empty(&self) -> bool {
         match self {
             WillowRange::Closed(inner) => inner.is_empty(),

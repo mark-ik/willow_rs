@@ -41,9 +41,9 @@ pollster = "0.4.0"
 rand = "0.8.0"
 
 [features]
-default = ["std", "drop_format"]
+default = ["drop_format", "std"]
 dev = ["bab_rs/dev", "dep:arbitrary", "std"]
-drop_format = ["std", "futures-lite"]
+drop_format = ["futures-lite", "std"]
 std = ["hifitime/std", "ufotofu/std"]
 
 [lints]

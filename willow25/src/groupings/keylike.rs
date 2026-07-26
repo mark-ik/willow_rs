@@ -17,7 +17,7 @@ impl Keylike for (SubspaceId, Path) {
     }
 
     fn path(&self) -> &Path {
-        &self.1 
+        &self.1
     }
 }
 
@@ -27,7 +27,7 @@ impl Keylike for (Path, SubspaceId) {
     }
 
     fn path(&self) -> &Path {
-        &self.0 
+        &self.0
     }
 }
 

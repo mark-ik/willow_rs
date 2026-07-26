@@ -21,14 +21,12 @@ fuzz_target!(|data: (CreatePath, CreatePath)| {
                     assert_isomorphic_paths(&ctrl1, &ctrl2, &p1, &p2);
                 }
                 _ => {
-                    panic!(
-                        "Create_path_rc and create_path must either both succeeed or both fail."
-                    );
+                    panic!("Create_path_rc and create_path must either both succeed or both fail.");
                 }
             }
         }
         _ => {
-            panic!("Create_path_rc and create_path must either both succeeed or both fail.");
+            panic!("Create_path_rc and create_path must either both succeed or both fail.");
         }
     }
 });

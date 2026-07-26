@@ -55,7 +55,7 @@ Add various encodings.
 
 #### Breaking
 
-Remove `Sucesssor` and `Predecessor` trait impls (and impls for the traits
+Remove `Successor` and `Predecessor` trait impls (and impls for the traits
 extending them) from `NamespaceId` and `SubspaceId`.
 
 Implement `Entrylike`, `EntrylikeExt` and friends on `?Sized` types.

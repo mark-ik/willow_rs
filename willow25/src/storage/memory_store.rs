@@ -1101,7 +1101,7 @@ mod test {
                     (1).into(),
                     &mut [].into_producer(),
                     DEFAULT_PAYLOAD_LENGTH,
-                    &default_authorisation_token().capability(),
+                    default_authorisation_token().capability(),
                     &default_subspace_secret(),
                 )
                 .await

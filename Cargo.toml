@@ -13,14 +13,14 @@ members = [
 bon = { version = "3.9.1", default-features = false }
 compact_u64 = "0.6.0"
 derive_more = { version = "2.1.1", default-features = false }
-ufotofu = { version = "0.12.5", default-features = false, features = ["alloc"]}
+ufotofu = { version = "0.12.5", default-features = false, features = ["alloc"] }
 
 [workspace.lints.clippy]
+cast_lossless = "warn"
+cast_possible_truncation = "warn"
 large_enum_variant = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
-cast_possible_truncation = "warn"
-cast_lossless = "warn"
 
 [workspace.lints.rust]
 async_fn_in_trait = "allow"

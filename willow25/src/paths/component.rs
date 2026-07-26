@@ -522,6 +522,7 @@ mod tests {
     // Component tests
 
     #[test]
+    #[allow(clippy::byte_char_slices)]
     fn index_mut() {
         let base = &mut [b'y', b'a', b'y'];
         let slice = &mut [b'y', b'a', b'y'][..];

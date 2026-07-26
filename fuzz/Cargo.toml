@@ -200,17 +200,16 @@ ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
 pollster = "0.4.0"
-signature = "2.2.0"
 ufotofu = { workspace = true, features = ["dev"] }
 willow25 = { path = "../willow25", features = ["dev"] }
 
 [lints.clippy]
 large_enum_variant = "allow"
+missing_safety_doc = "allow"
 new_without_default = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 unit_cmp = "allow"
-missing_safety_doc = "allow"
 
 [lints.rust]
 async_fn_in_trait = "allow"
