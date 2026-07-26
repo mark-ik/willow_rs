@@ -120,8 +120,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
-        self.inner.granted_area_ref().map(Into::into)
-    }
+        self.inner.granted_area_ref()}
 
     /// Returns the [`Genesis`] of this capability.
     ///
@@ -142,7 +141,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn genesis(&self) -> &Genesis {
-        self.inner.genesis().into()
+        self.inner.genesis()
     }
 
     /// Returns `true` if and only if this is an owned capability.
@@ -310,7 +309,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_area(&self) -> Area {
-        self.inner.granted_area().into()
+        self.inner.granted_area()
     }
 
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.

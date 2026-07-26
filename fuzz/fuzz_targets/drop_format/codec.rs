@@ -38,7 +38,8 @@ impl Encodable for DropFormatCodec {
         for namespace in namespaces.iter() {
             store
                 .get_area(&namespace.id(), &Area::full(), &mut entry_consumer)
-                .await;
+                .await
+                .expect("memory store is infallible");
         }
 
         drop(entry_consumer);
@@ -51,7 +52,7 @@ impl Encodable for DropFormatCodec {
         .await
         .map_err(|err| match err {
             ExportDropError::ConsumerError(err) => match err {
-                EncodeDropError::ConsumerError(err) => return err,
+                EncodeDropError::ConsumerError(err) => err,
                 EncodeDropError::ConsumedBytesMismatch => panic!("byte count mismatch"),
                 EncodeDropError::ArchitectureTooSmall => panic!("oversized payload"),
             },
@@ -144,10 +145,12 @@ impl PartialEq for DropFormatCodec {
             for namespace in namespaces.iter() {
                 store_a
                     .get_area(&namespace.id(), &Area::full(), &mut entry_consumer)
-                    .await;
+                    .await
+                    .expect("memory store is infallible");
                 store_b
                     .get_area(&namespace.id(), &Area::full(), &mut entry_consumer)
-                    .await;
+                    .await
+                    .expect("memory store is infallible");
             }
 
             drop(entry_consumer);
@@ -156,20 +159,20 @@ impl PartialEq for DropFormatCodec {
                 let digest = Some(entry.payload_digest().clone());
 
                 let entry_result_a = store_a
-                    .get_entry(&entry.namespace_id(), entry, digest.clone())
+                    .get_entry(entry.namespace_id(), entry, digest.clone())
                     .await;
 
                 let entry_result_b = store_b
-                    .get_entry(&entry.namespace_id(), entry, digest.clone())
+                    .get_entry(entry.namespace_id(), entry, digest.clone())
                     .await;
 
                 // To be stored at the same entry, prefix data must be verified at the entry payload.
                 // The stored data are therefore equal if they are verified and have the same length.
                 let prefix_result_a = store_a
-                    .length_of_payload_prefix(&entry.namespace_id(), entry, digest.clone())
+                    .length_of_payload_prefix(entry.namespace_id(), entry, digest.clone())
                     .await;
                 let prefix_result_b = store_b
-                    .length_of_payload_prefix(&entry.namespace_id(), entry, digest)
+                    .length_of_payload_prefix(entry.namespace_id(), entry, digest)
                     .await;
 
                 equal &= (entry_result_a == entry_result_b) & (prefix_result_a == prefix_result_b);
@@ -197,9 +200,8 @@ fuzz_target!(|data: (
 
     for operations in [&mut early_operations, &mut late_operations].iter_mut() {
         for op in operations.iter_mut() {
-            match op {
-                StoreOp::GetVerifiableStream { .. } => *op = StoreOp::Flush,
-                _ => (),
+            if let StoreOp::GetVerifiableStream { .. } = op {
+                *op = StoreOp::Flush
             }
         }
     }

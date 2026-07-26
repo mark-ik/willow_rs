@@ -182,7 +182,7 @@ impl Delegation {
     /// Creates a new delegation, with a given area, user public key, and signature.
     pub fn new(area: Area, user: SubspaceId, signature: SubspaceSignature) -> Self {
         Delegation {
-            area: area.into(),
+            area,
             user,
             signature,
         }
@@ -346,7 +346,7 @@ impl RawCapability {
 
                             match Self::validate_non_first_delegation(
                                 delegation,
-                                &prev_area,
+                                prev_area,
                                 prev_signature,
                                 prev_receiver,
                             ) {

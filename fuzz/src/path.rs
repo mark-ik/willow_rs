@@ -1042,12 +1042,11 @@ pub fn test_successor(
             if baseline.component_count() == MCC {
                 let first_component = baseline.component(0).unwrap();
 
-                if first_component.len() == MCL {
-                    if first_component.0.iter().all(|byte| *byte == 255) {
+                if first_component.len() == MCL
+                    && first_component.0.iter().all(|byte| *byte == 255) {
                         // baseline is the maximal path, all is good.
                         return;
                     }
-                }
             }
 
             // baseline is *not* the maximal path.

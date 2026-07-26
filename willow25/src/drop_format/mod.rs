@@ -52,7 +52,7 @@ where
                 Left(authorised_entry) => {
                     let byte_count = match s
                         .length_of_payload_prefix(
-                            &authorised_entry.namespace_id(),
+                            authorised_entry.namespace_id(),
                             &authorised_entry,
                             Some(authorised_entry.payload_digest().clone()),
                         )
@@ -91,7 +91,7 @@ where
                     let slice_stream_generator = async {
                         match s
                             .get_verifiable_stream(
-                                &authorised_entry.namespace_id(),
+                                authorised_entry.namespace_id(),
                                 &authorised_entry,
                                 Some(digest),
                                 0,

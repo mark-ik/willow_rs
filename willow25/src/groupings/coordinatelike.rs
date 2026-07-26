@@ -14,7 +14,7 @@ impl Keylike for (SubspaceId, Path, Timestamp) {
     }
 
     fn path(&self) -> &Path {
-        (&self.1).into()
+        &self.1 
     }
 }
 
@@ -32,7 +32,7 @@ impl Keylike for (SubspaceId, Timestamp, Path) {
     }
 
     fn path(&self) -> &Path {
-        (&self.2).into()
+        &self.2 
     }
 }
 
@@ -50,7 +50,7 @@ impl Keylike for (Path, SubspaceId, Timestamp) {
     }
 
     fn path(&self) -> &Path {
-        (&self.0).into()
+        &self.0 
     }
 }
 
@@ -68,7 +68,7 @@ impl Keylike for (Path, Timestamp, SubspaceId) {
     }
 
     fn path(&self) -> &Path {
-        (&self.0).into()
+        &self.0 
     }
 }
 
@@ -86,7 +86,7 @@ impl Keylike for (Timestamp, SubspaceId, Path) {
     }
 
     fn path(&self) -> &Path {
-        (&self.2).into()
+        &self.2 
     }
 }
 
@@ -104,7 +104,7 @@ impl Keylike for (Timestamp, Path, SubspaceId) {
     }
 
     fn path(&self) -> &Path {
-        (&self.1).into()
+        &self.1 
     }
 }
 

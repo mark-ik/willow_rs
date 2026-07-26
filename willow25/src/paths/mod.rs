@@ -46,7 +46,7 @@ pub use codec::*;
 
 pub mod private_context;
 
-use crate::prelude::*;
+use crate::{MCC, MCL, MPL};
 
 pub use crate::component;
 pub use crate::path;
@@ -443,7 +443,7 @@ impl Path {
         )?;
 
         for additional_component in components {
-            builder.append_component(*additional_component);
+            builder.append_component(additional_component);
         }
 
         Ok(builder.build())
