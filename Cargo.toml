@@ -3,8 +3,6 @@ resolver = "3"
 
 members = [
   "fuzz",
-  "meadowcap",
-  "willow_data_model",
   "willow25",
   "willow25_macros",
 ]
