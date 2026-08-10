@@ -8,6 +8,8 @@ behind this apparent regression.
 This is a breaking change for the `willow25` crate because it stops implementing
 several interfaces from the now-deprecated crates.
 
+Additionally, enable the `alloc` feature of `ufotofu`.
+
 # 0.6.0-alpha.3
 
 Fix identification of existing entries in `PersistentStore::insert_entry` and
