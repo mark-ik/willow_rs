@@ -3,50 +3,55 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
-use meadowcap::raw::InvalidCapability;
-
 use signature::{Keypair, Signer};
 use ufotofu::codec_prelude::*;
 
 use crate::{
-    authorisation::raw::{Delegation, Genesis},
+    authorisation::raw::{
+        AccessMode, Delegation, Genesis, InvalidCapability, PossiblyValidWriteCapability,
+        owned_genesis_data_to_sign,
+    },
+    groupings::private_context::{PrivateAreaContext, PrivateInterest},
+    is_bitflagged,
     prelude::*,
 };
 
-wrapper! {
-    /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
-    ///
-    /// ```
-    /// use rand::rngs::OsRng;
-    /// use willow25::{prelude::*, authorisation::*};
-    ///
-    /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
-    /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
-    /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
-    ///
-    /// let mut cap = WriteCapability::new_communal(
-    ///     namespace_id,
-    ///     subspace_id.clone(),
-    /// );
-    ///
-    /// assert_eq!(cap.receiver(), &subspace_id);
-    ///
-    /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
-    ///
-    /// cap.delegate(&secret, Area::new_subspace_area(subspace_id), new_receiver.clone());
-    ///
-    /// assert_eq!(cap.receiver(), &new_receiver);
-    /// # }
-    /// ```
-    #[derive(PartialEq, Eq, Clone)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    WriteCapability; meadowcap::WriteCapability<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature>
+/// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
+///
+/// ```
+/// use rand::rngs::OsRng;
+/// use willow25::{prelude::*, authorisation::*};
+///
+/// # #[cfg(feature = "dev")] {
+/// let mut csprng = OsRng;
+/// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
+/// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
+///
+/// let mut cap = WriteCapability::new_communal(
+///     namespace_id,
+///     subspace_id.clone(),
+/// );
+///
+/// assert_eq!(cap.receiver(), &subspace_id);
+///
+/// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
+///
+/// cap.delegate(&secret, Area::new_subspace_area(subspace_id), new_receiver.clone());
+///
+/// assert_eq!(cap.receiver(), &new_receiver);
+/// # }
+/// ```
+#[derive(Clone, PartialEq, Eq)]
+pub struct WriteCapability {
+    pub(crate) inner: PossiblyValidWriteCapability,
 }
 
 impl fmt::Debug for WriteCapability {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        f.debug_struct("WriteCapability")
+            .field("genesis", &self.inner.inner.genesis)
+            .field("delegations", &self.inner.inner.delegations)
+            .finish()
     }
 }
 
@@ -66,7 +71,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn receiver(&self) -> &SubspaceId {
-        self.0.receiver()
+        self.inner.receiver()
     }
 
     /// Returns the [namespace id to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_namespace).
@@ -84,7 +89,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_namespace(&self) -> &NamespaceId {
-        self.0.granted_namespace()
+        self.inner.granted_namespace()
     }
 
     /// Returns a reference to the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area), or `None` if there is no delegation step which restricts the initial area.
@@ -115,7 +120,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_area_ref(&self) -> Option<&Area> {
-        self.0.granted_area_ref().map(Into::into)
+        self.inner.granted_area_ref()
     }
 
     /// Returns the [`Genesis`] of this capability.
@@ -137,7 +142,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn genesis(&self) -> &Genesis {
-        self.0.genesis().into()
+        self.inner.genesis()
     }
 
     /// Returns `true` if and only if this is an owned capability.
@@ -164,7 +169,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn is_owned(&self) -> bool {
-        self.0.is_owned()
+        self.inner.is_owned()
     }
 
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
@@ -192,11 +197,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn delegations(&self) -> &[Delegation] {
-        let inner_delegations = self.0.delegations();
-        let as_delegation25_ptr = inner_delegations.as_ptr() as *const Delegation;
-
-        // SAFETY: all necessary invariants are already upheld by the original slice, and the layout is identical because `willow25::authorisation::raw::Delegation` is `repr(transparent)`
-        unsafe { core::slice::from_raw_parts(as_delegation25_ptr, inner_delegations.len()) }
+        self.inner.delegations()
     }
 
     /// Creates a new [communal](https://willowprotocol.org/specs/meadowcap/index.html#communal_capabilities) write capability with no delegations.
@@ -218,10 +219,9 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn new_communal(namespace_key: NamespaceId, user_key: SubspaceId) -> Self {
-        Self(meadowcap::WriteCapability::new_communal(
-            namespace_key,
-            user_key,
-        ))
+        Self {
+            inner: PossiblyValidWriteCapability::new_communal(namespace_key, user_key),
+        }
     }
 
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
@@ -251,7 +251,17 @@ impl WriteCapability {
     where
         NamespaceKeypair: Signer<NamespaceSignature> + Keypair<VerifyingKey = NamespaceId>,
     {
-        Self(meadowcap::WriteCapability::new_owned(keypair, user_key))
+        let data_to_sign = owned_genesis_data_to_sign(AccessMode::Write, &user_key);
+
+        let initial_authorisation = keypair.sign(&data_to_sign[..]);
+
+        Self {
+            inner: PossiblyValidWriteCapability::new_owned(
+                keypair.verifying_key(),
+                user_key,
+                initial_authorisation,
+            ),
+        }
     }
 
     /// Returns whether the given area is contained in the [granted area](WriteCapability::granted_area_ref) of this capability.
@@ -270,7 +280,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn includes_area(&self, area: &Area) -> bool {
-        self.0.includes_area(area.into())
+        self.inner.includes_area(area)
     }
 
     /// Returns by value the [area to which this grants access](https://willowprotocol.org/specs/meadowcap/index.html#cap_granted_area).
@@ -300,7 +310,7 @@ impl WriteCapability {
     /// # }
     /// ```
     pub fn granted_area(&self) -> Area {
-        self.0.granted_area().into()
+        self.inner.granted_area()
     }
 
     /// Returns whether the given [namespaced](Namespaced) [coordinate](Coordinatelike) is covered by this capability.
@@ -335,7 +345,7 @@ impl WriteCapability {
     where
         T: Namespaced + Coordinatelike + ?Sized,
     {
-        self.0.includes(t)
+        self.inner.includes(t)
     }
 
     /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
@@ -393,7 +403,33 @@ impl WriteCapability {
     where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.0.try_delegate(keypair, new_area.into(), new_receiver)
+        if !self.granted_area().includes_grouping(&new_area) {
+            return Err(InvalidCapability);
+        }
+
+        let handover =
+            self.inner
+                .inner
+                .create_handover(&new_area, &new_receiver, self.delegations().last());
+
+        let prev_receiver = self.receiver();
+
+        if prev_receiver != &keypair.verifying_key() {
+            return Err(InvalidCapability);
+        }
+
+        let signature = keypair.sign(&handover);
+
+        let delegation = Delegation {
+            area: new_area,
+            user: new_receiver,
+            signature,
+        };
+
+        // We already performed all required checks, so we append directly to the vec of delegations.
+        self.inner.inner.delegations.push(delegation);
+
+        Ok(())
     }
 
     /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
@@ -480,7 +516,24 @@ impl WriteCapability {
     ) where
         UserKeypair: Signer<SubspaceSignature> + Keypair<VerifyingKey = SubspaceId>,
     {
-        self.0.delegate(keypair, new_area.into(), new_receiver)
+        self.try_delegate(keypair, new_area, new_receiver).unwrap()
+    }
+}
+
+impl WriteCapability {
+    /// Returns the length of the longest common prefix of this capability's delegation chain and the given delegation chain.
+    pub fn longest_common_delegation_prefix_len(&self, delegations: &[Delegation]) -> usize {
+        let mut count = 0;
+
+        while count < core::cmp::min(self.delegations().len(), delegations.len()) {
+            if self.delegations()[count] == delegations[count] {
+                count += 1;
+            } else {
+                break;
+            }
+        }
+
+        count
     }
 }
 
@@ -490,13 +543,13 @@ impl Encodable for WriteCapability {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        self.0.encode(consumer).await
+        self.inner.encode(consumer).await
     }
 }
 
 impl EncodableKnownLength for WriteCapability {
     fn len_of_encoding(&self) -> usize {
-        self.0.len_of_encoding()
+        self.inner.len_of_encoding()
     }
 }
 
@@ -511,17 +564,13 @@ impl Decodable for WriteCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::WriteCapability::<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        >::decode(producer)
-        .await
-        .map(Into::into)
+        let decoded: PossiblyValidWriteCapability = producer.produce_decoded().await?;
+
+        if decoded.is_valid() {
+            Ok(Self { inner: decoded })
+        } else {
+            Err(DecodeError::Other(Blame::TheirFault))
+        }
     }
 }
 
@@ -536,66 +585,67 @@ impl DecodableCanonic for WriteCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        meadowcap::WriteCapability::<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        >::decode_canonic(producer)
-        .await
-        .map(Into::into)
+        let decoded: PossiblyValidWriteCapability = producer.produce_decoded_canonic().await?;
+
+        if decoded.is_valid() {
+            Ok(Self { inner: decoded })
+        } else {
+            Err(DecodeError::Other(Blame::TheirFault))
+        }
     }
 }
 
-wrapper! {
-    /// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapability`] values privately.
-    #[derive(Clone, PartialEq, Debug)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
-    PriorCapEntryPair; meadowcap::PriorCapEntryPair<MCL, MCC, MPL, NamespaceId, NamespaceSignature, SubspaceId, SubspaceSignature, PayloadDigest>
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for WriteCapability {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let inner_cap: PossiblyValidWriteCapability = Arbitrary::arbitrary(u)?;
+
+        if inner_cap.is_valid() {
+            Ok(Self { inner: inner_cap })
+        } else {
+            Err(arbitrary::Error::IncorrectFormat)
+        }
+    }
+}
+
+/// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapability`] values privately.
+#[derive(Clone, PartialEq, Debug)]
+pub struct PriorCapEntryPair {
+    /// The previous [`WriteCapability`] which was decoded.
+    prior_cap: WriteCapability,
+    /// An entry included by the [`WriteCapability`] being privately encoded against.
+    entry: Entry,
 }
 
 impl PriorCapEntryPair {
     /// Returns a new [`PriorCapEntryPair`] with the given `prior_cap` and `entry`.
     pub fn new(prior_cap: WriteCapability, entry: Entry) -> Self {
-        let inner_prior_cap: meadowcap::WriteCapability<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        > = prior_cap.into();
-        let inner_entry: willow_data_model::entry::Entry<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            SubspaceId,
-            PayloadDigest,
-        > = entry.into();
-
-        Self(meadowcap::PriorCapEntryPair::new(
-            inner_prior_cap,
-            inner_entry,
-        ))
+        Self { prior_cap, entry }
     }
 
     /// Returns a [`WriteCapability`] which was previously encoded against..
     pub fn prior_cap(&self) -> &WriteCapability {
-        <&WriteCapability>::from(self.0.prior_cap())
+        &self.prior_cap
     }
 
     /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
     pub fn entry(&self) -> &Entry {
-        <&Entry>::from(self.0.entry())
+        &self.entry
     }
 }
 
-/// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for PriorCapEntryPair {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let prior_cap: WriteCapability = Arbitrary::arbitrary(u)?;
+
+        let entry: Entry = Arbitrary::arbitrary(u)?;
+
+        Ok(Self { prior_cap, entry })
+    }
+}
+
+/// Implements relative encoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
 impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
     async fn relative_encode<C>(
         &self,
@@ -605,38 +655,89 @@ impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
     where
         C: BulkConsumer<Item = u8> + ?Sized,
     {
-        let inner = <&meadowcap::PriorCapEntryPair<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-            PayloadDigest,
-        >>::from(rel);
+        let prior_cap = &rel.prior_cap;
+        let entry = &rel.entry;
 
-        self.0.relative_encode(inner, consumer).await
+        let (shared, nice_hack) = match (self.genesis(), prior_cap.genesis()) {
+            (Genesis::Communal(_), Genesis::Communal(_)) => {
+                let shared = self.longest_common_delegation_prefix_len(prior_cap.delegations());
+                (shared, shared + 1)
+            }
+            (Genesis::Owned(genesis), Genesis::Owned(prior_genesis)) => {
+                if genesis.user_key != prior_genesis.user_key
+                    || genesis.initial_authorisation != prior_genesis.initial_authorisation
+                {
+                    (0, 0)
+                } else {
+                    let shared = self.longest_common_delegation_prefix_len(prior_cap.delegations());
+                    (shared, shared + 1)
+                }
+            }
+            _ => (0, 0),
+        };
+
+        let mut header = 0;
+
+        if self.is_owned() {
+            header |= 0b1000_0000;
+        }
+
+        compact_u64::write_tag(&mut header, 3, 1, nice_hack as u64);
+        compact_u64::write_tag(&mut header, 4, 4, self.delegations().len() as u64);
+
+        consumer.consume(Left(header)).await?;
+
+        compact_u64::cu64_encode(nice_hack as u64, 3, consumer).await?;
+        compact_u64::cu64_encode(self.delegations().len() as u64, 4, consumer).await?;
+
+        if let Genesis::Owned(owned_genesis) = self.genesis()
+            && nice_hack == 0
+        {
+            owned_genesis.user_key.encode(consumer).await?;
+            owned_genesis.initial_authorisation.encode(consumer).await?;
+        }
+
+        let mut prev_area = Area::new_subspace_area(entry.subspace_id().clone());
+
+        for (i, del) in self.delegations().iter().enumerate() {
+            if i < shared {
+                continue;
+            }
+
+            let private_interest = PrivateInterest::new(
+                entry.namespace_id().clone(),
+                Some(entry.subspace_id().clone()),
+                entry.path().clone(),
+            );
+
+            let ctx = if i == 0 {
+                PrivateAreaContext::new(
+                    private_interest,
+                    Area::new_subspace_area(entry.subspace_id().clone()),
+                )
+                .unwrap()
+            } else {
+                PrivateAreaContext::new(private_interest, prev_area).unwrap()
+            };
+
+            prev_area = del.area.clone();
+
+            del.area.relative_encode(&ctx, consumer).await?;
+            del.user.encode(consumer).await?;
+            del.signature.encode(consumer).await?;
+        }
+
+        Ok(())
     }
 
     /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
     fn can_be_encoded_relative_to(&self, rel: &PriorCapEntryPair) -> bool {
-        let inner = <&meadowcap::PriorCapEntryPair<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-            PayloadDigest,
-        >>::from(rel);
-
-        self.0.can_be_encoded_relative_to(inner)
+        self.granted_namespace() == rel.entry.namespace_id()
+            && self.granted_area().includes(&rel.entry)
     }
 }
 
-/// Implements relative decoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabalityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
+/// Implements relative decoding according to the [EncodeCommunalCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeCommunalCapabilityRelative)  and [EncodeOwnedCapabilityRelative](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeOwnedCapabilityRelative) encoding functions.
 impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
     type ErrorReason = Blame;
 
@@ -648,29 +749,129 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
         P: BulkProducer<Item = u8> + ?Sized,
         Self: Sized,
     {
-        let inner = meadowcap::WriteCapability::<
-            MCL,
-            MCC,
-            MPL,
-            NamespaceId,
-            NamespaceSignature,
-            SubspaceId,
-            SubspaceSignature,
-        >::relative_decode(
-            <&meadowcap::PriorCapEntryPair<
-                MCL,
-                MCC,
-                MPL,
-                NamespaceId,
-                NamespaceSignature,
-                SubspaceId,
-                SubspaceSignature,
-                PayloadDigest,
-            >>::from(rel),
-            producer,
-        )
-        .await?;
+        let header = producer.produce_item().await?;
 
-        Ok(Self(inner))
+        let nice_hack = compact_u64::cu64_decode(header, 3, 1, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let del_len = compact_u64::cu64_decode(header, 4, 4, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let prior_cap = &rel.prior_cap;
+        let entry = &rel.entry;
+
+        let mut decoded_cap = if is_bitflagged(header, 0) {
+            let user_key = if nice_hack == 0 {
+                SubspaceId::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+            } else {
+                match prior_cap.genesis() {
+                    Genesis::Communal(_) => {
+                        return Err(DecodeError::Other(Blame::OurFault));
+                    }
+                    Genesis::Owned(owned_genesis) => owned_genesis.user_key.clone(),
+                }
+            };
+
+            let initial_authorisation = if nice_hack == 0 {
+                NamespaceSignature::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))
+                    .map(Some)?
+            } else {
+                None
+            };
+
+            let init_auth_to_use = match prior_cap.genesis() {
+                Genesis::Communal(_) => {
+                    if let Some(init_auth) = initial_authorisation {
+                        Ok(init_auth)
+                    } else {
+                        Err(DecodeError::Other(Blame::OurFault))
+                    }
+                }
+                Genesis::Owned(owned_genesis) => {
+                    if let Some(init_auth) = initial_authorisation {
+                        Ok(init_auth)
+                    } else {
+                        Ok(owned_genesis.initial_authorisation.clone())
+                    }
+                }
+            }?;
+
+            PossiblyValidWriteCapability::new_owned(
+                entry.namespace_id().clone(),
+                user_key,
+                init_auth_to_use,
+            )
+        } else {
+            PossiblyValidWriteCapability::new_communal(
+                entry.namespace_id().clone(),
+                entry.subspace_id().clone(),
+            )
+        };
+
+        if del_len > 0 {
+            let how_many_shared = nice_hack.saturating_sub(1);
+
+            for (i, del) in prior_cap.delegations().iter().enumerate() {
+                if (i as u64) < how_many_shared {
+                    decoded_cap
+                        .try_append_delegation(del.clone())
+                        .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+                }
+            }
+
+            let how_many_to_decode = del_len
+                .checked_sub(how_many_shared)
+                .ok_or(DecodeError::Other(Blame::TheirFault))?;
+
+            let mut prev_area = Area::new_subspace_area(entry.subspace_id().clone());
+
+            for _i in 0..how_many_to_decode {
+                let private_interest = PrivateInterest::new(
+                    entry.namespace_id().clone(),
+                    Some(entry.subspace_id().clone()),
+                    entry.path().clone(),
+                );
+
+                let ctx_to_use = PrivateAreaContext::new(private_interest, prev_area).unwrap();
+
+                let area = Area::relative_decode(&ctx_to_use, producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                prev_area = area.clone();
+
+                let user = SubspaceId::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                let signature = SubspaceSignature::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                let delegation = Delegation {
+                    area,
+                    user,
+                    signature,
+                };
+
+                decoded_cap
+                    .try_append_delegation(delegation)
+                    .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+            }
+        };
+
+        if !decoded_cap.includes(entry) {
+            return Err(DecodeError::Other(Blame::OurFault));
+        }
+
+        decoded_cap
+            .into_write_capability()
+            .map_err(|_| DecodeError::Other(Blame::TheirFault))
     }
 }

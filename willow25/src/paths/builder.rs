@@ -1,31 +1,30 @@
-use core::fmt;
+use core::mem::size_of;
+
+use bytes::{BufMut, BytesMut};
 
 use ufotofu::codec_prelude::*;
 
-use willow_data_model::prelude as wdm;
-
 use crate::prelude::*;
 
-wrapper! {
-    /// A helper struct for creating a [`Path`] with exactly one memory allocation. Requires total length and component count to be known in advance.
-    ///
-    /// Enforces that each [`Component`] has a length of at most 4096 ([`MCL`]), that each [`Path`] has at most 4096 ([`MCC`]) [`Component`]s, and that the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
-    ///
-    /// ```
-    /// use willow25::prelude::*;
-    /// let mut builder = PathBuilder::new(4, 2)?;
-    /// builder.append_component(component!("hi"));
-    /// builder.append_slice(b"ho")?;
-    /// assert_eq!(builder.build(), path!("/hi/ho"));
-    /// # Ok::<(), PathError>(())
-    /// ```
-    PathBuilder; wdm::PathBuilder<MCL, MCC, MPL>
-}
+use super::Representation;
 
-impl fmt::Debug for PathBuilder {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
-    }
+/// A helper struct for creating a [`Path`] with exactly one memory allocation. Requires total length and component count to be known in advance.
+///
+/// Enforces that each [`Component`] has a length of at most 4096 ([`MCL`]), that each [`Path`] has at most 4096 ([`MCC`]) [`Component`]s, and that the total size in bytes of all [`Component`]s is at most 4096 ([`MPL`]).
+///
+/// ```
+/// use willow25::prelude::*;
+/// let mut builder = PathBuilder::new(4, 2)?;
+/// builder.append_component(component!("hi"));
+/// builder.append_slice(b"ho")?;
+/// assert_eq!(builder.build(), path!("/hi/ho"));
+/// # Ok::<(), PathError>(())
+/// ```
+#[derive(Debug)]
+pub struct PathBuilder {
+    bytes: BytesMut,               // Turns into the [`HeapEncoding`] when building.
+    initialised_components: usize, // How many of the components have been appended to the `bytes` already?
+    target_length: usize,          // The total length that the path should have when building.
 }
 
 impl PathBuilder {
@@ -50,7 +49,31 @@ impl PathBuilder {
         total_length: usize,
         component_count: usize,
     ) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(wdm::PathBuilder::new(total_length, component_count)?))
+        if total_length > MPL {
+            return Err(PathFromComponentsError::PathTooLong);
+        }
+
+        if component_count > MCC {
+            return Err(PathFromComponentsError::TooManyComponents);
+        }
+
+        // Allocate all storage in a single go.
+        let mut buf = BytesMut::with_capacity(Representation::allocation_size(
+            total_length,
+            component_count,
+        ));
+
+        // Place the number of components at the start of the buffer.
+        buf.extend_from_slice(&(component_count.to_ne_bytes())[..]);
+
+        // Fill up the accumulated component lengths with dummy zeroes, so we can use buf.extend_from_slice to append the actual component data in `append_component`. We overwrite the zeroes with actual values in `append_component`.
+        buf.put_bytes(0, component_count * size_of::<usize>());
+
+        Ok(Self {
+            bytes: buf,
+            initialised_components: 0,
+            target_length: total_length,
+        })
     }
 
     /// Creates a builder for a [`Path`] of known total length and component count, efficiently prefilled with the first `prefix_component_count` [`Component`]s of a given `reference` [`Path`]. Panics if there are not enough [`Component`]s in the `reference`.
@@ -75,12 +98,76 @@ impl PathBuilder {
         reference: &Path,
         prefix_component_count: usize,
     ) -> Result<Self, PathFromComponentsError> {
-        Ok(Self(wdm::PathBuilder::new_from_prefix(
-            target_total_length,
-            target_component_count,
-            reference.into(),
-            prefix_component_count,
-        )?))
+        let mut builder = Self::new(target_total_length, target_component_count)?;
+
+        assert!(reference.component_count() >= prefix_component_count);
+
+        // The following is logically equivalent to successively appending the first `prefix_component_count` components of `reference` to the builder, but more efficient in terms of `memcpy` calls.
+        match prefix_component_count.checked_sub(1) {
+            None => return Ok(builder),
+
+            Some(index_of_final_component) => {
+                // Overwrite the dummy accumulated component lengths for the first `prefix_component_count` components with the actual values.
+
+                if reference.first_component == 0 {
+                    // If our `reference` path doesn't have an offset first component (from a slice or suffix operation), we can copy the cumulative path length data with one `memcpy`...
+                    let accumulated_component_lengths_start =
+                        Representation::start_offset_of_sum_of_lengths_for_component(0);
+                    let accumulated_component_lengths_end =
+                        Representation::start_offset_of_sum_of_lengths_for_component(
+                            index_of_final_component + 1,
+                        );
+                    builder.bytes.as_mut()
+                        [accumulated_component_lengths_start..accumulated_component_lengths_end]
+                        .copy_from_slice(
+                            &reference.data[accumulated_component_lengths_start
+                                ..accumulated_component_lengths_end],
+                        );
+                } else {
+                    // ...otherwise we need to adjust each element of the cumulative path length when we copy it across.
+
+                    let mut start_of_component_length =
+                        Representation::start_offset_of_sum_of_lengths_for_component(0);
+                    for i in 0..prefix_component_count {
+                        let end_of_component_length =
+                            start_of_component_length + size_of::<usize>();
+                        builder.bytes.as_mut()[start_of_component_length..end_of_component_length]
+                            .copy_from_slice(
+                                &reference.total_length_of_prefix(i + 1).to_ne_bytes(),
+                            );
+                        start_of_component_length = end_of_component_length;
+                    }
+                }
+
+                let start_of_prefix_components = Representation::start_offset_of_component(
+                    &reference.data,
+                    reference.first_component,
+                );
+
+                let end_of_prefix_components = Representation::end_offset_of_component(
+                    &reference.data,
+                    reference.first_component + index_of_final_component,
+                );
+
+                builder.bytes.extend_from_slice(
+                    &reference.data[start_of_prefix_components..end_of_prefix_components],
+                );
+
+                builder.initialised_components = prefix_component_count;
+            }
+        }
+
+        // For reference, here is a naive implementation of the same functionality:
+
+        // for comp in reference
+        //     .create_prefix(prefix_component_count)
+        //     .expect("`prefix_component_count` must be less than the number of components in `reference`")
+        //     .components()
+        // {
+        //     builder.append_component(comp);
+        // }
+
+        Ok(builder)
     }
 
     /// Appends the data for the next [`Component`].
@@ -100,7 +187,25 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_component(&mut self, component: &Component) {
-        self.0.append_component(component.into());
+        // Compute the accumulated length for the new component.
+        let total_length_so_far = match self.initialised_components.checked_sub(1) {
+            Some(i) => Representation::sum_of_lengths_for_component(&self.bytes, i),
+            None => 0,
+        };
+        let acc_length = component.as_ref().len() + total_length_so_far;
+
+        // Overwrite the dummy accumulated component length for this component with the actual value.
+        let start = Representation::start_offset_of_sum_of_lengths_for_component(
+            self.initialised_components,
+        );
+        let end = start + size_of::<usize>();
+        self.bytes.as_mut()[start..end].copy_from_slice(&acc_length.to_ne_bytes()[..]);
+
+        // Append the component to the path.
+        self.bytes.extend_from_slice(component.as_ref());
+
+        // Record that we added a component.
+        self.initialised_components += 1;
     }
 
     /// Appends the data for the next [`Component`], from a slice of bytes.
@@ -120,7 +225,8 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn append_slice(&mut self, component: &[u8]) -> Result<(), InvalidComponentError> {
-        self.0.append_slice(component)
+        self.append_component(Component::new(component)?);
+        Ok(())
     }
 
     /// Appends data for a component of known length by reading data from a [`BulkProducer`] of bytes. Panics if `component_length > MCL`.
@@ -151,9 +257,50 @@ impl PathBuilder {
     where
         P: BulkProducer<Item = u8> + ?Sized,
     {
-        self.0
-            .append_component_from_bulk_producer(component_length, p)
-            .await
+        assert!(component_length <= MCL);
+
+        // Compute the accumulated length for the new component.
+        let total_length_so_far = match self.initialised_components.checked_sub(1) {
+            Some(i) => Representation::sum_of_lengths_for_component(&self.bytes, i),
+            None => 0,
+        };
+        let acc_length = component_length + total_length_so_far;
+
+        // Overwrite the dummy accumulated component length for this component with the actual value.
+        let start = Representation::start_offset_of_sum_of_lengths_for_component(
+            self.initialised_components,
+        );
+        let end = start + size_of::<usize>();
+        self.bytes.as_mut()[start..end].copy_from_slice(&acc_length.to_ne_bytes()[..]);
+
+        // Ufotofu prohibits empty slices, so it is easier to handle the case that would require them explicitly.
+        if component_length == 0 {
+            // Record that we added a component.
+            self.initialised_components += 1;
+            return Ok(());
+        }
+
+        // Now, read bytes until we have the full component.
+        let mut produced_so_far = 0;
+        while produced_so_far < component_length {
+            if let Right(fin) = p
+                .expose_items_sync(|items| {
+                    let remaining_len =
+                        core::cmp::min(items.len(), component_length - produced_so_far);
+                    self.bytes.extend_from_slice(&items[..remaining_len]);
+                    produced_so_far += remaining_len;
+                    (remaining_len, ())
+                })
+                .await?
+            {
+                return Err(DecodeError::UnexpectedEndOfInput(fin));
+            }
+        }
+
+        // Record that we added a component.
+        self.initialised_components += 1;
+
+        Ok(())
     }
 
     /// Turns this builder into an immutable [`Path`].
@@ -175,7 +322,26 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn build(self) -> Path {
-        self.0.build().into()
+        // Check whether we appended the correct number of components.
+        assert_eq!(
+            self.initialised_components,
+            Representation::component_count(self.bytes.as_ref())
+        );
+
+        assert_eq!(
+            self.target_length,
+            self.total_length(),
+            "Expected a target length of {}, but got an actual total_length of {}\nRaw representation:{:?}",
+            self.target_length,
+            self.total_length(),
+            self.bytes
+        );
+
+        Path {
+            data: self.bytes.freeze(),
+            component_count: self.initialised_components,
+            first_component: 0,
+        }
     }
 
     /// Returns the total length of all components added to the builder so far.
@@ -194,7 +360,7 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn total_length(&self) -> usize {
-        self.0.total_length()
+        Representation::total_length(&self.bytes, self.initialised_components)
     }
 
     /// Returns the number of components added to the builder so far.
@@ -213,6 +379,6 @@ impl PathBuilder {
     /// # Ok::<(), PathError>(())
     /// ```
     pub fn component_count(&self) -> usize {
-        self.0.component_count()
+        self.initialised_components
     }
 }

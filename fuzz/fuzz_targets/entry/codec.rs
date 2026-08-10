@@ -3,13 +3,13 @@
 use codec::proptest::assert_codec_canonic_and_known_len;
 use libfuzzer_sys::fuzz_target;
 use ufotofu::codec_prelude::*;
-use willow_data_model::prelude::*;
+use willow25::prelude::*;
 
 // Tell the fuzzer to generate the arguments we need
 // for calling `assert_codec_canonic_and_known_len`.
 fuzz_target!(|data: (
-    Entry<4, 4, 4, TestNamespace, TestSubspace, TestDigest>,
-    Entry<4, 4, 4, TestNamespace, TestSubspace, TestDigest>,
+    Entry,
+    Entry,
     TestConsumer<u8, (), ()>,
     TestConsumer<u8, (), ()>,
     TestProducer<u8, (), ()>,

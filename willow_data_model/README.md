@@ -1,8 +1,3 @@
-# Willow Data Model
+# Deprecated
 
-A Rust implementation of the core
-[Willow data model](https://willowprotocol.org/specs/data-model/).
-
-See the
-[rendered docs](https://docs.rs/willow_data_model/latest/willow_data_model/) for
-more information.
+We do not maintain a fully generic willow implementation anymore. See the [`willow25` crate](https://crates.io/crates/willow25) for a non-generic implementation, and see [here](https://worm-blossom.org/archive/full/#y2026w9a4) for the reasoning.

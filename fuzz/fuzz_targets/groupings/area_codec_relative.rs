@@ -3,12 +3,12 @@
 use codec_relative::proptest::assert_relative_codec_canonic_and_known_len;
 use libfuzzer_sys::fuzz_target;
 use ufotofu::codec_prelude::*;
-use willow_data_model::prelude::*;
+use willow25::prelude::*;
 
 fuzz_target!(|data: (
-    Area<4, 4, 4, TestSubspace>,
-    Area<4, 4, 4, TestSubspace>,
-    Area<4, 4, 4, TestSubspace>,
+    Area,
+    Area,
+    Area,
     TestConsumer<u8, (), ()>,
     TestConsumer<u8, (), ()>,
     TestProducer<u8, (), ()>,

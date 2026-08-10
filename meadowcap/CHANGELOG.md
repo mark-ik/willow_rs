@@ -1,3 +1,7 @@
+# 0.6.0
+
+Deprecate this crate. See [here](https://worm-blossom.org/archive/full/#y2026w9a4) for the reasoning.
+
 # 0.5.0
 
 Update ufotofu dependency to `0.12.1`.

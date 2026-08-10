@@ -15,7 +15,7 @@ use crate::prelude::EmptyGrouping;
 /// It includes all values that are greater than or equal to the start value *and* strictly less than the end value.
 ///
 /// ```
-/// use willow_data_model::prelude::*;
+/// use willow25::prelude::*;
 ///
 /// let r = ClosedRange::new(2, 7);
 /// assert_eq!(r.start(), &2);
@@ -70,7 +70,7 @@ where
     /// Creates a new closed range, or an [`EmptyGrouping`] error if `start >= end`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert!(ClosedRange::try_new(2, 7).is_ok());
     /// assert!(ClosedRange::try_new(7, 2).is_err());
@@ -89,13 +89,13 @@ where
     /// Creates a new closed range, panicking if it would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = ClosedRange::new(2, 7);
     /// ```
     ///
     /// ```should_panic
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let nope = ClosedRange::new(7, 2);
     /// ```
@@ -106,7 +106,7 @@ where
     /// Returns whether the given value is included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert!(r.includes_value(&2));
@@ -120,7 +120,7 @@ where
     /// Returns whether the given value is included in `self` and `other`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r1 = ClosedRange::new(2, 7);
     /// let r2 = ClosedRange::new(5, 9);
@@ -136,7 +136,7 @@ where
     /// Returns whether the given closed range is included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert!(r.includes_closed_range(&ClosedRange::new(3, 6)));
@@ -154,7 +154,7 @@ where
     /// Returns whether the given closed range is strictly included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert!(r.strictly_includes_closed_range(&ClosedRange::new(2, 6)));
@@ -206,14 +206,14 @@ where
 }
 
 impl<T> ClosedRange<T> {
-    /// Creates a new closed range, without enforcing non-emptyness.
+    /// Creates a new closed range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
     /// Calling this method with `start >= end` is undefined behaviour.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = unsafe { ClosedRange::new_unchecked(2, 7) };
     /// ```
@@ -224,7 +224,7 @@ impl<T> ClosedRange<T> {
     /// Returns a reference to the start value of this closed range.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert_eq!(r.start(), &2);
@@ -236,7 +236,7 @@ impl<T> ClosedRange<T> {
     /// Returns a reference to the end value of this closed range.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert_eq!(r.end(), &7);
@@ -248,7 +248,7 @@ impl<T> ClosedRange<T> {
     /// Takes ownership of a closed range and returns its start and end value.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = ClosedRange::new(2, 7);
     /// assert_eq!(r.into_parts(), (2, 7));
@@ -296,7 +296,7 @@ where
 ///
 /// ```
 /// use std::ops::RangeBounds;
-/// use willow_data_model::prelude::*;
+/// use willow25::prelude::*;
 ///
 /// assert!(WillowRange::<u8>::new_closed(4, 9).contains(&6));
 /// assert!(!WillowRange::<u8>::new_closed(4, 9).contains(&12));
@@ -371,7 +371,7 @@ impl<T> WillowRange<T> {
     /// Creates a new open range.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let open = WillowRange::new_open(2);
     ///
@@ -385,7 +385,7 @@ impl<T> WillowRange<T> {
     /// Returns a reference to the start value of this range.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let closed = WillowRange::new_closed(2, 7);
     /// assert_eq!(closed.start(), &2);
@@ -403,7 +403,7 @@ impl<T> WillowRange<T> {
     /// Returns a reference to the end value of this range, or `None` of it is open.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let closed = WillowRange::new_closed(2, 7);
     /// assert_eq!(closed.end(), Some(&7));
@@ -421,7 +421,7 @@ impl<T> WillowRange<T> {
     /// Takes ownership of a willow range and returns its start and end.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let closed = WillowRange::new_closed(2, 7);
     /// assert_eq!(closed.into_parts(), (2, Some(7)));
@@ -439,7 +439,7 @@ impl<T> WillowRange<T> {
     /// Returns whether `self` is a [closed range](https://willowprotocol.org/specs/grouping-entries/index.html#closed_range).
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(WillowRange::<u8>::new_closed(3, 8).is_closed(), true);
     /// assert_eq!(WillowRange::<u8>::new_open(3).is_closed(), false);
@@ -451,7 +451,7 @@ impl<T> WillowRange<T> {
     /// Returns whether `self` is an [open range](https://willowprotocol.org/specs/grouping-entries/index.html#open_range).
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(WillowRange::<u8>::new_closed(3, 8).is_open(), false);
     /// assert_eq!(WillowRange::<u8>::new_open(3).is_open(), true);
@@ -463,7 +463,7 @@ impl<T> WillowRange<T> {
     /// Converts this range into a different range by applying a function to all endpoints. Returns an error if the new range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(
     ///     WillowRange::<u8>::new_closed(3, 8).try_map(|x| (x + 1) as u16),
@@ -486,7 +486,7 @@ impl<T> WillowRange<T> {
     /// Converts this range into a different range by applying a function to all endpoints. Panics if the new range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(
     ///     WillowRange::<u8>::new_closed(3, 8).map(|x| (x + 1) as u16),
@@ -513,7 +513,7 @@ impl<T> WillowRange<T> {
     /// Undefined behaviour may occur if the resulting range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(
     ///     unsafe {
@@ -547,14 +547,14 @@ impl<T> WillowRange<T> {
         unsafe { &*(self as *const Self as *const WillowRange<U>) }
     }
 
-    /// Creates a new Willow range, without enforcing non-emptyness.
+    /// Creates a new Willow range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
     /// Calling this method with `start >= end` is undefined behaviour.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = unsafe { WillowRange::new_unchecked(2, Some(7)) };
     /// ```
@@ -566,14 +566,14 @@ impl<T> WillowRange<T> {
         }
     }
 
-    /// Creates a new closed Willow range, without enforcing non-emptyness.
+    /// Creates a new closed Willow range, without enforcing non-emptiness.
     ///
     /// #### Safety
     ///
     /// Calling this method with `start >= end` is undefined behaviour.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = unsafe { WillowRange::new_closed_unchecked(2, 7) };
     /// ```
@@ -590,7 +590,7 @@ where
     /// Creates a new Willow range from a start value and an optional end value, or returns an [`EmptyGrouping`] error if the created range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert!(WillowRange::try_new(2, Some(7)).is_ok());
     /// assert!(WillowRange::try_new(7, Some(2)).is_err());
@@ -612,13 +612,13 @@ where
     /// Creates a new Willow range from a start value and an optional end value, panicking if the created range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = WillowRange::new_closed(2, 7);
     /// ```
     ///
     /// ```should_panic
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let nope = WillowRange::new(7, Some(2));
     /// ```
@@ -629,7 +629,7 @@ where
     /// Creates a new closed Willow range, or returns an [`EmptyGrouping`] error if the created range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert!(WillowRange::try_new_closed(2, 7).is_ok());
     /// assert!(WillowRange::try_new_closed(7, 2).is_err());
@@ -642,13 +642,13 @@ where
     /// Creates a new Willow range from a start value and an optional end value, panicking if the created range would be empty.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let yay = WillowRange::new_closed(2, 7);
     /// ```
     ///
     /// ```should_panic
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let nope = WillowRange::new_closed(7, 2);
     /// ```
@@ -659,7 +659,7 @@ where
     /// Returns whether the given value is included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let closed = WillowRange::new_closed(2, 7);
     /// assert!(closed.includes_value(&2));
@@ -678,7 +678,7 @@ where
     /// Returns whether the given value is included in `self` and `other`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r1 = WillowRange::new_closed(2, 7);
     /// let r2 = WillowRange::new_open(5);
@@ -695,7 +695,7 @@ where
     /// Returns whether the given Willow range is included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = WillowRange::new_closed(2, 7);
     /// assert!(r.includes_willow_range(&WillowRange::new_closed(2, 7)));
@@ -717,7 +717,7 @@ where
     /// Returns whether the given Willow range is strictly included in `self`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// let r = WillowRange::new_closed(2, 7);
     /// assert!(r.strictly_includes_willow_range(&WillowRange::new_closed(2, 6)));
@@ -733,7 +733,7 @@ where
         self != other && self.includes_willow_range(other)
     }
 
-    /// Only use this internally to check whether the non-emptyness invariant would be upheld by something. Not a public method because we *never publicly expose empty ranges.
+    /// Only use this internally to check whether the non-emptiness invariant would be upheld by something. Not a public method because we *never publicly expose empty ranges.
     fn is_empty(&self) -> bool {
         match self {
             WillowRange::Closed(inner) => inner.is_empty(),
@@ -818,7 +818,7 @@ where
     /// Panicks if `T::try_successor` returns a valid which is not greater than `t`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(WillowRange::<u8>::singleton(5), WillowRange::<u8>::new_closed(5, 6));
     /// assert_eq!(WillowRange::<u8>::singleton(255), WillowRange::<u8>::new_open(255));
@@ -838,7 +838,7 @@ where
     /// Returns the `WillowRange` which [includes](core::ops::RangeBounds::contains) every value of type `T`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(WillowRange::<u8>::full(), WillowRange::<u8>::new_open(0));
     /// ```
@@ -849,7 +849,7 @@ where
     /// Returns whether `self` is the full range, i.e., the range which [includes](core::ops::RangeBounds::contains) every value of type `T`.
     ///
     /// ```
-    /// use willow_data_model::prelude::*;
+    /// use willow25::prelude::*;
     ///
     /// assert_eq!(WillowRange::<u8>::full().is_full(), true);
     /// assert_eq!(WillowRange::<u8>::new_open(1).is_full(), false);

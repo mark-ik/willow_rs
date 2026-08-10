@@ -1,3 +1,7 @@
+## 0.8.0
+
+Deprecate this crate. See [here](https://worm-blossom.org/archive/full/#y2026w9a4) for the reasoning.
+
 ## 0.7.0
 
 Remove the `storage` module again; storage will only be provided in the `willow25` crate going forward.

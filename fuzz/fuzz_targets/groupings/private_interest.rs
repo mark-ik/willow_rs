@@ -3,13 +3,13 @@
 use codec_relative::proptest::assert_relative_codec;
 use libfuzzer_sys::fuzz_target;
 use ufotofu::codec_prelude::*;
-use willow_data_model::groupings::private_interest::PrivateAreaContext;
-use willow_data_model::prelude::*;
+use willow25::groupings::private_context::PrivateAreaContext;
+use willow25::prelude::*;
 
 fuzz_target!(|data: (
-    PrivateAreaContext<4, 4, 4, TestNamespace, TestSubspace>,
-    Area<4, 4, 4, TestSubspace>,
-    Area<4, 4, 4, TestSubspace>,
+    PrivateAreaContext,
+    Area,
+    Area,
     TestConsumer<u8, (), ()>,
     TestConsumer<u8, (), ()>,
     TestProducer<u8, (), ()>,

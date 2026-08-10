@@ -1757,7 +1757,7 @@ mod test {
             let payload = &[];
             let mut p = clone_from_slice(payload);
 
-            let _nd_insert = store
+            let _nondestructive_insert = store
                 .create_entry_nondestructive(
                     &namespace_id,
                     &subspace_id,
@@ -2230,7 +2230,7 @@ mod test {
                     (1).into(),
                     &mut [].into_producer(),
                     DEFAULT_PAYLOAD_LENGTH,
-                    &default_authorisation_token().capability(),
+                    default_authorisation_token().capability(),
                     &default_subspace_secret(),
                 )
                 .await

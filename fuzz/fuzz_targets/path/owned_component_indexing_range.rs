@@ -1,14 +1,13 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use willow_data_model::paths::OwnedComponent;
 use willow_fuzz::all_the_ranges::Ranges;
-use willow25::MCL;
+use willow25::prelude::*;
 
 fuzz_target!(|data: (Vec<u8>, Ranges)| {
     let (buffer, range) = data;
 
-    let owned_comp = OwnedComponent::<MCL>::new(&buffer);
+    let owned_comp = OwnedComponent::new(&buffer);
 
     if let Ok(owned_comp) = owned_comp {
         match range {

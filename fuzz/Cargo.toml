@@ -77,27 +77,6 @@ test = false
 [[bin]]
 bench = false
 doc = false
-name = "meadowcap_possibly_valid_write_capability_codec"
-path = "fuzz_targets/meadowcap/possibly_valid_write_capability_codec.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "meadowcap_write_capability_codec"
-path = "fuzz_targets/meadowcap/write_capability_codec.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "meadowcap_write_capability_try_delegate"
-path = "fuzz_targets/meadowcap/write_capability_try_delegate.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
 name = "path_codec_path_extends_path"
 path = "fuzz_targets/path/codec_path_extends_path.rs"
 test = false
@@ -161,36 +140,8 @@ test = false
 [[bin]]
 bench = false
 doc = false
-name = "path2"
-path = "fuzz_targets/path/path2.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "path3"
-path = "fuzz_targets/path/path3.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
 name = "path_successor"
 path = "fuzz_targets/path/path_successor.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "path_successor_more"
-path = "fuzz_targets/path/path_successor_more.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "path_successor_even_more"
-path = "fuzz_targets/path/path_successor_even_more.rs"
 test = false
 
 [[bin]]
@@ -203,20 +154,6 @@ test = false
 [[bin]]
 bench = false
 doc = false
-name = "path_predecessor_more"
-path = "fuzz_targets/path/path_predecessor_more.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "path_predecessor_even_more"
-path = "fuzz_targets/path/path_predecessor_even_more.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
 name = "path_successor_of_prefix"
 path = "fuzz_targets/path/successor_of_prefix.rs"
 test = false
@@ -224,64 +161,8 @@ test = false
 [[bin]]
 bench = false
 doc = false
-name = "path_successor_of_prefix_more"
-path = "fuzz_targets/path/successor_of_prefix_more.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "path_successor_of_prefix_even_more"
-path = "fuzz_targets/path/successor_of_prefix_even_more.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
 name = "path_ordering"
 path = "fuzz_targets/path/ordering.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_digest_codec"
-path = "fuzz_targets/test_parameters/test_digest_codec.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_namespace_codec"
-path = "fuzz_targets/test_parameters/test_namespace_codec.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_namespace_order"
-path = "fuzz_targets/test_parameters/test_namespace_order.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_subspace_codec"
-path = "fuzz_targets/test_parameters/test_subspace_codec.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_subspace_order"
-path = "fuzz_targets/test_parameters/test_subspace_order.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "test_parameters_test_subspace_signature_codec"
-path = "fuzz_targets/test_parameters/test_subspace_signature_codec.rs"
 test = false
 
 [[bin]]
@@ -296,13 +177,6 @@ bench = false
 doc = false
 name = "groupings_private_interest"
 path = "fuzz_targets/groupings/private_interest.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "meadowcap_enc_rel_mcauthtoken_pair"
-path = "fuzz_targets/meadowcap/enc_rel_mcauthtoken_pair.rs"
 test = false
 
 [[bin]]
@@ -324,21 +198,18 @@ arbitrary = { version = "1.0.2", features = ["derive"] }
 bab_rs = "0.8.0"
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
-meadowcap = { path = "../meadowcap", features = ["dev"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
 pollster = "0.4.0"
-signature = "2.2.0"
 ufotofu = { workspace = true, features = ["dev"] }
-willow-data-model = { path = "../willow_data_model", features = ["dev"] }
 willow25 = { path = "../willow25", features = ["dev"] }
 
 [lints.clippy]
 large_enum_variant = "allow"
+missing_safety_doc = "allow"
 new_without_default = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 unit_cmp = "allow"
-missing_safety_doc = "allow"
 
 [lints.rust]
 async_fn_in_trait = "allow"

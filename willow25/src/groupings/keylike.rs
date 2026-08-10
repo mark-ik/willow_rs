@@ -1,11 +1,9 @@
-use willow_data_model::prelude as wdm;
-
-use crate::prelude::{MCC, MCL, MPL, Path, SubspaceId};
+use crate::prelude::{Path, SubspaceId};
 
 /// A keylike value is one that can be used to uniquely identify an [Entry](https://willowprotocol.org/specs/data-model/index.html#Entry) within a [namespace](https://willowprotocol.org/specs/data-model/index.html#namespace)-specific [store](https://willowprotocol.org/specs/data-model/index.html#store).
 ///
 /// A [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) and a [path](https://willowprotocol.org/specs/data-model/index.html#entry_path) together uniquely identify an entry in a namespace, because between any two non-equal entries with of equal [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id), [path](https://willowprotocol.org/specs/data-model/index.html#entry_path), and [namespace_id](https://willowprotocol.org/specs/data-model/index.html#entry_namespace_id), one would overwrite the other.
-pub trait Keylike: wdm::Keylike<MCL, MCC, MPL, SubspaceId> {
+pub trait Keylike {
     /// Returns the [subspace_id](https://willowprotocol.org/specs/data-model/index.html#entry_subspace_id) of `self`.
     fn subspace_id(&self) -> &SubspaceId;
 
@@ -13,43 +11,30 @@ pub trait Keylike: wdm::Keylike<MCL, MCC, MPL, SubspaceId> {
     fn path(&self) -> &Path;
 }
 
-impl<T> Keylike for T
-where
-    T: wdm::Keylike<MCL, MCC, MPL, SubspaceId> + ?Sized,
-{
+impl Keylike for (SubspaceId, Path) {
     fn subspace_id(&self) -> &SubspaceId {
-        self.wdm_subspace_id()
-    }
-
-    fn path(&self) -> &Path {
-        self.wdm_path().into()
-    }
-}
-
-impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (SubspaceId, Path) {
-    fn wdm_subspace_id(&self) -> &SubspaceId {
         &self.0
     }
 
-    fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        (&self.1).into()
+    fn path(&self) -> &Path {
+        &self.1
     }
 }
 
-impl wdm::Keylike<MCL, MCC, MPL, SubspaceId> for (Path, SubspaceId) {
-    fn wdm_subspace_id(&self) -> &SubspaceId {
+impl Keylike for (Path, SubspaceId) {
+    fn subspace_id(&self) -> &SubspaceId {
         &self.1
     }
 
-    fn wdm_path(&self) -> &wdm::Path<MCL, MCC, MPL> {
-        (&self.0).into()
+    fn path(&self) -> &Path {
+        &self.0
     }
 }
 
 /// Methods for working with [`Keylikes`](Keylike).
 ///
 /// This trait is automatically implemented by all types implementing [`Keylike`].
-pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
+pub trait KeylikeExt: Keylike {
     /// Returns whether `self` and `other` describe equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are both equal.
     ///
     /// # Examples
@@ -74,7 +59,7 @@ pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
     where
         OtherKey: Keylike,
     {
-        self.wdm_key_eq(other)
+        self.subspace_id() == other.subspace_id() && self.path() == other.path()
     }
 
     /// Returns whether `self` and `other` describe non-equal keys, i.e., whether their [subspace ids](Keylike::subspace_id) and [paths](Keylike::path) are not both equal.
@@ -101,7 +86,7 @@ pub trait KeylikeExt: wdm::KeylikeExt<MCL, MCC, MPL, SubspaceId> {
     where
         OtherKey: Keylike,
     {
-        self.wdm_key_ne(other)
+        self.subspace_id() != other.subspace_id() || self.path() != other.path()
     }
 }
 

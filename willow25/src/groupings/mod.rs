@@ -24,13 +24,16 @@
 //! assert!(entry.is_in(&Range3d::full()));
 //! ```
 
+use core::fmt;
 use core::ops::RangeBounds;
 
-use willow_data_model as wdm;
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
 
 use crate::prelude::*;
 
-pub use wdm::groupings::WillowRange;
+mod willow_range;
+pub use willow_range::*;
 
 mod keylike;
 pub use keylike::*;
@@ -65,7 +68,23 @@ pub type PathRange = WillowRange<Path>;
 /// A [`WillowRange`] of [Timestamps](https://willowprotocol.org/specs/data-model/index.html#Timestamp).
 ///
 /// [Specification](https://willowprotocol.org/specs/grouping-entries/index.html#TimeRange)
-pub type TimeRange = wdm::groupings::TimeRange;
+pub type TimeRange = WillowRange<Timestamp>;
+
+/// An error returned whenever an operation would result in an empty grouping.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
+pub struct EmptyGrouping;
+
+impl fmt::Display for EmptyGrouping {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "An operation would have resulted in an empty grouping of Willow entries."
+        )
+    }
+}
+
+impl core::error::Error for EmptyGrouping {}
 
 /// A grouping of entries.
 ///
@@ -86,10 +105,10 @@ pub trait Grouping: PartialOrd + Sized {
         self > other
     }
 
-    /// Returns a grouping which [includes](Grouping::includes) exactly those values [included](Grouping::includes) by both `self` and `other`.
-    fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping>;
+    /// Returns a grouping which [includes](Grouping::includes) exactly those values [included](Grouping::includes) by both `self` and `other`. If that set would be empty, returns an [`EmptyGrouping`] error instead.
+    fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping>;
 
-    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::includes) in the [intersection](Grouping::intersection) of `self` and `other`.
+    /// Returns `true` iff the given [`Coordinatelike`] value is [included](Grouping::includes) in both `self` and `other`.
     fn includes_in_intersection<Coord>(&self, other: &Self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike + ?Sized,
@@ -98,7 +117,16 @@ pub trait Grouping: PartialOrd + Sized {
     }
 }
 
-impl Grouping for WillowRange<SubspaceId> {
+/// Returns `true` if the outer `Option<S>` includes the inner `Option<S>`, where `None` denotes interest in all subspaces of the namespace.
+pub fn subspace_includes_subspace<S: PartialEq>(outer: Option<&S>, inner: Option<&S>) -> bool {
+    match (outer, inner) {
+        (Some(s1), Some(s2)) => s1 == s2,
+        (Some(_), None) => false,
+        _ => true,
+    }
+}
+
+impl Grouping for SubspaceRange {
     fn includes<Coord>(&self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike + ?Sized,
@@ -106,12 +134,12 @@ impl Grouping for WillowRange<SubspaceId> {
         self.contains(coord.subspace_id())
     }
 
-    fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
+    fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
         self.intersection_willow_range(other)
     }
 }
 
-impl Grouping for WillowRange<Path> {
+impl Grouping for PathRange {
     fn includes<Coord>(&self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike + ?Sized,
@@ -119,12 +147,12 @@ impl Grouping for WillowRange<Path> {
         self.contains(coord.path())
     }
 
-    fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
+    fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
         self.intersection_willow_range(other)
     }
 }
 
-impl Grouping for WillowRange<Timestamp> {
+impl Grouping for TimeRange {
     fn includes<Coord>(&self, coord: &Coord) -> bool
     where
         Coord: Coordinatelike + ?Sized,
@@ -132,7 +160,7 @@ impl Grouping for WillowRange<Timestamp> {
         self.contains(&coord.timestamp())
     }
 
-    fn intersection(&self, other: &Self) -> Result<Self, wdm::prelude::EmptyGrouping> {
+    fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
         self.intersection_willow_range(other)
     }
 }

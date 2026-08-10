@@ -44,7 +44,7 @@ impl From<[u8; PAYLOAD_DIGEST_WIDTH]> for PayloadDigest {
 }
 
 impl PayloadDigest {
-    /// Hashes a bytestring into the corrsponding [`PayloadDigest`].
+    /// Hashes a bytestring into the corresponding [`PayloadDigest`].
     ///
     /// ```
     /// use willow25::prelude::*;

@@ -1,9 +1,9 @@
-//! A [drop format](https://willowprotocol.org/specs/drop-format/index.html#willow_drop_format) for Willow stores.
+//! This module implements the [drop format](https://willowprotocol.org/specs/drop-format/index.html#willow_drop_format), allowing you to export and import the contents of Willow stores.
 
 // POSSIBLE IMPROVEMENT: Re-order the areas in a way which would give the highest probability of an efficiently relatively encoded entries.
 // POSSIBLE IMPROVEMENT: De-duplicate entries from overlapping areas.
 
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use crate::{
     entry::Entrylike,
@@ -52,7 +52,7 @@ where
                 Left(authorised_entry) => {
                     let byte_count = match s
                         .length_of_payload_prefix(
-                            &authorised_entry.namespace_id(),
+                            authorised_entry.namespace_id(),
                             &authorised_entry,
                             Some(authorised_entry.payload_digest().clone()),
                         )
@@ -91,7 +91,7 @@ where
                     let slice_stream_generator = async {
                         match s
                             .get_verifiable_stream(
-                                &authorised_entry.namespace_id(),
+                                authorised_entry.namespace_id(),
                                 &authorised_entry,
                                 Some(digest),
                                 0,

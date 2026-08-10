@@ -107,10 +107,11 @@ impl DropSliceMetadata {
 
     /// Returns the [`SliceStreamingOptions`] used to encode the payload slice described by `self`.
     pub fn streaming_options(&self) -> SliceStreamingOptions {
-        let mut options = SliceStreamingOptions::default();
-        options.k = 64;
-        options.left_skip = self.left_skip;
-        options
+        SliceStreamingOptions {
+            k: 64,
+            left_skip: self.left_skip,
+            ..Default::default()
+        }
     }
 
     /// Returns the number of bytes which are expected to occur in the [64-grouped baseline verifiable stream]() of the payload slice described by `self`.
@@ -169,7 +170,9 @@ fn labels_in_drop_slice(
     // right side is... ? (Local depth - last_chunk.count_ones()).saturating_sub(right_skip);
     // What is local depth? We can calculate it iteratively if we have to, but it feels there should be a neater way.
 
-    let left_labels = first_chunk.count_ones().saturating_sub(left_skip as u32);
+    let left_labels = first_chunk
+        .count_ones()
+        .saturating_sub(u32::from(left_skip));
 
     let mut local_depth_at_right_edge = 0;
 
@@ -197,9 +200,9 @@ fn labels_in_drop_slice(
     }
 
     let right_labels =
-        (local_depth_at_right_edge - last_chunk.count_ones()).saturating_sub(right_skip as u32);
+        (local_depth_at_right_edge - last_chunk.count_ones()).saturating_sub(u32::from(right_skip));
 
-    (left_labels + right_labels) as u64
+    u64::from(left_labels + right_labels)
 }
 
 #[test]

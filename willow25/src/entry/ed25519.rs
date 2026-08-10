@@ -16,7 +16,7 @@ use order_theory::{
 
 /// Either a proper Verifying Key, or just an array of bytes if those bytes do not properly decode to a curve point.
 ///
-/// Willow25 allows arbitrary byte arrays to be used as namespce ids and subspace ids, yet we want to verify signatures with them. This type is the compromise: upon creation, it checks whether the bytes decode to a proper verifying key. If so, it is stored in the `Key` variant of this enum, and can be used for signature verification. Otherwise, the `Dummy` variant stores the raw bytes, and always fails signature verification.
+/// Willow25 allows arbitrary byte arrays to be used as namespace ids and subspace ids, yet we want to verify signatures with them. This type is the compromise: upon creation, it checks whether the bytes decode to a proper verifying key. If so, it is stored in the `Key` variant of this enum, and can be used for signature verification. Otherwise, the `Dummy` variant stores the raw bytes, and always fails signature verification.
 #[derive(Clone, Debug)]
 pub(crate) enum VerifyingKeyOrDummy {
     Key(VerifyingKey),
