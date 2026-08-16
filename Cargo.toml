@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 
-members = ["fuzz", "willow_transfer_protocol", "willow25", "willow25_macros"]
+members = ["fuzz", "willow25", "willow25_macros"]
 
 [workspace.dependencies]
 bon = { version = "3.9.1", default-features = false }
