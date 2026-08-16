@@ -1,3 +1,8 @@
+# 0.7.1
+
+Implement `Encodable`, `Decodable`, and `DecodableCanonnic` for
+`willow25::paths::path_extends_path::CodecPathExtendsPath`.
+
 # 0.7.0
 
 Deprecate the `willow_data_model` and `meadowcap` crates, and implement willow25
@@ -12,7 +17,8 @@ Additionally, enable the `alloc` feature of `ufotofu`.
 
 # 0.6.0-alpha.4
 
-Update `bab_rs` dependency to `0.8.1`, with corresponding bug fix to entry deletion for `PersistentStore`.
+Update `bab_rs` dependency to `0.8.1`, with corresponding bug fix to entry
+deletion for `PersistentStore`.
 
 # 0.6.0-alpha.3
 

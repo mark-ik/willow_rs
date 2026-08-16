@@ -601,4 +601,48 @@ pub mod path_extends_path {
             Ok(Self(decode_path_extends_path_canonic(rel, producer).await?))
         }
     }
+
+    /// Implements [encode_path](https://willowprotocol.org/specs/encodings/index.html#encode_path).
+    impl Encodable for CodecPathExtendsPath {
+        async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+        where
+            C: BulkConsumer<Item = u8> + ?Sized,
+        {
+            encode_from_iterator_of_components(
+                consumer,
+                self.0.total_length() as u64,
+                self.0.component_count() as u64,
+                self.0.components(),
+            )
+            .await
+        }
+    }
+
+    /// Implements [EncodePath](https://willowprotocol.org/specs/encodings/index.html#EncodePath).
+    impl Decodable for CodecPathExtendsPath {
+        type ErrorReason = Blame;
+
+        async fn decode<P>(
+            producer: &mut P,
+        ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+        where
+            P: BulkProducer<Item = u8> + ?Sized,
+        {
+            decode_maybe_canonic::<false, _>(producer).await.map(CodecPathExtendsPath)
+        }
+    }
+
+    /// Implements [encode_path](https://willowprotocol.org/specs/encodings/index.html#encode_path).
+    impl DecodableCanonic for CodecPathExtendsPath {
+        type ErrorCanonic = Blame;
+
+        async fn decode_canonic<P>(
+            producer: &mut P,
+        ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+        where
+            P: BulkProducer<Item = u8> + ?Sized,
+        {
+            decode_maybe_canonic::<true, _>(producer).await.map(CodecPathExtendsPath)
+        }
+    }
 }

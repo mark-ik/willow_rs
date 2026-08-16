@@ -1596,6 +1596,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "willow_transfer_protocol"
+version = "0.0.1"
+dependencies = [
+ "arbitrary",
+ "bab_rs",
+ "compact_u64",
+ "frugal_async",
+ "pollster",
+ "rand",
+ "signature",
+ "ufotofu",
+ "willow25",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
