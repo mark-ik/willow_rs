@@ -1410,9 +1410,9 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "ufotofu"
-version = "0.12.5"
+version = "0.12.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4665e174eab437816a325837072726d9a0cc90efac96a5d1718b3e55a0bedf78"
+checksum = "94d3ee9267dd89d52413fcc72d76edd4b29465296b926f429dc7ad9744c9ea92"
 dependencies = [
  "arbitrary",
  "derive_builder",
@@ -1421,6 +1421,7 @@ dependencies = [
  "frugal_async",
  "libfuzzer-sys",
  "ufotofu_macros",
+ "unwrap-infallible",
 ]
 
 [[package]]
@@ -1452,6 +1453,12 @@ name = "unicode-xid"
 version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ebc1c04c71510c7f702b52b7c350734c9ff1295c464a03335b00bb84fc54f853"
+
+[[package]]
+name = "unwrap-infallible"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e497bb1f828cc9fb236722c2eaa100dcf201563f38f4da6252357a59037adf31"
 
 [[package]]
 name = "varint-rs"
@@ -1544,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "willow25"
-version = "0.7.0"
+version = "0.7.2"
 dependencies = [
  "anyhash",
  "arbitrary",
@@ -1569,6 +1576,7 @@ dependencies = [
  "rand_core",
  "signature",
  "ufotofu",
+ "unwrap-infallible",
  "willow25-macros",
 ]
 
@@ -1591,21 +1599,6 @@ dependencies = [
  "libfuzzer-sys",
  "order_theory",
  "pollster",
- "ufotofu",
- "willow25",
-]
-
-[[package]]
-name = "willow_transfer_protocol"
-version = "0.0.1"
-dependencies = [
- "arbitrary",
- "bab_rs",
- "compact_u64",
- "frugal_async",
- "pollster",
- "rand",
- "signature",
  "ufotofu",
  "willow25",
 ]

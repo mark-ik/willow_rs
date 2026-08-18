@@ -197,6 +197,7 @@ macro_rules! path {
     };
 }
 
+use unwrap_infallible::UnwrapInfallible;
 /// This is an implementation detail of a macro. Scoping things is a bit awkward in the world of macros sometimes. Please just pretend you never saw this, okay?
 #[doc(hidden)]
 pub use willow25_macros::component_internal;
@@ -257,3 +258,7 @@ pub const MPL: usize = 4096;
 pub(crate) fn is_bitflagged(byte: u8, index: usize) -> bool {
     byte & (1u8 << (7 - index)) != 0u8
 }
+
+// pub(crate) fn map_err_infallible<T, E>(res: Result<T, core::convert::Infallible>) -> Result<T, E> {
+//     Ok(res.unwrap_infallible())
+// }

@@ -115,7 +115,7 @@ where
             let namespace_id = if namespace_is_encoded {
                 NamespaceId::decode(&mut bytes)
                     .await
-                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?
+                    .map_err(|err| err.map_other_infallible())?
             } else {
                 entry_state.namespace_id().clone()
             };
@@ -123,7 +123,7 @@ where
             let subspace_id = if subspace_is_encoded {
                 SubspaceId::decode(&mut bytes)
                     .await
-                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?
+                    .map_err(|err| err.map_other_infallible())?
             } else {
                 entry_state.subspace_id().clone()
             };
@@ -132,15 +132,15 @@ where
 
             let timestamp = cu64_decode(header, 2, 4, &mut bytes)
                 .await
-                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                .map_err(|err| err.map_other_infallible())?;
 
             let payload_length = cu64_decode_standalone(&mut bytes)
                 .await
-                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                .map_err(|err| err.map_other_infallible())?;
 
             let payload_digest = PayloadDigest::decode(&mut bytes)
                 .await
-                .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                .map_err(|err| err.map_other_infallible())?;
 
             let entry = Entry::builder()
                 .namespace_id(namespace_id)
@@ -183,7 +183,7 @@ where
             0b0000_0010 => {
                 let prefix_chunks = cu64_decode_standalone(&mut bytes)
                     .await
-                    .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                    .map_err(|err| err.map_other_infallible())?;
                 (prefix_chunks, 0, false)
             }
 
@@ -207,11 +207,11 @@ where
 
                         self.chunk_offset += cu64_decode(slice_header, 3, 1, &mut bytes)
                             .await
-                            .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                            .map_err(|err| err.map_other_infallible())?;
 
                         let chunk_count = cu64_decode(slice_header, 4, 4, &mut bytes)
                             .await
-                            .map_err(|err| err.map_other(|_infallbile| unreachable!()))?;
+                            .map_err(|err| err.map_other_infallible())?;
 
                         let left_skip =
                             optimal_left_skip(chunk_count, prior_end, self.chunk_offset);
@@ -222,6 +222,7 @@ where
                     _ => return Err(DecodeError::UnexpectedEndOfInput(())),
                 }
             }
+            // Because we masked the match expression down to only four branches.
             _ => unreachable!(),
         };
 

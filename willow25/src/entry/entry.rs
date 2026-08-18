@@ -274,23 +274,23 @@ impl Decodable for Entry {
             namespace_id: producer
                 .produce_decoded_canonic()
                 .await
-                .map_err(|err| err.map_other(Into::into))?,
+                .map_err(|err| err.map_other_infallible())?,
             subspace_id: producer
                 .produce_decoded_canonic()
                 .await
-                .map_err(|err| err.map_other(Into::into))?,
+                .map_err(|err| err.map_other_infallible())?,
             path: producer.produce_decoded().await?,
             timestamp: cu64_decode_standalone(producer)
                 .await
-                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .map_err(|err| err.map_other_infallible())?
                 .into(),
             payload_length: cu64_decode_standalone(producer)
                 .await
-                .map_err(|err| err.map_other(|_| unreachable!()))?,
+                .map_err(|err| err.map_other_infallible())?,
             payload_digest: producer
                 .produce_decoded_canonic()
                 .await
-                .map_err(|err| err.map_other(Into::into))?,
+                .map_err(|err| err.map_other_infallible())?,
         })
     }
 }
@@ -318,11 +318,11 @@ impl DecodableCanonic for Entry {
             path: producer.produce_decoded_canonic().await?,
             timestamp: cu64_decode_canonic_standalone(producer)
                 .await
-                .map_err(|err| err.map_other(|_| unreachable!()))?
+                .map_err(|err| err.map_other(|_not_minimal| Blame::TheirFault))?
                 .into(),
             payload_length: cu64_decode_canonic_standalone(producer)
                 .await
-                .map_err(|err| err.map_other(|_| unreachable!()))?,
+                .map_err(|err| err.map_other(|_not_minimal| Blame::TheirFault))?,
             payload_digest: producer
                 .produce_decoded_canonic()
                 .await

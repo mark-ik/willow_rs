@@ -1,3 +1,7 @@
+# 0.7.2
+
+Fix panics in some canonic decoding functions.
+
 # 0.7.1
 
 Implement `Encodable`, `Decodable`, and `DecodableCanonnic` for

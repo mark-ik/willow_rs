@@ -14,7 +14,7 @@ use bab_rs::{
     generic::storage::{
         backend_memory::{InMemoryBackend, KeyState},
         single_slice_store::SliceStreamResumptionInfo,
-        storage_backend::WriteToConsumerError,
+        storage_backend::{OperationsError, WriteToConsumerError},
         units::*,
         verifiable_streaming::{
             EmitSliceStreamError, IngestSliceStreamError, SliceStreamingOptions,
@@ -25,6 +25,7 @@ use bab_rs::{
 use frugal_async::RwLock;
 use std::{collections::BTreeMap, rc::Rc};
 use ufotofu::prelude::*;
+use unwrap_infallible::UnwrapInfallible;
 
 /// All the data in a key ([`Keylike`]), but in owned form.
 ///
@@ -291,7 +292,7 @@ impl Store for MemoryStore {
                     &owned_key,
                 )
                 .await
-                .map_err(|_infallible| unreachable!())?;
+                .unwrap_infallible();
 
                 Ok(removed_from_subspace_store)
             }
@@ -464,20 +465,24 @@ impl Store for MemoryStore {
                         .into_authorised_entry_unchecked()
                 };
 
-                // Here we diverge from `get_entry`, to write the payload into `c`.
-                let bytecount = found
+                // Here we diverge from the implementation of `get_entry`, to write the payload into `c`.
+                match found
                     .payload
                     .get_data(c, payload_slice_start, payload_slice_length)
                     .await
-                    .map_err(|err| match err {
-                        WriteToConsumerError::StorageError(_infallible) => unreachable!(),
-                        WriteToConsumerError::ConsumerError(err) => {
-                            StoreOrConsumerError::ConsumerError(err)
-                        }
-                    })?;
-                // Guess that was a rather short divergence.
-
-                Ok(Some((authed, bytecount)))
+                {
+                    Ok(bytecount) => Ok(Some((authed, bytecount))),
+                    Err(WriteToConsumerError::StorageError(OperationsError::StorageDeleted)) => {
+                        Ok(Some((authed, 0)))
+                    }
+                    Err(WriteToConsumerError::StorageError(OperationsError::Internal {
+                        err,
+                        ..
+                    })) => match err {},
+                    Err(WriteToConsumerError::ConsumerError(err)) => {
+                        Err(StoreOrConsumerError::ConsumerError(err))
+                    }
+                }
             }
         }
     }
@@ -608,19 +613,19 @@ impl Store for MemoryStore {
                     return Err(GetPayloadSliceError::NoSuchEntry);
                 }
 
-                let amount_written =
-                    found
-                        .payload
-                        .get_data(c, start, length)
-                        .await
-                        .map_err(|err| match err {
-                            WriteToConsumerError::ConsumerError(err) => {
-                                GetPayloadSliceError::ConsumerError(err)
-                            }
-                            WriteToConsumerError::StorageError(_infallible) => unreachable!(),
-                        })?;
-
-                Ok(amount_written)
+                match found.payload.get_data(c, start, length).await {
+                    Ok(amount_written) => Ok(amount_written),
+                    Err(WriteToConsumerError::StorageError(OperationsError::StorageDeleted)) => {
+                        Ok(0)
+                    }
+                    Err(WriteToConsumerError::StorageError(OperationsError::Internal {
+                        err,
+                        ..
+                    })) => match err {},
+                    Err(WriteToConsumerError::ConsumerError(err)) => {
+                        Err(GetPayloadSliceError::ConsumerError(err))
+                    }
+                }
             }
         }
     }
@@ -659,11 +664,14 @@ impl PayloadPrefixStore for MemoryStore {
                             AppendToPayloadPrefixError::UnexpectedEndOfStream
                         }
                         IngestSliceStreamError::StorageBackendError {
-                            storage_error: _infallible,
+                            storage_error: ops_error,
                             ..
-                        } => {
-                            unreachable!()
-                        }
+                        } => match ops_error {
+                            OperationsError::StorageDeleted => {
+                                AppendToPayloadPrefixError::VerificationError
+                            }
+                            OperationsError::Internal { err, .. } => match err {},
+                        },
                         IngestSliceStreamError::VerificationError { .. } => {
                             AppendToPayloadPrefixError::VerificationError
                         }
@@ -764,18 +772,23 @@ impl PayloadPrefixStore for MemoryStore {
                     return Err(GetVerifiableStreamError::NoSuchEntry);
                 }
 
-                let bytecount = found
+                match found
                     .payload
                     .get_verifiable_stream(c, start, length, stream_options)
                     .await
-                    .map_err(|err| match err {
-                        EmitSliceStreamError::ConsumerError(err) => {
-                            GetVerifiableStreamError::ConsumerError(err)
-                        }
-                        EmitSliceStreamError::StorageBackendError(_infallible) => unreachable!(),
-                    })?;
-
-                Ok(bytecount)
+                {
+                    Ok(bytecount) => Ok(bytecount),
+                    Err(EmitSliceStreamError::StorageBackendError(
+                        OperationsError::StorageDeleted,
+                    )) => Ok(0),
+                    Err(EmitSliceStreamError::StorageBackendError(OperationsError::Internal {
+                        err,
+                        ..
+                    })) => match err {},
+                    Err(EmitSliceStreamError::ConsumerError(err)) => {
+                        Err(GetVerifiableStreamError::ConsumerError(err))
+                    }
+                }
             }
         }
     }

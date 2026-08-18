@@ -106,7 +106,7 @@ where
                                 Ok(())
                             },
                             Err(err) => match err {
-                                GetVerifiableStreamError::ConsumerError(_) => unreachable!("sender is infallible"),
+                                GetVerifiableStreamError::ConsumerError(infallible) => match infallible {},
                                 GetVerifiableStreamError::StoreError(err) => {
                                     Err(ExportDropError::StoreError(err))
                                 }

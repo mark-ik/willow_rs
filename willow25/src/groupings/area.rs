@@ -707,3 +707,45 @@ pub fn arbitrary_area_in_area<'a>(
         times,
     })
 }
+
+/// This is a simple, "inofficial" encoding not on the encodings spec page.
+///
+/// - First byte is a header of bitflags:
+///     - most significant bit: `1` iff the subspace is `any`.
+///     - second-most significant bit: `1` iff the timestamp range is open.
+///     - remaining six bits: arbitrary.
+/// - encoding of the subspace id, or empty string if the subspace is `any`
+/// - encoding of the path
+/// - encoding of the start of the timestamp range: first an 8-bit [compact u64 tag](https://willowprotocol.org/specs/encodings/index.html#c64_tag), then the [corresponding compact u64 encoding](https://willowprotocol.org/specs/encodings/index.html#c64_corresponding)
+/// - encoding of the end of the timestamp range (first an 8-bit [compact u64 tag](https://willowprotocol.org/specs/encodings/index.html#c64_tag), then the [corresponding compact u64 encoding](https://willowprotocol.org/specs/encodings/index.html#c64_corresponding)), or empty string if the timestamp range is open
+impl Encodable for Area {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        let mut header = 0u8;
+
+        if self.subspace().is_none() {
+            header |= 0b1000_0000;
+        }
+        if self.times().is_open() {
+            header |= 0b0100_0000;
+        }
+
+        consumer.consume_item(header).await?;
+
+        if let Some(id) = self.subspace() {
+            consumer.consume_encoded(id).await?;
+        }
+
+        consumer.consume_encoded(self.path()).await?;
+
+        cu64_encode_standalone(u64::from(*self.times().start()), consumer).await?;
+
+        if let Some(end) = self.times().end() {
+            cu64_encode_standalone(u64::from(*end), consumer).await?;
+        }
+
+        Ok(())
+    }
+}

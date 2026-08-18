@@ -1,6 +1,6 @@
 [package]
 name = "willow25"
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 description = "A ready-to-use implementation of the Willow specifications."
 homepage = "https://willowprotocol.org/rust/"
@@ -28,6 +28,7 @@ pollster = "0.4.0"
 rand_core = "0.6.4"
 signature = "2.2.0"
 ufotofu = { workspace = true }
+unwrap-infallible = "1.0.0"
 willow25-macros = { path = "../willow25_macros", version = "0.1.0" }
 
 # Dependencies when enabling the `dev` feature:
