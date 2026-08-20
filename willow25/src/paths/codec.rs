@@ -608,13 +608,7 @@ pub mod path_extends_path {
         where
             C: BulkConsumer<Item = u8> + ?Sized,
         {
-            encode_from_iterator_of_components(
-                consumer,
-                self.0.total_length() as u64,
-                self.0.component_count() as u64,
-                self.0.components(),
-            )
-            .await
+            self.0.encode(consumer).await
         }
     }
 
@@ -628,7 +622,9 @@ pub mod path_extends_path {
         where
             P: BulkProducer<Item = u8> + ?Sized,
         {
-            decode_maybe_canonic::<false, _>(producer).await.map(CodecPathExtendsPath)
+            decode_maybe_canonic::<false, _>(producer)
+                .await
+                .map(CodecPathExtendsPath)
         }
     }
 
@@ -642,7 +638,9 @@ pub mod path_extends_path {
         where
             P: BulkProducer<Item = u8> + ?Sized,
         {
-            decode_maybe_canonic::<true, _>(producer).await.map(CodecPathExtendsPath)
+            decode_maybe_canonic::<true, _>(producer)
+                .await
+                .map(CodecPathExtendsPath)
         }
     }
 }

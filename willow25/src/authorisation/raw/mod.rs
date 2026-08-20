@@ -112,18 +112,22 @@ impl Genesis {
     /// Returns whether this genesis is valid.
     pub fn is_valid(&self) -> bool {
         match self {
-            Genesis::Communal(_) => true,
+            Genesis::Communal(CommunalGenesis { namespace_key, .. }) => namespace_key.is_communal(),
             Genesis::Owned(OwnedGenesis {
                 access_mode,
                 namespace_key,
                 user_key,
                 initial_authorisation,
             }) => {
-                let data_to_sign = owned_genesis_data_to_sign(*access_mode, user_key);
+                if namespace_key.is_communal() {
+                    false
+                } else {
+                    let data_to_sign = owned_genesis_data_to_sign(*access_mode, user_key);
 
-                namespace_key
-                    .verify(&data_to_sign[..], initial_authorisation)
-                    .is_ok()
+                    namespace_key
+                        .verify(&data_to_sign[..], initial_authorisation)
+                        .is_ok()
+                }
             }
         }
     }
