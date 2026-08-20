@@ -1,3 +1,9 @@
+# 0.7.3
+
+Fix missing meadowcap validity checks: communal capabilities now verify that
+their granted namespace is communal, owned capabilities now verify that their
+granted namespace is owned.
+
 # 0.7.2
 
 Fix panics in some canonic decoding functions.
