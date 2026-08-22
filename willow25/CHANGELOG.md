@@ -1,3 +1,8 @@
+# 0.7.5
+
+Fix `PrivateAreaContext::arbitrary`, it now does not produce values that would
+result in an `AreaNotAlmostIncludedError`.
+
 # 0.7.4
 
 Improve the `Arbitrary` impls on types containing (or themselves being)

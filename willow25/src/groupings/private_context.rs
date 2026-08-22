@@ -143,12 +143,25 @@ impl PrivateInterest {
 
 /// The immutable [`PrivateAreaContext`](https://willowprotocol.org/specs/encodings/index.html#PrivateAreaContext) necessary to privately encode an [`Area`] relative to another [`Area`] which [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) it.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Hash, Debug)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PrivateAreaContext {
     /// The [`PrivateInterest`] to be kept private.
     private: PrivateInterest,
     /// The [almost including](https://willowprotocol.org/specs/encodings/index.html#almost_include) Area relative to which we encode.
     rel: Area,
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for PrivateAreaContext {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let private: PrivateInterest = Arbitrary::arbitrary(u)?;
+        let rel: Area = Arbitrary::arbitrary(u)?;
+
+        if private.almost_includes_area(&rel) {
+            Ok(PrivateAreaContext { private, rel })
+        } else {
+            Err(arbitrary::Error::IncorrectFormat)
+        }
+    }
 }
 
 /// An error arising from trying to construct an invalid [`PrivateAreaContext`].
