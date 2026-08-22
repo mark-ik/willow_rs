@@ -3,12 +3,15 @@
 //! In particular, this module allows working with capabilities that are not guaranteed to be [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
 
 use alloc::{boxed::Box, vec, vec::Vec};
+#[cfg(feature = "dev")]
 use ed25519_dalek::{SecretKey, SigningKey};
 
 use core::hash::Hash;
 
 use derive_more::{Display, Error};
-use signature::{Signer, Verifier};
+#[cfg(feature = "dev")]
+use signature::Signer;
+use signature::Verifier;
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
