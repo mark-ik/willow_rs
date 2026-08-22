@@ -1,3 +1,8 @@
+# 0.7.4
+
+Improve the `Arbitrary` impls on types containing (or themselves being)
+`ReadCapability` or `WriteCapability`; they now construct valid capabilities.
+
 # 0.7.3
 
 Fix missing meadowcap validity checks: communal capabilities now verify that
