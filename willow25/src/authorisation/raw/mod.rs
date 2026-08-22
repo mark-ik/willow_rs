@@ -3,11 +3,12 @@
 //! In particular, this module allows working with capabilities that are not guaranteed to be [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid).
 
 use alloc::{boxed::Box, vec, vec::Vec};
+use ed25519_dalek::{SecretKey, SigningKey};
 
 use core::hash::Hash;
 
 use derive_more::{Display, Error};
-use signature::Verifier;
+use signature::{Signer, Verifier};
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
@@ -45,9 +46,36 @@ pub struct CommunalGenesis {
     pub user_key: SubspaceId,
 }
 
+impl CommunalGenesis {
+    #[cfg(feature = "dev")]
+    pub(crate) fn arbitrary_with_receiver<'a>(
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<(Self, SigningKey)> {
+        let sk: SecretKey = Arbitrary::arbitrary(u)?;
+        let signing_key = SigningKey::from_bytes(&sk);
+
+        let access_mode: AccessMode = Arbitrary::arbitrary(u)?;
+        let namespace_key: NamespaceId = Arbitrary::arbitrary(u)?;
+
+        if namespace_key.is_owned() {
+            return Err(arbitrary::Error::IncorrectFormat);
+        }
+
+        let user_key = SubspaceId::from_bytes(signing_key.verifying_key().as_bytes());
+
+        Ok((
+            Self {
+                access_mode,
+                namespace_key,
+                user_key,
+            },
+            signing_key,
+        ))
+    }
+}
+
 /// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
 #[derive(Clone, PartialEq, Eq, Debug)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct OwnedGenesis {
     /// The [access_mode](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_access_mode) of the capability.
     pub access_mode: AccessMode,
@@ -57,6 +85,48 @@ pub struct OwnedGenesis {
     pub user_key: SubspaceId,
     /// The [initial_authorisation](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_initial_authorisation) of the capability.
     pub initial_authorisation: NamespaceSignature,
+}
+
+impl OwnedGenesis {
+    #[cfg(feature = "dev")]
+    pub(crate) fn arbitrary_with_receiver<'a>(
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<(Self, SigningKey)> {
+        let sk_ns: SecretKey = Arbitrary::arbitrary(u)?;
+        let signing_key_ns = SigningKey::from_bytes(&sk_ns);
+        let sk_ss: SecretKey = Arbitrary::arbitrary(u)?;
+        let signing_key_ss = SigningKey::from_bytes(&sk_ss);
+
+        let access_mode: AccessMode = Arbitrary::arbitrary(u)?;
+        let namespace_key = NamespaceId::from_bytes(signing_key_ns.verifying_key().as_bytes());
+
+        if namespace_key.is_communal() {
+            return Err(arbitrary::Error::IncorrectFormat);
+        }
+
+        let user_key = SubspaceId::from_bytes(signing_key_ss.verifying_key().as_bytes());
+
+        let initial_authorisation_text_to_sign = owned_genesis_data_to_sign(access_mode, &user_key);
+
+        let signature = signing_key_ns.sign(&initial_authorisation_text_to_sign);
+
+        Ok((
+            Self {
+                access_mode,
+                namespace_key,
+                user_key,
+                initial_authorisation: NamespaceSignature::from(signature),
+            },
+            signing_key_ss,
+        ))
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for OwnedGenesis {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        OwnedGenesis::arbitrary_with_receiver(u).map(|(val, _sk)| val)
+    }
 }
 
 /// The information in a capability except for its delegations.
@@ -69,6 +139,23 @@ pub enum Genesis {
     Communal(CommunalGenesis),
     /// All non-[delegation](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations) information of a [communal capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability).
     Owned(OwnedGenesis),
+}
+
+impl Genesis {
+    #[cfg(feature = "dev")]
+    pub(crate) fn arbitrary_with_receiver<'a>(
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<(Self, SigningKey)> {
+        let generate_communal: bool = Arbitrary::arbitrary(u)?;
+
+        if generate_communal {
+            CommunalGenesis::arbitrary_with_receiver(u)
+                .map(|(communal_genesis, sk)| (Genesis::Communal(communal_genesis), sk))
+        } else {
+            OwnedGenesis::arbitrary_with_receiver(u)
+                .map(|(owned_genesis, sk)| (Genesis::Owned(owned_genesis), sk))
+        }
+    }
 }
 
 impl Genesis {
@@ -143,21 +230,15 @@ impl Genesis {
 pub(crate) fn owned_genesis_data_to_sign(
     access_mode: AccessMode,
     user_key: &SubspaceId,
-) -> Box<[u8]>
-where
-    SubspaceId: EncodableKnownLength,
-{
-    let mut data_to_sign = vec![0; 1 + user_key.len_of_encoding()];
-    data_to_sign[0] = if access_mode == AccessMode::Read {
-        2
-    } else {
-        3
-    };
+) -> Box<[u8]> {
+    let mut data_to_sign = vec![0; 1 + SUBSPACE_ID_WIDTH];
 
-    pollster::block_on(async {
-        user_key.encode(&mut (&mut data_to_sign[1..]).into_consumer()).await
-                        .expect("`user_key.len_of_encoding()` should have been accurate, so the slice should have been sufficiently large");
-    });
+    match access_mode {
+        AccessMode::Read => data_to_sign[0] = 2,
+        AccessMode::Write => data_to_sign[0] = 3,
+    }
+
+    (&mut data_to_sign[1..]).copy_from_slice(user_key.as_bytes());
 
     data_to_sign.into_boxed_slice()
 }

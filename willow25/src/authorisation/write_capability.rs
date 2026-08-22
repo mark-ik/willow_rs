@@ -3,9 +3,13 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+#[cfg(feature = "dev")]
+use ed25519_dalek::{SecretKey, SigningKey};
 use signature::{Keypair, Signer};
 use ufotofu::codec_prelude::*;
 
+#[cfg(feature = "dev")]
+use crate::authorisation::raw::RawCapability;
 use crate::{
     authorisation::raw::{
         AccessMode, Delegation, Genesis, InvalidCapability, PossiblyValidWriteCapability,
@@ -598,13 +602,45 @@ impl DecodableCanonic for WriteCapability {
 #[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for WriteCapability {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let inner_cap: PossiblyValidWriteCapability = Arbitrary::arbitrary(u)?;
+        let (genesis, first_receiver) = Genesis::arbitrary_with_receiver(u)?;
 
-        if inner_cap.is_valid() {
-            Ok(Self { inner: inner_cap })
-        } else {
-            Err(arbitrary::Error::IncorrectFormat)
+        if genesis.access_mode() == AccessMode::Read {
+            return Err(arbitrary::Error::IncorrectFormat);
         }
+
+        let delegation_count: u16 = Arbitrary::arbitrary(u)?;
+        let delegation_count = (delegation_count % 260) as usize;
+
+        let mut cap = WriteCapability {
+            inner: PossiblyValidWriteCapability {
+                inner: RawCapability {
+                    genesis,
+                    delegations: vec![],
+                },
+            },
+        };
+
+        debug_assert!(cap.inner.is_valid());
+
+        let mut signing_key = first_receiver;
+
+        for _ in 0..delegation_count {
+            let sk: SecretKey = Arbitrary::arbitrary(u)?;
+            let new_signing_key = SigningKey::from_bytes(&sk);
+
+            let area = arbitrary_area_in_area(&cap.granted_area(), u)?;
+
+            cap.try_delegate(
+                &SubspaceSecret::from(signing_key.clone()),
+                area,
+                SubspaceId::from_bytes(new_signing_key.verifying_key().as_bytes()),
+            )
+            .map_err(|_| arbitrary::Error::IncorrectFormat)?;
+
+            signing_key = new_signing_key;
+        }
+
+        Ok(cap)
     }
 }
 
