@@ -1,3 +1,12 @@
+# 0.7.6
+
+Update the `Encodable` implementation of `Area`, and add decoding and the
+canonic codec.
+
+Change the `Arbitrary` implementation of `Path` to generate the greatest path
+more often (and even if the fuzzer does not create sufficiently long inputs to
+generate it through normal means).
+
 # 0.7.5
 
 Fix `PrivateAreaContext::arbitrary`, it now does not produce values that would

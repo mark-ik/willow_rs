@@ -49,6 +49,13 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "groupings_area_codec"
+path = "fuzz_targets/groupings/area_codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "groupings_area_codec_relative"
 path = "fuzz_targets/groupings/area_codec_relative.rs"
 test = false

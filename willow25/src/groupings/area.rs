@@ -708,16 +708,7 @@ pub fn arbitrary_area_in_area<'a>(
     })
 }
 
-/// This is a simple, "inofficial" encoding not on the encodings spec page.
-///
-/// - First byte is a header of bitflags:
-///     - most significant bit: `1` iff the subspace is `any`.
-///     - second-most significant bit: `1` iff the timestamp range is open.
-///     - remaining six bits: arbitrary.
-/// - encoding of the subspace id, or empty string if the subspace is `any`
-/// - encoding of the path
-/// - encoding of the start of the timestamp range: first an 8-bit [compact u64 tag](https://willowprotocol.org/specs/encodings/index.html#c64_tag), then the [corresponding compact u64 encoding](https://willowprotocol.org/specs/encodings/index.html#c64_corresponding)
-/// - encoding of the end of the timestamp range (first an 8-bit [compact u64 tag](https://willowprotocol.org/specs/encodings/index.html#c64_tag), then the [corresponding compact u64 encoding](https://willowprotocol.org/specs/encodings/index.html#c64_corresponding)), or empty string if the timestamp range is open
+/// Implements [encode_area](https://willowprotocol.org/specs/encodings/index.html#encode_area).
 impl Encodable for Area {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
     where
@@ -743,9 +734,166 @@ impl Encodable for Area {
         cu64_encode_standalone(u64::from(*self.times().start()), consumer).await?;
 
         if let Some(end) = self.times().end() {
-            cu64_encode_standalone(u64::from(*end), consumer).await?;
+            cu64_encode_standalone(
+                u64::from(*end) - (1 + u64::from(*self.times().start())),
+                consumer,
+            )
+            .await?;
         }
 
         Ok(())
+    }
+}
+
+/// Implements [encode_area](https://willowprotocol.org/specs/encodings/index.html#encode_area).
+impl EncodableKnownLength for Area {
+    fn len_of_encoding(&self) -> usize {
+        let subspace_len = match self.subspace() {
+            Some(id) => id.len_of_encoding(),
+            None => 0,
+        };
+
+        let time_end_len = match self.times().end() {
+            Some(end) => {
+                1 + cu64_len_of_encoding(
+                    8,
+                    u64::from(*end) - (1 + u64::from(*self.times().start())),
+                )
+            }
+            None => 0,
+        };
+
+        1 + subspace_len
+            + self.path().len_of_encoding()
+            + 1
+            + cu64_len_of_encoding(8, u64::from(*self.times().start()))
+            + time_end_len
+    }
+}
+
+/// Implements [EncodeArea](https://willowprotocol.org/specs/encodings/index.html#EncodeArea).
+impl Decodable for Area {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        // Decode subspace?
+        let is_subspace_encoded = !is_bitflagged(header, 0);
+
+        // Decode end value of times?
+        let is_times_end_open = is_bitflagged(header, 1);
+
+        let subspace: Option<SubspaceId> = if is_subspace_encoded {
+            Some(
+                producer
+                    .produce_decoded()
+                    .await
+                    .map_err(|err| err.map_other_infallible())?,
+            )
+        } else {
+            None
+        };
+
+        let path: Path = producer.produce_decoded().await?;
+
+        let times_start = cu64_decode_standalone(producer)
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        let times_end: Option<u64> = if is_times_end_open {
+            None
+        } else {
+            let raw_end: u64 = cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other_infallible())?;
+
+            Some(
+                times_start
+                    .checked_add(1)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?
+                    .checked_add(raw_end)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            )
+        };
+
+        Ok(Self {
+            subspace,
+            path,
+            times: TimeRange::try_new(Timestamp::from(times_start), times_end.map(Timestamp::from))
+                .expect("decoding ensures range is nonempty"),
+        })
+    }
+}
+
+/// Implements [encode_area](https://willowprotocol.org/specs/encodings/index.html#encode_area).
+impl DecodableCanonic for Area {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        // Decode subspace?
+        let is_subspace_encoded = !is_bitflagged(header, 0);
+
+        // Decode end value of times?
+        let is_times_end_open = is_bitflagged(header, 1);
+
+        if header & 0b0011_1111 != 0 {
+            // Not canonic!
+            return Err(DecodeError::Other(Blame::TheirFault));
+        }
+
+        let subspace: Option<SubspaceId> = if is_subspace_encoded {
+            Some(
+                producer
+                    .produce_decoded_canonic()
+                    .await
+                    .map_err(|err| err.map_other_infallible())?,
+            )
+        } else {
+            None
+        };
+
+        let path: Path = producer.produce_decoded_canonic().await?;
+
+        let times_start: u64 = cu64_decode_canonic_standalone(producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let times_end: Option<u64> = if is_times_end_open {
+            None
+        } else {
+            let raw_end: u64 = cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+            Some(
+                times_start
+                    .checked_add(1)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?
+                    .checked_add(raw_end)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            )
+        };
+
+        Ok(Self {
+            subspace,
+            path,
+            times: TimeRange::try_new(Timestamp::from(times_start), times_end.map(Timestamp::from))
+                .expect("decoding ensures range is nonempty"),
+        })
     }
 }

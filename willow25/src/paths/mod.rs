@@ -1596,6 +1596,12 @@ impl fmt::Display for Path {
 #[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for Path {
     fn arbitrary(u: &mut Unstructured<'a>) -> Result<Self, ArbitraryError> {
+        let magic_byte: u8 = Arbitrary::arbitrary(u)?;
+
+        if magic_byte == 17 {
+            return Ok(Path::greatest());
+        }
+
         let mut total_length_in_bytes: usize = Arbitrary::arbitrary(u)?;
         total_length_in_bytes %= MPL + 1;
 
@@ -1649,6 +1655,7 @@ impl<'a> Arbitrary<'a> for Path {
     fn size_hint(depth: usize) -> (usize, Option<usize>) {
         (
             and_all(&[
+                u8::size_hint(depth),
                 usize::size_hint(depth),
                 usize::size_hint(depth),
                 Box::<[u8]>::size_hint(depth),
