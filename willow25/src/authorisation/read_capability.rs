@@ -581,9 +581,11 @@ impl DecodableCanonic for ReadCapability {
     }
 }
 
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for ReadCapability {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+impl ReadCapability {
+    #[cfg(feature = "dev")]
+    pub(crate) fn arbitrary_with_receiver<'a>(
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<(Self, SigningKey)> {
         let (genesis, first_receiver) = Genesis::arbitrary_with_receiver(u)?;
 
         if genesis.access_mode() == AccessMode::Write {
@@ -622,6 +624,13 @@ impl<'a> Arbitrary<'a> for ReadCapability {
             signing_key = new_signing_key;
         }
 
-        Ok(cap)
+        Ok((cap, signing_key))
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for ReadCapability {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        Self::arbitrary_with_receiver(u).map(|(val, _sk)| val)
     }
 }

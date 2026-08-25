@@ -230,7 +230,6 @@ impl Entrylike for PossiblyAuthorisedEntry {
 ///
 /// [Specification](https://willowprotocol.org/specs/data-model/index.html#AuthorisedEntry)
 #[derive(Debug, PartialEq, Eq, Clone)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AuthorisedEntry {
     entry: Entry,
     authorisation_token: AuthorisationToken,
@@ -282,5 +281,42 @@ impl Entrylike for AuthorisedEntry {
 
     fn payload_digest(&self) -> &PayloadDigest {
         self.entry.payload_digest()
+    }
+}
+
+impl AuthorisedEntry {
+    #[cfg(feature = "dev")]
+    pub(crate) fn arbitrary_with_receiver<'a>(
+        u: &mut arbitrary::Unstructured<'a>,
+    ) -> arbitrary::Result<(Self, SubspaceSecret)> {
+        let (cap, signing_key) = WriteCapability::arbitrary_with_receiver(u)?;
+        let mut entry = Entry::arbitrary(u)?;
+
+        entry.namespace_id = cap.granted_namespace().clone();
+
+        if let Some(ss) = cap.granted_area().subspace() {
+            entry.subspace_id = ss.clone();
+        }
+
+        if !cap.granted_area().path().is_prefix_of(entry.path()) {
+            entry.path = cap.granted_area().path().clone();
+        }
+
+        entry.timestamp = entry.timestamp.max(*cap.granted_area().times().start());
+
+        if let Some(end) = cap.granted_area().times().end() {
+            entry.timestamp = entry.timestamp.min(*end);
+        }
+
+        let secret = SubspaceSecret::from_bytes(signing_key.as_bytes());
+
+        Ok((entry.into_authorised_entry(&cap, &secret).unwrap(), secret))
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for AuthorisedEntry {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        Self::arbitrary_with_receiver(u).map(|(val, _sk)| val)
     }
 }

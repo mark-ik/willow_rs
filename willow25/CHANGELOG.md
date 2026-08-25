@@ -1,3 +1,9 @@
+# 0.7.8
+
+Fix the `Arbitrary` implementation of `AuthorisedEntry` (it now only produces
+authorised entries whose authorisation tokens have a valid signature and
+actually include the entry).
+
 # 0.7.7
 
 Update the `Encodable` implementation of `Area`, hopefully for the final time.
