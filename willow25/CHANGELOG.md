@@ -1,3 +1,7 @@
+# 0.7.7
+
+Update the `Encodable` implementation of `Area`, hopefully for the final time.
+
 # 0.7.6
 
 Update the `Encodable` implementation of `Area`, and add decoding and the

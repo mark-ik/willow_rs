@@ -716,6 +716,8 @@ impl Encodable for Area {
     {
         let mut header = 0u8;
 
+        write_tag(&mut header, 6, 2, u64::from(*self.times().start()));
+
         if self.subspace().is_none() {
             header |= 0b1000_0000;
         }
@@ -731,7 +733,7 @@ impl Encodable for Area {
 
         consumer.consume_encoded(self.path()).await?;
 
-        cu64_encode_standalone(u64::from(*self.times().start()), consumer).await?;
+        cu64_encode(u64::from(*self.times().start()), 6, consumer).await?;
 
         if let Some(end) = self.times().end() {
             cu64_encode_standalone(
@@ -765,8 +767,7 @@ impl EncodableKnownLength for Area {
 
         1 + subspace_len
             + self.path().len_of_encoding()
-            + 1
-            + cu64_len_of_encoding(8, u64::from(*self.times().start()))
+            + cu64_len_of_encoding(6, u64::from(*self.times().start()))
             + time_end_len
     }
 }
@@ -803,7 +804,7 @@ impl Decodable for Area {
 
         let path: Path = producer.produce_decoded().await?;
 
-        let times_start = cu64_decode_standalone(producer)
+        let times_start = cu64_decode(header, 6, 2, producer)
             .await
             .map_err(|err| err.map_other_infallible())?;
 
@@ -869,7 +870,7 @@ impl DecodableCanonic for Area {
 
         let path: Path = producer.produce_decoded_canonic().await?;
 
-        let times_start: u64 = cu64_decode_canonic_standalone(producer)
+        let times_start: u64 = cu64_decode_canonic(header, 6, 2, producer)
             .await
             .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
 
