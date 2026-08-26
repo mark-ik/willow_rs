@@ -788,7 +788,7 @@ impl Decodable for Area {
         // Decode subspace?
         let is_subspace_encoded = !is_bitflagged(header, 0);
 
-        // Decode end value of times?
+        // Skip end value of times?
         let is_times_end_open = is_bitflagged(header, 1);
 
         let subspace: Option<SubspaceId> = if is_subspace_encoded {
@@ -849,13 +849,8 @@ impl DecodableCanonic for Area {
         // Decode subspace?
         let is_subspace_encoded = !is_bitflagged(header, 0);
 
-        // Decode end value of times?
+        // Skip end value of times?
         let is_times_end_open = is_bitflagged(header, 1);
-
-        if header & 0b0011_1111 != 0 {
-            // Not canonic!
-            return Err(DecodeError::Other(Blame::TheirFault));
-        }
 
         let subspace: Option<SubspaceId> = if is_subspace_encoded {
             Some(
