@@ -6,9 +6,12 @@ use core::ops::RangeBounds;
 #[cfg(feature = "dev")]
 use arbitrary::{Arbitrary, size_hint};
 
+use compact_u64::*;
+use ufotofu::codec_prelude::*;
+
 use order_theory::GreatestElement;
 
-use crate::prelude::*;
+use crate::{is_bitflagged, prelude::*};
 
 /// An arbitrary non-empty box in three-dimensional willow space, consisting of a [`SubspaceRange`](super::SubspaceRange), a [`PathRange`](super::PathRange), and a [`TimeRange`](super::TimeRange).
 ///
@@ -329,5 +332,241 @@ impl Range3d {
     /// ```
     pub fn is_full(&self) -> bool {
         self.is_greatest()
+    }
+}
+
+/// Implements [encode_3d_range](https://willowprotocol.org/specs/encodings/index.html#encode_3d_range).
+impl Encodable for Range3d {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        let mut header = 0u8;
+
+        write_tag(&mut header, 5, 3, u64::from(*self.times().start()));
+
+        if self.subspaces().is_open() {
+            header |= 0b1000_0000;
+        }
+        if self.paths().is_open() {
+            header |= 0b0100_0000;
+        }
+        if self.times().is_open() {
+            header |= 0b0010_0000;
+        }
+
+        consumer.consume_item(header).await?;
+
+        consumer.consume_encoded(self.subspaces().start()).await?;
+        if let Some(end) = self.subspaces().end() {
+            consumer.consume_encoded(end).await?;
+        }
+
+        consumer.consume_encoded(self.paths().start()).await?;
+        if let Some(end) = self.paths().end() {
+            consumer
+                .consume_relative_encoded(end, self.paths().start())
+                .await?;
+        }
+
+        cu64_encode(u64::from(*self.times().start()), 5, consumer).await?;
+
+        if let Some(end) = self.times().end() {
+            cu64_encode_standalone(
+                u64::from(*end) - (1 + u64::from(*self.times().start())),
+                consumer,
+            )
+            .await?;
+        }
+
+        Ok(())
+    }
+}
+
+/// Implements [encode_3d_range](https://willowprotocol.org/specs/encodings/index.html#encode_3d_range).
+impl EncodableKnownLength for Range3d {
+    fn len_of_encoding(&self) -> usize {
+        let time_end_len = match self.times().end() {
+            Some(end) => {
+                1 + cu64_len_of_encoding(
+                    8,
+                    u64::from(*end) - (1 + u64::from(*self.times().start())),
+                )
+            }
+            None => 0,
+        };
+
+        1 + self.subspaces.start().len_of_encoding()
+            + self
+                .subspaces
+                .end()
+                .map(|val| val.len_of_encoding())
+                .unwrap_or(0)
+            + self.paths.start().len_of_encoding()
+            + self
+                .paths
+                .end()
+                .map(|val| val.len_of_relative_encoding(self.paths.start()))
+                .unwrap_or(0)
+            + cu64_len_of_encoding(5, u64::from(*self.times().start()))
+            + time_end_len
+    }
+}
+
+/// Implements [Encode3dRange](https://willowprotocol.org/specs/encodings/index.html#Encode3dRange).
+impl Decodable for Range3d {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        // Skip end value of subspaces?
+        let is_subspaces_end_open = is_bitflagged(header, 0);
+
+        // Skip end value of paths?
+        let is_paths_end_open = is_bitflagged(header, 1);
+
+        // Skip end value of times?
+        let is_times_end_open = is_bitflagged(header, 2);
+
+        let subspaces_start = producer
+            .produce_decoded()
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        let subspaces_end: Option<SubspaceId> = if is_subspaces_end_open {
+            None
+        } else {
+            Some(
+                producer
+                    .produce_decoded()
+                    .await
+                    .map_err(|err| err.map_other_infallible())?,
+            )
+        };
+
+        let paths_start = producer.produce_decoded().await?;
+
+        let paths_end: Option<Path> = if is_paths_end_open {
+            None
+        } else {
+            Some(producer.produce_relative_decoded(&paths_start).await?)
+        };
+
+        let times_start = cu64_decode(header, 5, 3, producer)
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        let times_end: Option<u64> = if is_times_end_open {
+            None
+        } else {
+            let raw_end: u64 = cu64_decode_standalone(producer)
+                .await
+                .map_err(|err| err.map_other_infallible())?;
+
+            Some(
+                times_start
+                    .checked_add(1)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?
+                    .checked_add(raw_end)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            )
+        };
+
+        Ok(Self {
+            subspaces: SubspaceRange::try_new(subspaces_start, subspaces_end)
+                .map_err(|_| DecodeError::Other(Blame::TheirFault))?,
+            paths: PathRange::try_new(paths_start, paths_end)
+                .map_err(|_| DecodeError::Other(Blame::TheirFault))?,
+            times: TimeRange::try_new(Timestamp::from(times_start), times_end.map(Timestamp::from))
+                .expect("decoding ensures range is nonempty"),
+        })
+    }
+}
+
+/// Implements [encode_3d_range](https://willowprotocol.org/specs/encodings/index.html#encode_3d_range).
+impl DecodableCanonic for Range3d {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        // Skip end value of subspaces?
+        let is_subspaces_end_open = is_bitflagged(header, 0);
+
+        // Skip end value of paths?
+        let is_paths_end_open = is_bitflagged(header, 1);
+
+        // Skip end value of times?
+        let is_times_end_open = is_bitflagged(header, 2);
+
+        let subspaces_start = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        let subspaces_end: Option<SubspaceId> = if is_subspaces_end_open {
+            None
+        } else {
+            Some(
+                producer
+                    .produce_decoded_canonic()
+                    .await
+                    .map_err(|err| err.map_other_infallible())?,
+            )
+        };
+
+        let paths_start = producer.produce_decoded_canonic().await?;
+
+        let paths_end: Option<Path> = if is_paths_end_open {
+            None
+        } else {
+            Some(
+                producer
+                    .produce_relative_decoded_canonic(&paths_start)
+                    .await?,
+            )
+        };
+
+        let times_start: u64 = cu64_decode_canonic(header, 5, 3, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let times_end: Option<u64> = if is_times_end_open {
+            None
+        } else {
+            let raw_end: u64 = cu64_decode_canonic_standalone(producer)
+                .await
+                .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+            Some(
+                times_start
+                    .checked_add(1)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?
+                    .checked_add(raw_end)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            )
+        };
+
+        Ok(Self {
+            subspaces: SubspaceRange::try_new(subspaces_start, subspaces_end)
+                .map_err(|_| DecodeError::Other(Blame::TheirFault))?,
+            paths: PathRange::try_new(paths_start, paths_end)
+                .map_err(|_| DecodeError::Other(Blame::TheirFault))?,
+            times: TimeRange::try_new(Timestamp::from(times_start), times_end.map(Timestamp::from))
+                .expect("decoding ensures range is nonempty"),
+        })
     }
 }

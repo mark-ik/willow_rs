@@ -91,6 +91,13 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "groupings_range_3d_codec"
+path = "fuzz_targets/groupings/range3d_codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "path_codec_path_extends_path"
 path = "fuzz_targets/path/codec_path_extends_path.rs"
 test = false

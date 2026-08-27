@@ -808,51 +808,41 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
         let entry = &rel.entry;
 
         let mut decoded_cap = if is_bitflagged(header, 0) {
-            let user_key = if nice_hack == 0 {
-                SubspaceId::decode(producer)
+            // In this branch, we are decoding an owned capability.
+            let (user_key, initial_authorisation) = if nice_hack == 0 {
+                // In this branch, the encoding claims to be relative to a communal capability.
+
+                let user_key = SubspaceId::decode(producer)
                     .await
-                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                let initial_authorisation = NamespaceSignature::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                (user_key, initial_authorisation)
             } else {
+                // In this branch, the encoding claims to be relative to an owned capability.
+
                 match prior_cap.genesis() {
                     Genesis::Communal(_) => {
+                        // "They" claimed to have encoded relative to an owned capability, despite us (assumedly correctly) decoding against a communal capability.
                         return Err(DecodeError::Other(Blame::TheirFault));
                     }
-                    Genesis::Owned(owned_genesis) => owned_genesis.user_key.clone(),
+                    Genesis::Owned(owned_genesis) => (
+                        owned_genesis.user_key.clone(),
+                        owned_genesis.initial_authorisation.clone(),
+                    ),
                 }
             };
-
-            let initial_authorisation = if nice_hack == 0 {
-                NamespaceSignature::decode(producer)
-                    .await
-                    .map_err(|err| err.map_other(|_| Blame::TheirFault))
-                    .map(Some)?
-            } else {
-                None
-            };
-
-            let init_auth_to_use = match prior_cap.genesis() {
-                Genesis::Communal(_) => {
-                    if let Some(init_auth) = initial_authorisation {
-                        Ok(init_auth)
-                    } else {
-                        Err(DecodeError::Other(Blame::OurFault))
-                    }
-                }
-                Genesis::Owned(owned_genesis) => {
-                    if let Some(init_auth) = initial_authorisation {
-                        Ok(init_auth)
-                    } else {
-                        Ok(owned_genesis.initial_authorisation.clone())
-                    }
-                }
-            }?;
 
             PossiblyValidWriteCapability::new_owned(
                 entry.namespace_id().clone(),
                 user_key,
-                init_auth_to_use,
+                initial_authorisation,
             )
         } else {
+            // In this branch, we are decoding a communal capability.
             PossiblyValidWriteCapability::new_communal(
                 entry.namespace_id().clone(),
                 entry.subspace_id().clone(),
@@ -912,7 +902,7 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
         };
 
         if !decoded_cap.includes(entry) {
-            return Err(DecodeError::Other(Blame::OurFault));
+            return Err(DecodeError::Other(Blame::TheirFault));
         }
 
         decoded_cap
