@@ -1,5 +1,7 @@
 # 0.7.9
 
+Add absolute Range3d encoding and decoding.
+
 Fix the `Arbitrary` implementation of `AuthorisedEntry` even more (it will not
 attempt to create entries whose timestamp is equal to the excluded end of a
 closed time range of the granted area), so as to not occasionally panic.
