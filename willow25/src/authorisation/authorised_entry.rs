@@ -306,6 +306,14 @@ impl AuthorisedEntry {
 
         if let Some(end) = cap.granted_area().times().end() {
             entry.timestamp = entry.timestamp.min(*end);
+
+            if entry.timestamp == *end {
+                if cap.granted_area().times().start() == end || *end == Timestamp::from(0u64) {
+                    return Err(arbitrary::Error::IncorrectFormat);
+                } else {
+                    entry.timestamp -= Timestamp::from(1u64);
+                }
+            }
         }
 
         let secret = SubspaceSecret::from_bytes(signing_key.as_bytes());
