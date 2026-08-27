@@ -815,7 +815,7 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
             } else {
                 match prior_cap.genesis() {
                     Genesis::Communal(_) => {
-                        return Err(DecodeError::Other(Blame::OurFault));
+                        return Err(DecodeError::Other(Blame::TheirFault));
                     }
                     Genesis::Owned(owned_genesis) => owned_genesis.user_key.clone(),
                 }
