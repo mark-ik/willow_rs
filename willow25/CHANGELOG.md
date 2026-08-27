@@ -1,3 +1,14 @@
+# 0.7.9
+
+Fix the `Arbitrary` implementation of `AuthorisedEntry` even more (it will not
+attempt to create entries whose timestamp is equal to the excluded end of a
+closed time range of the granted area), so as to not occasionally panic.
+
+Fix a bug in canonic absolute Area decoding.
+
+Change an erronous `Blame::OurFault` to the more appropriate `Blame::TheirFault`
+in `impl RelativeDecodable<PriorCapEntryPair> for WriteCapability`.
+
 # 0.7.8
 
 Fix the `Arbitrary` implementation of `AuthorisedEntry` (it now only produces
