@@ -54,8 +54,7 @@ impl CommunalGenesis {
     pub(crate) fn arbitrary_with_receiver<'a>(
         u: &mut arbitrary::Unstructured<'a>,
     ) -> arbitrary::Result<(Self, SigningKey)> {
-        let sk: SecretKey = Arbitrary::arbitrary(u)?;
-        let signing_key = SigningKey::from_bytes(&sk);
+        let subspace_secret = SubspaceSecret::arbitrary(u)?;
 
         let access_mode: AccessMode = Arbitrary::arbitrary(u)?;
         let namespace_key: NamespaceId = Arbitrary::arbitrary(u)?;
@@ -64,7 +63,7 @@ impl CommunalGenesis {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
-        let user_key = SubspaceId::from_bytes(signing_key.verifying_key().as_bytes());
+        let user_key = subspace_secret.corresponding_subspace_id();
 
         Ok((
             Self {
@@ -72,14 +71,14 @@ impl CommunalGenesis {
                 namespace_key,
                 user_key,
             },
-            signing_key,
+            subspace_secret.0,
         ))
     }
 
     #[cfg(feature = "dev")]
     pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
         arbitrary::size_hint::and_all(&[
-            SecretKey::size_hint(depth),
+            SubspaceSecret::size_hint(depth),
             AccessMode::size_hint(depth),
             NamespaceId::size_hint(depth),
         ])
@@ -104,23 +103,21 @@ impl OwnedGenesis {
     pub(crate) fn arbitrary_with_receiver<'a>(
         u: &mut arbitrary::Unstructured<'a>,
     ) -> arbitrary::Result<(Self, SigningKey)> {
-        let sk_ns: SecretKey = Arbitrary::arbitrary(u)?;
-        let signing_key_ns = SigningKey::from_bytes(&sk_ns);
-        let sk_ss: SecretKey = Arbitrary::arbitrary(u)?;
-        let signing_key_ss = SigningKey::from_bytes(&sk_ss);
+        let namespace_secret = NamespaceSecret::arbitrary(u)?;
+        let subspace_secret = SubspaceSecret::arbitrary(u)?;
 
         let access_mode: AccessMode = Arbitrary::arbitrary(u)?;
-        let namespace_key = NamespaceId::from_bytes(signing_key_ns.verifying_key().as_bytes());
+        let namespace_key = namespace_secret.corresponding_namespace_id();
 
         if namespace_key.is_communal() {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
-        let user_key = SubspaceId::from_bytes(signing_key_ss.verifying_key().as_bytes());
+        let user_key = subspace_secret.corresponding_subspace_id();
 
         let initial_authorisation_text_to_sign = owned_genesis_data_to_sign(access_mode, &user_key);
 
-        let signature = signing_key_ns.sign(&initial_authorisation_text_to_sign);
+        let signature = namespace_secret.sign(&initial_authorisation_text_to_sign);
 
         Ok((
             Self {
@@ -129,15 +126,15 @@ impl OwnedGenesis {
                 user_key,
                 initial_authorisation: NamespaceSignature::from(signature),
             },
-            signing_key_ss,
+            subspace_secret.0,
         ))
     }
 
     #[cfg(feature = "dev")]
     pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
         arbitrary::size_hint::and_all(&[
-            SecretKey::size_hint(depth),
-            SecretKey::size_hint(depth),
+            NamespaceSecret::size_hint(depth),
+            SubspaceSecret::size_hint(depth),
             AccessMode::size_hint(depth),
         ])
     }

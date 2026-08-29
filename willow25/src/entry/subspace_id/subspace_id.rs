@@ -14,6 +14,8 @@ use order_theory::{
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
 };
 
+#[cfg(feature = "dev")]
+use crate::defaults::default_subspace_id;
 use crate::entry::HexFormatter;
 use crate::entry::ed25519::VerifyingKeyOrDummy;
 use crate::prelude::*;
@@ -42,7 +44,6 @@ pub const SUBSPACE_ID_WIDTH: usize = 32;
 /// assert_eq!(subspace_id2.as_bytes(), &[17; 32]);
 /// ```
 #[derive(Clone, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct SubspaceId(VerifyingKeyOrDummy);
 
 /// Implemented lexicographically on the compressed Edwards y coordinate encoding.
@@ -216,5 +217,26 @@ impl Verifier<SubspaceSignature> for SubspaceId {
             VerifyingKeyOrDummy::Dummy(_) => Err(signature::Error::new()),
             VerifyingKeyOrDummy::Key(sk) => sk.verify_strict(msg, signature.into()),
         }
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for SubspaceId {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let mode = u8::arbitrary(u)?;
+
+        if mode % 4 == 0 {
+            Ok(default_subspace_id())
+        } else if mode % 4 == 1 {
+            Ok(Self::from_bytes(&ALFIE_PK))
+        } else if mode % 4 == 2 {
+            Ok(Self::from_bytes(&BETTY_PK))
+        } else {
+            Ok(Self::from_bytes(&Arbitrary::arbitrary(u)?))
+        }
+    }
+
+    fn size_hint(_depth: usize) -> (usize, Option<usize>) {
+        (1, Some(33))
     }
 }

@@ -631,19 +631,18 @@ impl WriteCapability {
         let mut signing_key = first_receiver;
 
         for _ in 0..delegation_count {
-            let sk: SecretKey = Arbitrary::arbitrary(u)?;
-            let new_signing_key = SigningKey::from_bytes(&sk);
+            let secret = SubspaceSecret::arbitrary(u)?;
 
             let area = arbitrary_area_in_area(&cap.granted_area(), u)?;
 
             cap.try_delegate(
                 &SubspaceSecret::from(signing_key.clone()),
                 area,
-                SubspaceId::from_bytes(new_signing_key.verifying_key().as_bytes()),
+                secret.corresponding_subspace_id(),
             )
             .map_err(|_| arbitrary::Error::IncorrectFormat)?;
 
-            signing_key = new_signing_key;
+            signing_key = secret.0;
         }
 
         Ok((cap, signing_key))
@@ -653,8 +652,10 @@ impl WriteCapability {
     pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
         let genesis_hint = Genesis::size_hint_with_receiver(depth);
 
-        let single_delegation_hint =
-            arbitrary::size_hint::and(SecretKey::size_hint(depth), size_hint_area_in_area(depth));
+        let single_delegation_hint = arbitrary::size_hint::and(
+            SubspaceSecret::size_hint(depth),
+            size_hint_area_in_area(depth),
+        );
 
         let many_delegation_hints = (
             single_delegation_hint.0,
@@ -687,6 +688,7 @@ impl<'a> Arbitrary<'a> for WriteCapability {
 
 /// A pair of a prior [`WriteCapability`] and [`Entry`], used to encoded and decode [`WriteCapability`] values privately.
 #[derive(Clone, PartialEq, Debug)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct PriorCapEntryPair {
     /// The previous [`WriteCapability`] which was decoded.
     prior_cap: WriteCapability,
@@ -708,17 +710,6 @@ impl PriorCapEntryPair {
     /// Returns the entry included by the [`WriteCapability`] being privately encoded against.
     pub fn entry(&self) -> &Entry {
         &self.entry
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for PriorCapEntryPair {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        let prior_cap: WriteCapability = Arbitrary::arbitrary(u)?;
-
-        let entry: Entry = Arbitrary::arbitrary(u)?;
-
-        Ok(Self { prior_cap, entry })
     }
 }
 

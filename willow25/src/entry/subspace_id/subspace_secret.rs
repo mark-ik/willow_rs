@@ -7,6 +7,8 @@ use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
 use rand_core::CryptoRngCore;
 use signature::{Keypair, Signer};
 
+#[cfg(feature = "dev")]
+use crate::defaults::default_subspace_secret;
 use crate::prelude::*;
 
 wrapper! {
@@ -71,13 +73,6 @@ impl SubspaceSecret {
     }
 }
 
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for SubspaceSecret {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(Self(SigningKey::from_bytes(&Arbitrary::arbitrary(u)?)))
-    }
-}
-
 /// Randomly generate a [`SubspaceSecret`] and the corresponding [`SubspaceId`].
 ///
 /// ```
@@ -113,3 +108,40 @@ impl Signer<SubspaceSignature> for SubspaceSecret {
         self.0.try_sign(msg).map(Into::into)
     }
 }
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for SubspaceSecret {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let mode = u8::arbitrary(u)?;
+
+        if mode % 4 == 0 {
+            Ok(default_subspace_secret())
+        } else if mode % 4 == 1 {
+            Ok(Self::from_bytes(&ALFIE_SK))
+        } else if mode % 4 == 2 {
+            Ok(Self::from_bytes(&BETTY_SK))
+        } else {
+            Ok(Self(SigningKey::from_bytes(&Arbitrary::arbitrary(u)?)))
+        }
+    }
+
+    fn size_hint(_depth: usize) -> (usize, Option<usize>) {
+        (1, Some(33))
+    }
+}
+
+#[cfg(feature = "dev")]
+pub(crate) static ALFIE_SK: [u8; 32] = [1; 32];
+#[cfg(feature = "dev")]
+pub(crate) static ALFIE_PK: [u8; SUBSPACE_ID_WIDTH] = [
+    138, 136, 227, 221, 116, 9, 241, 149, 253, 82, 219, 45, 60, 186, 93, 114, 202, 103, 9, 191, 29,
+    148, 18, 27, 243, 116, 136, 1, 180, 15, 111, 92,
+];
+
+#[cfg(feature = "dev")]
+pub(crate) static BETTY_SK: [u8; 32] = [2; 32];
+#[cfg(feature = "dev")]
+pub(crate) static BETTY_PK: [u8; SUBSPACE_ID_WIDTH] = [
+    129, 57, 119, 14, 168, 125, 23, 95, 86, 163, 84, 102, 195, 76, 126, 204, 203, 141, 138, 145,
+    180, 238, 55, 162, 93, 246, 15, 91, 143, 201, 179, 148,
+];

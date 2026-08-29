@@ -609,19 +609,18 @@ impl ReadCapability {
         let mut signing_key = first_receiver;
 
         for _ in 0..delegation_count {
-            let sk: SecretKey = Arbitrary::arbitrary(u)?;
-            let new_signing_key = SigningKey::from_bytes(&sk);
+            let secret = SubspaceSecret::arbitrary(u)?;
 
             let area = arbitrary_area_in_area(&cap.granted_area(), u)?;
 
             cap.try_delegate(
                 &SubspaceSecret::from(signing_key.clone()),
                 area,
-                SubspaceId::from_bytes(new_signing_key.verifying_key().as_bytes()),
+                secret.corresponding_subspace_id(),
             )
             .map_err(|_| arbitrary::Error::IncorrectFormat)?;
 
-            signing_key = new_signing_key;
+            signing_key = secret.0;
         }
 
         Ok((cap, signing_key))

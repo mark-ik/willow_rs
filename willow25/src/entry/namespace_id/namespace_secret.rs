@@ -7,6 +7,8 @@ use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
 use rand_core::CryptoRngCore;
 use signature::{Keypair, Signer};
 
+#[cfg(feature = "dev")]
+use crate::defaults::default_namespace_secret;
 use crate::prelude::*;
 
 wrapper! {
@@ -72,13 +74,6 @@ impl NamespaceSecret {
     /// Returns a new [`SubspaceSecret`] constructed from a  [`SECRET_KEY_LENGTH`]-length array of bytes.
     pub fn from_bytes(bytes: &[u8; SECRET_KEY_LENGTH]) -> Self {
         Self(SigningKey::from_bytes(bytes))
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for NamespaceSecret {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(Self(SigningKey::from_bytes(&Arbitrary::arbitrary(u)?)))
     }
 }
 
@@ -165,3 +160,40 @@ impl Signer<NamespaceSignature> for NamespaceSecret {
         self.0.try_sign(msg).map(Into::into)
     }
 }
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for NamespaceSecret {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let mode = u8::arbitrary(u)?;
+
+        if mode % 4 == 0 {
+            Ok(default_namespace_secret())
+        } else if mode % 4 == 1 {
+            Ok(Self::from_bytes(&WIKI_SK))
+        } else if mode % 4 == 2 {
+            Ok(Self::from_bytes(&PROJECT_SK))
+        } else {
+            Ok(Self(SigningKey::from_bytes(&Arbitrary::arbitrary(u)?)))
+        }
+    }
+
+    fn size_hint(_depth: usize) -> (usize, Option<usize>) {
+        (1, Some(33))
+    }
+}
+
+#[cfg(feature = "dev")]
+pub(crate) static WIKI_SK: [u8; 32] = [20; 32];
+#[cfg(feature = "dev")]
+pub(crate) static WIKI_PK: [u8; NAMESPACE_ID_WIDTH] = [
+    32, 130, 139, 245, 197, 189, 202, 203, 104, 72, 99, 51, 108, 32, 47, 181, 89, 157, 164, 139,
+    229, 89, 102, 21, 116, 33, 112, 112, 91, 236, 169, 247,
+];
+
+#[cfg(feature = "dev")]
+pub(crate) static PROJECT_SK: [u8; 32] = [30; 32];
+#[cfg(feature = "dev")]
+pub(crate) static PROJECT_PK: [u8; NAMESPACE_ID_WIDTH] = [
+    172, 219, 14, 41, 116, 63, 12, 203, 134, 134, 208, 161, 4, 203, 150, 224, 90, 190, 254, 193,
+    83, 135, 101, 231, 89, 88, 105, 247, 220, 140, 73, 170,
+];
