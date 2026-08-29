@@ -1,3 +1,7 @@
+# 0.7.10
+
+Add `Area::almost_includes_area`.
+
 # 0.7.9
 
 Add absolute Range3d encoding and decoding.

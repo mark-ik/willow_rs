@@ -777,8 +777,7 @@ impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
 
     /// Returns false if the relative entry's namespace is not `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_namespace), or if the relative entry is not included by `self`'s [granted area](https://willowprotocol.org/specs/meadowcap/index.html#communal_cap_granted_area).
     fn can_be_encoded_relative_to(&self, rel: &PriorCapEntryPair) -> bool {
-        self.granted_namespace() == rel.entry.namespace_id()
-            && self.granted_area().includes(&rel.entry)
+        self.includes(&rel.entry)
     }
 }
 
@@ -806,6 +805,14 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
 
         let prior_cap = &rel.prior_cap;
         let entry = &rel.entry;
+
+        if nice_hack != 0 {
+            let shared = nice_hack - 1;
+
+            if shared > del_len || shared > (prior_cap.delegations().len() as u64) {
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
+        }
 
         let mut decoded_cap = if is_bitflagged(header, 0) {
             // In this branch, we are decoding an owned capability.
@@ -873,7 +880,8 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
                     entry.path().clone(),
                 );
 
-                let ctx_to_use = PrivateAreaContext::new(private_interest, prev_area).unwrap();
+                let ctx_to_use = PrivateAreaContext::new(private_interest, prev_area)
+                    .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
 
                 let area = Area::relative_decode(&ctx_to_use, producer)
                     .await
@@ -899,11 +907,14 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
                     .try_append_delegation(delegation)
                     .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
             }
+
+            if !decoded_cap.includes(entry) {
+                return Err(DecodeError::Other(Blame::TheirFault));
+            }
         };
 
-        if !decoded_cap.includes(entry) {
-            return Err(DecodeError::Other(Blame::TheirFault));
-        }
+        // This *should* be impossible (we explicitly check this at the end of the preceding `if` block, and when we don't enter that block, the decoding process itself guarantees inclusion). But better safe than sorry, this whole thing is a bit finicky and tricky after all.
+        debug_assert!(decoded_cap.includes(entry));
 
         decoded_cap
             .into_write_capability()

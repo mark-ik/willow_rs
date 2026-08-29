@@ -172,7 +172,7 @@ pub struct AreaNotAlmostIncludedError;
 impl PrivateAreaContext {
     /// Returns a new [`PrivateAreaContext`] with the given `private` and `rel` attributes. Will fail if the given [`PrivateInterest`]'s path is not a prefix of `rel`'s path.
     pub fn new(private: PrivateInterest, rel: Area) -> Result<Self, AreaNotAlmostIncludedError> {
-        if !private.path.is_related_to(rel.path()) {
+        if !private.almost_includes_area(&rel) {
             return Err(AreaNotAlmostIncludedError);
         }
 
@@ -189,15 +189,9 @@ impl PrivateAreaContext {
         &self.rel
     }
 
-    /// Returns whether an [`Area`] _almost includes_ another area, that is if the other [`Area`] would be included by this [`Area] if it had the same [`SubspaceId`].
+    /// Returns whether `self.rel` [almost includes](https://willowprotocol.org/specs/encodings/index.html#almost_include) another [`Area`].
     pub fn almost_includes_area(&self, other: &Area) -> bool {
-        let subspace_is_fine = match (self.rel.subspace(), other.subspace()) {
-            (Some(self_id), Some(other_id)) => self_id == other_id,
-            _ => true,
-        };
-        subspace_is_fine
-            && self.rel.path().is_prefix_of(other.path())
-            && self.rel.times().includes_willow_range(other.times())
+        self.rel.almost_includes_area(other)
     }
 }
 
@@ -332,9 +326,9 @@ impl RelativeEncodable<PrivateAreaContext> for Area {
         Ok(())
     }
 
-    /// Returns `false` when `self` is not [almost included by](https://willowprotocol.org/specs/encodings/index.html#almost_include) the relative [`PrivateAreaContext`].
+    /// Returns `false` when `self` is not almost included by both the area and the private interest of the relative [`PrivateAreaContext`].
     fn can_be_encoded_relative_to(&self, rel: &PrivateAreaContext) -> bool {
-        rel.almost_includes_area(self) && rel.private.almost_includes_area(self)
+        rel.rel.almost_includes_area(self) && rel.private.almost_includes_area(self)
     }
 }
 

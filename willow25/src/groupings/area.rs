@@ -284,6 +284,17 @@ impl Area {
     pub fn is_full(&self) -> bool {
         self.subspace().is_none() && self.path.is_empty() && self.times.is_full()
     }
+
+    /// Returns whether `self` [almost includes](https://willowprotocol.org/specs/encodings/index.html#almost_include) another [`Area`].
+    pub fn almost_includes_area(&self, other: &Area) -> bool {
+        let subspace_is_fine = match (self.subspace(), other.subspace()) {
+            (Some(self_id), Some(other_id)) => self_id == other_id,
+            _ => true,
+        };
+        subspace_is_fine
+            && self.path().is_prefix_of(other.path())
+            && self.times().includes_willow_range(other.times())
+    }
 }
 
 /// An area is less than another iff all values included in the first are also included in the other.
