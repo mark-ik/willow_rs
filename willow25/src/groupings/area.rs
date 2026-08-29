@@ -719,6 +719,15 @@ pub fn arbitrary_area_in_area<'a>(
     })
 }
 
+/// Returns the [`size_hint`](Arbitrary::size_hint) corresponding to [`arbitrary_area_in_area`].
+#[cfg(feature = "dev")]
+pub fn size_hint_area_in_area(depth: usize) -> (usize, Option<usize>) {
+    let min_hint = arbitrary::size_hint::and(Path::size_hint(depth), TimeRange::size_hint(depth));
+    let max_hint = arbitrary::size_hint::and(SubspaceId::size_hint(depth), min_hint);
+
+    arbitrary::size_hint::or(min_hint, max_hint)
+}
+
 /// Implements [encode_area](https://willowprotocol.org/specs/encodings/index.html#encode_area).
 impl Encodable for Area {
     async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>

@@ -1653,16 +1653,17 @@ impl<'a> Arbitrary<'a> for Path {
 
     #[inline]
     fn size_hint(depth: usize) -> (usize, Option<usize>) {
-        (
-            and_all(&[
-                u8::size_hint(depth),
-                usize::size_hint(depth),
-                usize::size_hint(depth),
-                Box::<[u8]>::size_hint(depth),
-            ])
-            .0,
-            None,
-        )
+        let usize_size_hint = usize::size_hint(depth);
+        let component_lengths_size_hint =
+            (usize_size_hint.0, Some(usize_size_hint.1.unwrap() * MCC));
+
+        and_all(&[
+            u8::size_hint(depth),
+            usize::size_hint(depth),
+            usize::size_hint(depth),
+            Box::<[u8]>::size_hint(depth),
+            component_lengths_size_hint,
+        ])
     }
 }
 

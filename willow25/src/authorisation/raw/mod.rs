@@ -75,6 +75,15 @@ impl CommunalGenesis {
             signing_key,
         ))
     }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
+        arbitrary::size_hint::and_all(&[
+            SecretKey::size_hint(depth),
+            AccessMode::size_hint(depth),
+            NamespaceId::size_hint(depth),
+        ])
+    }
 }
 
 /// The information in an [owned capability](https://willowprotocol.org/specs/meadowcap/index.html#OwnedCapability) except for its [delegations](https://willowprotocol.org/specs/meadowcap/index.html#owned_cap_delegations).
@@ -123,12 +132,25 @@ impl OwnedGenesis {
             signing_key_ss,
         ))
     }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
+        arbitrary::size_hint::and_all(&[
+            SecretKey::size_hint(depth),
+            SecretKey::size_hint(depth),
+            AccessMode::size_hint(depth),
+        ])
+    }
 }
 
 #[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for OwnedGenesis {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         OwnedGenesis::arbitrary_with_receiver(u).map(|(val, _sk)| val)
+    }
+
+    fn size_hint(depth: usize) -> (usize, Option<usize>) {
+        OwnedGenesis::size_hint_with_receiver(depth)
     }
 }
 
@@ -158,6 +180,17 @@ impl Genesis {
             OwnedGenesis::arbitrary_with_receiver(u)
                 .map(|(owned_genesis, sk)| (Genesis::Owned(owned_genesis), sk))
         }
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
+        arbitrary::size_hint::and(
+            bool::size_hint(depth),
+            arbitrary::size_hint::or(
+                CommunalGenesis::size_hint_with_receiver(depth),
+                OwnedGenesis::size_hint_with_receiver(depth),
+            ),
+        )
     }
 }
 

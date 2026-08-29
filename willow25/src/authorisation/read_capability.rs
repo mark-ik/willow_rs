@@ -592,8 +592,8 @@ impl ReadCapability {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
-        let delegation_count: u16 = Arbitrary::arbitrary(u)?;
-        let delegation_count = (delegation_count % 260) as usize;
+        let delegation_count: u8 = Arbitrary::arbitrary(u)?;
+        let delegation_count = (delegation_count % 4) as usize;
 
         let mut cap = ReadCapability {
             inner: PossiblyValidReadCapability {

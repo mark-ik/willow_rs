@@ -599,6 +599,9 @@ impl DecodableCanonic for WriteCapability {
     }
 }
 
+#[cfg(feature = "dev")]
+const MAX_DELEGATIONS_COUNT_IN_ARBITRARY: u8 = 3;
+
 impl WriteCapability {
     #[cfg(feature = "dev")]
     pub(crate) fn arbitrary_with_receiver<'a>(
@@ -610,8 +613,9 @@ impl WriteCapability {
             return Err(arbitrary::Error::IncorrectFormat);
         }
 
-        let delegation_count: u16 = Arbitrary::arbitrary(u)?;
-        let delegation_count = (delegation_count % 260) as usize;
+        let delegation_count: u8 = Arbitrary::arbitrary(u)?;
+        let delegation_count =
+            (delegation_count % (MAX_DELEGATIONS_COUNT_IN_ARBITRARY + 1)) as usize;
 
         let mut cap = WriteCapability {
             inner: PossiblyValidWriteCapability {
@@ -644,12 +648,40 @@ impl WriteCapability {
 
         Ok((cap, signing_key))
     }
+
+    #[cfg(feature = "dev")]
+    pub(crate) fn size_hint_with_receiver(depth: usize) -> (usize, Option<usize>) {
+        let genesis_hint = Genesis::size_hint_with_receiver(depth);
+
+        let single_delegation_hint =
+            arbitrary::size_hint::and(SecretKey::size_hint(depth), size_hint_area_in_area(depth));
+
+        let many_delegation_hints = (
+            single_delegation_hint.0,
+            single_delegation_hint
+                .1
+                .map(|max| MAX_DELEGATIONS_COUNT_IN_ARBITRARY as usize * max),
+        );
+
+        arbitrary::size_hint::or(
+            genesis_hint,
+            arbitrary::size_hint::and_all(&[
+                genesis_hint,
+                u8::size_hint(depth),
+                many_delegation_hints,
+            ]),
+        )
+    }
 }
 
 #[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for WriteCapability {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Self::arbitrary_with_receiver(u).map(|(val, _sk)| val)
+    }
+
+    fn size_hint(depth: usize) -> (usize, Option<usize>) {
+        Self::size_hint_with_receiver(depth)
     }
 }
 
