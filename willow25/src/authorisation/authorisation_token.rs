@@ -81,6 +81,7 @@ use crate::prelude::*;
 /// # }
 /// ```
 #[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AuthorisationToken {
     capability: WriteCapability,
     signature: SubspaceSignature,
@@ -92,16 +93,6 @@ impl fmt::Debug for AuthorisationToken {
             .field("capability", &self.capability)
             .field("signature", &self.signature)
             .finish()
-    }
-}
-
-#[cfg(feature = "dev")]
-impl<'a> Arbitrary<'a> for AuthorisationToken {
-    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
-        Ok(Self::new(
-            Arbitrary::arbitrary(u)?,
-            Arbitrary::arbitrary(u)?,
-        ))
     }
 }
 

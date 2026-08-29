@@ -3,6 +3,8 @@ use core::fmt;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+#[cfg(feature = "dev")]
+use ed25519_dalek::SIGNATURE_LENGTH;
 use ed25519_dalek::Signature;
 
 use ufotofu::codec_prelude::*;
@@ -33,6 +35,10 @@ impl From<[u8; Signature::BYTE_SIZE]> for NamespaceSignature {
 impl<'a> Arbitrary<'a> for NamespaceSignature {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Ok(Self(Signature::from_bytes(&Arbitrary::arbitrary(u)?)))
+    }
+
+    fn size_hint(_depth: usize) -> (usize, Option<usize>) {
+        (SIGNATURE_LENGTH, Some(SIGNATURE_LENGTH))
     }
 }
 
