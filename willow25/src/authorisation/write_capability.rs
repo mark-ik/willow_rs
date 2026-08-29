@@ -4,7 +4,7 @@ use core::fmt;
 use arbitrary::Arbitrary;
 
 #[cfg(feature = "dev")]
-use ed25519_dalek::{SecretKey, SigningKey};
+use ed25519_dalek::SigningKey;
 use signature::{Keypair, Signer};
 use ufotofu::codec_prelude::*;
 

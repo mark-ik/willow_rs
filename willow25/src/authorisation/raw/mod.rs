@@ -4,7 +4,7 @@
 
 use alloc::{boxed::Box, vec, vec::Vec};
 #[cfg(feature = "dev")]
-use ed25519_dalek::{SecretKey, SigningKey};
+use ed25519_dalek::SigningKey;
 
 use core::hash::Hash;
 
