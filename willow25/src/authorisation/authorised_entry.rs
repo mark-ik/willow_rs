@@ -1,6 +1,8 @@
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 
+use ufotofu::codec_prelude::*;
+
 use crate::prelude::*;
 
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
@@ -326,5 +328,70 @@ impl AuthorisedEntry {
 impl<'a> Arbitrary<'a> for AuthorisedEntry {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         Self::arbitrary_with_receiver(u).map(|(val, _sk)| val)
+    }
+}
+
+/// Implements [encode_authorised_entry](https://willowprotocol.org/specs/encodings/index.html#encode_authorised_entry).
+impl Encodable for AuthorisedEntry {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer.consume_encoded(self.authorisation_token()).await?;
+        consumer
+            .consume_relative_encoded(
+                self.entry(),
+                &(
+                    self.authorisation_token()
+                        .capability()
+                        .granted_namespace()
+                        .clone(),
+                    self.authorisation_token().capability().granted_area(),
+                ),
+            )
+            .await?;
+
+        Ok(())
+    }
+}
+
+/// Implements [encode_authorised_entry](https://willowprotocol.org/specs/encodings/index.html#encode_authorised_entry).
+impl EncodableKnownLength for AuthorisedEntry {
+    fn len_of_encoding(&self) -> usize {
+        self.authorisation_token().len_of_encoding()
+            + self.entry().len_of_relative_encoding(&(
+                self.authorisation_token()
+                    .capability()
+                    .granted_namespace()
+                    .clone(),
+                self.authorisation_token().capability().granted_area(),
+            ))
+    }
+}
+
+/// Implements [EncodeAuthorisedEntry](https://willowprotocol.org/specs/encodings/index.html#EncodeAuthorisedEntry).
+impl Decodable for AuthorisedEntry {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let authorisation_token: AuthorisationToken = producer.produce_decoded().await?;
+        let entry: Entry = producer
+            .produce_relative_decoded(&(
+                authorisation_token.capability().granted_namespace().clone(),
+                authorisation_token.capability().granted_area(),
+            ))
+            .await?;
+
+        let possibly_authed_entry = PossiblyAuthorisedEntry::new(entry, authorisation_token);
+
+        possibly_authed_entry
+            .into_authorised_entry()
+            .map_err(|_| DecodeError::Other(Blame::TheirFault))
     }
 }

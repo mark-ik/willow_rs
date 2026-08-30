@@ -4,6 +4,13 @@ Add `Area::almost_includes_area`.
 
 Improve some `Arbitrary` implementations.
 
+Implement
+[`EncodeEntryInNamespaceArea`](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeEntryInNamespaceArea),
+[`EncodeMeadowcapAuthorisationToken`](https://willowprotocol.org/specs/encodings/index.html#EncodeMeadowcapAuthorisationToken),
+and
+[`EncodeMeadowcapAuthorisedEntry`](https://willowprotocol.org/specs/encodings/index.html#EncodeMeadowcapAuthorisedEntry)
+encoding relations.
+
 # 0.7.9
 
 Add absolute Range3d encoding and decoding.

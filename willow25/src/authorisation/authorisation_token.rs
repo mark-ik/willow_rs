@@ -365,3 +365,71 @@ impl RelativeDecodable<PriorAuthedEntryEntryPair> for AuthorisationToken {
         Ok(Self::new(write_cap, signature))
     }
 }
+
+/// Implements [encode_meadowcap_authorisation_token](https://willowprotocol.org/specs/encodings/index.html#encode_meadowcap_authorisation_token).
+impl Encodable for AuthorisationToken {
+    async fn encode<C>(&self, consumer: &mut C) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        consumer.consume_encoded(self.capability()).await?;
+        consumer.consume_encoded(self.signature()).await?;
+
+        Ok(())
+    }
+}
+
+/// Implements [encode_meadowcap_authorisation_token](https://willowprotocol.org/specs/encodings/index.html#encode_meadowcap_authorisation_token).
+impl EncodableKnownLength for AuthorisationToken {
+    fn len_of_encoding(&self) -> usize {
+        self.capability().len_of_encoding() + self.signature().len_of_encoding()
+    }
+}
+
+/// Implements [EncodeMeadowcapAuthorisationToken](https://willowprotocol.org/specs/encodings/index.html#EncodeMeadowcapAuthorisationToken).
+impl Decodable for AuthorisationToken {
+    type ErrorReason = Blame;
+
+    async fn decode<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorReason>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let capability: WriteCapability = producer.produce_decoded().await?;
+        let signature: SubspaceSignature = producer
+            .produce_decoded()
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        Ok(Self {
+            capability,
+            signature,
+        })
+    }
+}
+
+/// Implements [encode_meadowcap_authorisation_token](https://willowprotocol.org/specs/encodings/index.html#encode_meadowcap_authorisation_token).
+impl DecodableCanonic for AuthorisationToken {
+    type ErrorCanonic = Blame;
+
+    async fn decode_canonic<P>(
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Self::ErrorCanonic>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+        Self: Sized,
+    {
+        let capability: WriteCapability = producer.produce_decoded_canonic().await?;
+        let signature: SubspaceSignature = producer
+            .produce_decoded_canonic()
+            .await
+            .map_err(|err| err.map_other_infallible())?;
+
+        Ok(Self {
+            capability,
+            signature,
+        })
+    }
+}

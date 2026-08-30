@@ -1,9 +1,13 @@
 use core::cmp::Ordering;
 
-use compact_u64::{cu64_encode_standalone, cu64_len_of_encoding};
+use compact_u64::{cu64_encode, cu64_encode_standalone, cu64_len_of_encoding, write_tag};
 use ufotofu::codec_prelude::*;
 
-use crate::{authorisation::PossiblyAuthorisedEntry, prelude::*};
+use crate::{
+    authorisation::PossiblyAuthorisedEntry,
+    paths::path_extends_path::{encode_path_extends_path, path_extends_path_encoding_len},
+    prelude::*,
+};
 
 /// A trait describing the metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
@@ -430,6 +434,95 @@ pub trait EntrylikeExt: Entrylike {
             + 1
             + cu64_len_of_encoding(8, self.payload_length())
             + self.payload_digest().len_of_encoding()
+    }
+
+    /// Relatively encodes `self`, according to the [EncodeEntryInNamespaceArea](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeEntryInNamespaceArea) encoding relation.
+    async fn encode_entry_in_area<C>(
+        &self,
+        rel: &(NamespaceId, Area),
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        debug_assert!(self.can_be_encoded_in_area(rel));
+
+        let self_timestamp = u64::from(self.timestamp());
+        let rel_times_start = u64::from(*rel.1.times().start());
+        let rel_times_end = rel.1.times().end().map(|t| u64::from(*t));
+
+        let (timestamp_diff, timestamp_from_start) = match rel_times_end {
+            None => (self_timestamp - rel_times_start, true),
+            Some(rel_times_end) => {
+                if self_timestamp - rel_times_start < rel_times_end - self_timestamp {
+                    (self_timestamp - rel_times_start, true)
+                } else {
+                    (rel_times_end - self_timestamp, false)
+                }
+            }
+        };
+
+        let mut header = 0;
+
+        if Some(self.subspace_id()) != rel.1.subspace() {
+            header |= 0b1000_0000;
+        }
+
+        if timestamp_from_start {
+            header |= 0b0100_0000;
+        }
+
+        write_tag(&mut header, 3, 2, timestamp_diff);
+        write_tag(&mut header, 3, 5, self.payload_length());
+
+        consumer.consume_item(header).await?;
+
+        if Some(self.subspace_id()) != rel.1.subspace() {
+            consumer.consume_encoded(self.subspace_id()).await?;
+        }
+
+        encode_path_extends_path(self.path(), rel.1.path(), consumer).await?;
+
+        cu64_encode(timestamp_diff, 3, consumer).await?;
+        cu64_encode(self.payload_length(), 3, consumer).await?;
+
+        consumer.consume_encoded(self.payload_digest()).await?;
+
+        Ok(())
+    }
+
+    /// Returns whether `self` can be relatively encoded according to the [EncodeEntryInNamespaceArea](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeEntryInNamespaceArea) encoding relation.
+    fn can_be_encoded_in_area(&self, rel: &(NamespaceId, Area)) -> bool {
+        rel.0 == *self.namespace_id() && rel.1.includes(self)
+    }
+
+    /// Returns how long an encoding produced by [`EntrylikeExt::encode_entry_in_area`] would be.
+    fn length_of_entry_in_area_encoding(&self, rel: &(NamespaceId, Area)) -> usize {
+        let mut encoding_len = 1; // The header byte.
+
+        let timestamp = u64::from(self.timestamp());
+        let rel_times_start = u64::from(*rel.1.times().start());
+        let rel_times_end = rel.1.times().end().map(|t| u64::from(*t));
+
+        let timestamp_diff = match rel_times_end {
+            None => timestamp - rel_times_start,
+            Some(rel_times_end) => {
+                core::cmp::min(timestamp - rel_times_start, rel_times_end - timestamp)
+            }
+        };
+
+        if Some(self.subspace_id()) != rel.1.subspace() {
+            encoding_len += self.subspace_id().len_of_encoding();
+        }
+
+        encoding_len += path_extends_path_encoding_len(self.path(), rel.1.path());
+
+        encoding_len += cu64_len_of_encoding(3, timestamp_diff);
+        encoding_len += cu64_len_of_encoding(3, self.payload_length());
+
+        encoding_len += self.payload_digest().len_of_encoding();
+
+        encoding_len
     }
 }
 

@@ -14,8 +14,22 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "authorisation_token_codec"
+path = "fuzz_targets/meadowcap/authorisation_token_codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "authorised_entry_arbitrary"
 path = "fuzz_targets/authorised_entry/arbitrary.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "authorised_entry_codec"
+path = "fuzz_targets/authorised_entry/codec.rs"
 test = false
 
 [[bin]]
@@ -37,6 +51,13 @@ bench = false
 doc = false
 name = "entry_codec"
 path = "fuzz_targets/entry/codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "entry_in_area_codec"
+path = "fuzz_targets/entry/in_area_codec.rs"
 test = false
 
 [[bin]]

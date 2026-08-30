@@ -5,10 +5,13 @@ use anyhash::Hasher;
 use arbitrary::Arbitrary;
 
 use bab_rs::{HasherWrite, William3Hasher};
-use compact_u64::{cu64_decode_canonic_standalone, cu64_decode_standalone};
+use compact_u64::{cu64_decode, cu64_decode_canonic_standalone, cu64_decode_standalone};
 use ufotofu::codec_prelude::*;
 
-use crate::{authorisation::PossiblyAuthorisedEntry, groupings::Coordinatelike, prelude::*};
+use crate::{
+    authorisation::PossiblyAuthorisedEntry, groupings::Coordinatelike, is_bitflagged,
+    paths::path_extends_path::decode_path_extends_path, prelude::*,
+};
 /// The metadata associated with each Willow [Payload](https://willowprotocol.org/specs/data-model/index.html#Payload) string.
 ///
 /// [Entries](https://willowprotocol.org/specs/data-model/index.html#Entry) are the central concept in Willow. In order to make any bytestring of data accessible to Willow, you need to create an Entry describing its metadata. Specifically, an Entry consists of
@@ -327,6 +330,119 @@ impl DecodableCanonic for Entry {
                 .produce_decoded_canonic()
                 .await
                 .map_err(|err| err.map_other(Into::into))?,
+        })
+    }
+}
+
+/// Implements [EncodeEntryInNamespaceArea](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeEntryInNamespaceArea).
+impl RelativeEncodable<(NamespaceId, Area)> for Entry {
+    async fn relative_encode<C>(
+        &self,
+        rel: &(NamespaceId, Area),
+        consumer: &mut C,
+    ) -> Result<(), C::Error>
+    where
+        C: BulkConsumer<Item = u8> + ?Sized,
+    {
+        self.encode_entry_in_area(rel, consumer).await
+    }
+
+    /// Returns `true` iff `rel.0` is `self.namespace_id()` and `rel.1` includes `self`.
+    fn can_be_encoded_relative_to(&self, rel: &(NamespaceId, Area)) -> bool {
+        self.can_be_encoded_in_area(rel)
+    }
+}
+
+/// Implements [EncodeEntryInNamespaceArea](https://willowprotocol.org/specs/encodings/index.html#encsec_EncodeEntryInNamespaceArea).
+impl RelativeEncodableKnownLength<(NamespaceId, Area)> for Entry {
+    fn len_of_relative_encoding(&self, rel: &(NamespaceId, Area)) -> usize {
+        self.length_of_entry_in_area_encoding(rel)
+    }
+}
+
+/// Implements [EncodeAreaInArea](https://willowprotocol.org/specs/encodings/index.html#EncodeAreaInArea).
+impl RelativeDecodable<(NamespaceId, Area)> for Entry {
+    type ErrorReason = Blame;
+
+    async fn relative_decode<P>(
+        rel: &(NamespaceId, Area),
+        producer: &mut P,
+    ) -> Result<Self, DecodeError<P::Final, P::Error, Blame>>
+    where
+        P: BulkProducer<Item = u8> + ?Sized,
+    {
+        let header = producer.produce_item().await?;
+
+        // Decode subspace?
+        let is_subspace_encoded = is_bitflagged(header, 0);
+
+        // Add start_diff to rel.get_times().start, or subtract from rel.get_times().end?
+        let timestamp_from_start = is_bitflagged(header, 1);
+
+        let subspace_id = if is_subspace_encoded {
+            let subspace_id: SubspaceId = producer
+                .produce_decoded()
+                .await
+                .map_err(|err| err.map_other(Into::into))?;
+
+            if let Some(rel_subspace_id) = rel.1.subspace() {
+                if &subspace_id != rel_subspace_id {
+                    // They encoded an entry not contained in rel.
+                    return Err(DecodeError::Other(Blame::TheirFault));
+                }
+            }
+
+            subspace_id
+        } else {
+            match rel.1.subspace() {
+                None => return Err(DecodeError::Other(Blame::TheirFault)),
+                Some(subspace) => subspace.clone(),
+            }
+        };
+
+        let path = decode_path_extends_path(rel.1.path(), producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let time_diff = cu64_decode(header, 3, 2, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let rel_times_start = u64::from(*rel.1.times().start());
+        let rel_times_end = rel.1.times().end().map(|t| u64::from(*t));
+
+        let timestamp = if timestamp_from_start {
+            rel_times_start
+                .checked_add(time_diff)
+                .ok_or(DecodeError::Other(Blame::TheirFault))?
+        } else {
+            match rel_times_end {
+                None => {
+                    // They should have set `start_from_start` to true.
+                    return Err(DecodeError::Other(Blame::TheirFault));
+                }
+                Some(rel_times_end) => rel_times_end
+                    .checked_sub(time_diff)
+                    .ok_or(DecodeError::Other(Blame::TheirFault))?,
+            }
+        };
+
+        let payload_length = cu64_decode(header, 3, 5, producer)
+            .await
+            .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+        let payload_digest: PayloadDigest = producer
+            .produce_decoded()
+            .await
+            .map_err(|err| err.map_other(Into::into))?;
+
+        Ok(Entry {
+            namespace_id: rel.0.clone(),
+            subspace_id,
+            path,
+            timestamp: timestamp.into(),
+            payload_length,
+            payload_digest,
         })
     }
 }
