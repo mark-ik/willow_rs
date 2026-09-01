@@ -13,6 +13,9 @@ use order_theory::{
     SuccessorExceptForGreatest, TryPredecessor, TrySuccessor, UpperSemilattice,
 };
 
+#[cfg(feature = "dev")]
+use crate::defaults::default_payload_digest;
+
 use super::HexFormatter;
 
 /// The width of a [`PayloadDigest`] in bytes: 32.
@@ -25,7 +28,6 @@ wrapper! {
     ///
     /// This is a thin wrapper around [`William3Digest`].
     #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-    #[cfg_attr(feature = "dev", derive(Arbitrary))]
     PayloadDigest; William3Digest
 }
 
@@ -173,5 +175,26 @@ impl DecodableCanonic for PayloadDigest {
         Self: Sized,
     {
         Self::decode(producer).await
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for PayloadDigest {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let mode = u8::arbitrary(u)?;
+
+        if mode % 4 == 0 {
+            Ok(default_payload_digest())
+        } else if mode % 4 == 1 {
+            Ok(Self::from([255; 32]))
+        } else if mode % 4 == 2 {
+            Ok(Self::from([51; 32]))
+        } else {
+            Ok(Self::from(<[u8; PAYLOAD_DIGEST_WIDTH]>::arbitrary(u)?))
+        }
+    }
+
+    fn size_hint(_depth: usize) -> (usize, Option<usize>) {
+        (1, Some(33))
     }
 }
