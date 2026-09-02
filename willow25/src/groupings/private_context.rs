@@ -209,15 +209,15 @@ impl RelativeEncodable<PrivateAreaContext> for Area {
             (None, Some(_)) => (true, true),
             (Some(rel_end), None) => {
                 let start_from_start = *self.times().start() - *rel.rel().times().start()
-                    <= *rel_end - *self.times().start();
+                    < *rel_end - *self.times().start();
 
                 (start_from_start, false)
             }
             (Some(rel_end), Some(val_end)) => {
                 let start_from_start = *self.times().start() - *rel.rel().times().start()
-                    <= *rel_end - *self.times().start();
+                    < *rel_end - *self.times().start();
 
-                let end_from_start = *val_end - *rel.rel().times().start() <= *rel_end - *val_end;
+                let end_from_start = *val_end - *rel.rel().times().start() < *rel_end - *val_end;
 
                 (start_from_start, end_from_start)
             }

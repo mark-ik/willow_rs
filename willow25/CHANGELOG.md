@@ -11,6 +11,8 @@ and
 [`EncodeMeadowcapAuthorisedEntry`](https://willowprotocol.org/specs/encodings/index.html#EncodeMeadowcapAuthorisedEntry)
 encoding relations.
 
+Adjust the private area encoding implementation to do tie-breaking of how to encode timeranges analogously to how it is done by `area_in_area`.
+
 # 0.7.9
 
 Add absolute Range3d encoding and decoding.
