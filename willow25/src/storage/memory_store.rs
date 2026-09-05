@@ -921,7 +921,7 @@ impl SubspaceStore {
             .entries
             .iter()
             .filter_map(|(path, entry)| {
-                if new_entry.path().is_prefix_of(path) && !entry.is_newer_than(new_entry.entry()) {
+                if new_entry.path().is_prefix_of(path) && new_entry.entry().is_newer_than(entry) {
                     Some(path.clone())
                 } else {
                     None
