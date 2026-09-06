@@ -921,7 +921,9 @@ impl SubspaceStore {
             .entries
             .iter()
             .filter_map(|(path, entry)| {
-                if new_entry.path().is_prefix_of(path) && new_entry.entry().is_newer_than(entry) {
+                if new_entry.path().is_prefix_of(path)
+                    && entry.is_older_than_or_equal_to(new_entry.entry())
+                {
                     Some(path.clone())
                 } else {
                     None
@@ -981,6 +983,15 @@ impl ControlEntry {
             || (entry.timestamp() == self.timestamp
                 && *entry.payload_digest() == self.payload_digest
                 && entry.payload_length() < self.payload_length)
+    }
+
+    fn is_older_than_or_equal_to(&self, entry: &Entry) -> bool {
+        entry.timestamp() > self.timestamp
+            || (entry.timestamp() >= self.timestamp
+                && *entry.payload_digest() > self.payload_digest)
+            || (entry.timestamp() >= self.timestamp
+                && *entry.payload_digest() >= self.payload_digest
+                && entry.payload_length() >= self.payload_length)
     }
 }
 
