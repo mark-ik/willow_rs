@@ -987,11 +987,11 @@ impl ControlEntry {
 
     fn is_older_than_or_equal_to(&self, entry: &Entry) -> bool {
         entry.timestamp() > self.timestamp
-            || (entry.timestamp() >= self.timestamp
+            || (entry.timestamp() == self.timestamp
                 && *entry.payload_digest() > self.payload_digest)
-            || (entry.timestamp() >= self.timestamp
-                && *entry.payload_digest() >= self.payload_digest
-                && entry.payload_length() >= self.payload_length)
+            || (entry.timestamp() == self.timestamp
+                && *entry.payload_digest() == self.payload_digest
+                && entry.payload_length() > self.payload_length)
     }
 }
 
