@@ -119,7 +119,7 @@ impl PrivateInterest {
             && self.path.is_related_to(area.path())
     }
 
-    /// Returns `true` if `self` [almost includes](https://willowprotocol.org/specs/encodings/index.html#almost_include) the given [`Area`].
+    /// Returns `true` if `self` [almost includes](https://willowprotocol.org/specs/encodings/index.html#pi_amost_include) the given [`Area`].
     pub fn almost_includes_area(&self, area: &Area) -> bool {
         let subspace_is_fine = match (self.subspace(), area.subspace()) {
             (Some(self_id), Some(other_id)) => self_id == other_id,
@@ -351,11 +351,17 @@ impl RelativeDecodable<PrivateAreaContext> for Area {
         let is_end_from_start = is_bitflagged(header, 3);
 
         let subspace = if !is_subspace_any && is_subspace_not_equal {
-            let id = SubspaceId::decode(producer)
-                .await
-                .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+            if rel.private().subspace().is_some() {
+                // There is a non-any subspace to decode, and rel.private.subspace is a different non-any subspace.
+                // Thus, the decoded value cannot possibly be *almost included* in the PrivateAreaContext. This is not allowed.
+                return Err(DecodeError::Other(Blame::TheirFault));
+            } else {
+                let id = SubspaceId::decode(producer)
+                    .await
+                    .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
 
-            Some(id)
+                Some(id)
+            }
         } else if is_subspace_any {
             None
         } else {
