@@ -351,14 +351,21 @@ impl RelativeDecodable<PrivateAreaContext> for Area {
         let is_end_from_start = is_bitflagged(header, 3);
 
         let subspace = if !is_subspace_any && is_subspace_not_equal {
-            if rel.private().subspace().is_some() {
-                // There is a non-any subspace to decode, and rel.private.subspace is a different non-any subspace.
-                // Thus, the decoded value cannot possibly be *almost included* in the PrivateAreaContext. This is not allowed.
+            if rel.rel().subspace().is_some() {
+                // There is a non-any subspace to decode, and rel.rel.subspace is a different non-any subspace.
+                // Thus, the decoded value cannot possibly be *almost included* in `rel.rel`. This is not allowed.
                 return Err(DecodeError::Other(Blame::TheirFault));
             } else {
                 let id = SubspaceId::decode(producer)
                     .await
                     .map_err(|err| err.map_other(|_| Blame::TheirFault))?;
+
+                if let Some(private_subspace) = rel.private().subspace()
+                    && private_subspace != &id
+                {
+                    // The decoded value is not *almost included* in `rel.private`. This is not allowed.
+                    return Err(DecodeError::Other(Blame::TheirFault));
+                }
 
                 Some(id)
             }
