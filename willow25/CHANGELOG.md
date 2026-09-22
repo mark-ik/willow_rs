@@ -1,3 +1,9 @@
+# TBD
+
+Fix
+[`EncodePrivateAreaAlmostInArea`](https://willowprotocol.org/specs/encodings/index.html#EncodePrivateAreaAlmostInArea)
+decoding implementation.
+
 # 0.7.10
 
 Add `Area::almost_includes_area`.
@@ -11,7 +17,8 @@ and
 [`EncodeMeadowcapAuthorisedEntry`](https://willowprotocol.org/specs/encodings/index.html#EncodeMeadowcapAuthorisedEntry)
 encoding relations.
 
-Adjust the private area encoding implementation to do tie-breaking of how to encode timeranges analogously to how it is done by `area_in_area`.
+Adjust the private area encoding implementation to do tie-breaking of how to
+encode timeranges analogously to how it is done by `area_in_area`.
 
 # 0.7.9
 

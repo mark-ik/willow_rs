@@ -4,13 +4,16 @@
 
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
-use compact_u64::{cu64_decode, cu64_encode, write_tag};
+use compact_u64::{cu64_decode, cu64_encode};
 use derive_more::{Display, Error};
 use ufotofu::ProducerExt;
 use ufotofu::codec::Decodable;
 
 use crate::entry::{Entry, NamespaceId, SubspaceId};
-use crate::groupings::{Area, Namespaced, TimeRange, subspace_includes_subspace};
+use crate::groupings::{
+    Area, Namespaced, TimeRange, TimerangeInTimerangeInfo, subspace_includes_subspace,
+    timerange_in_timerange,
+};
 use crate::is_bitflagged;
 use crate::paths::Path;
 use crate::paths::private_context::PrivatePathContext;
@@ -204,24 +207,12 @@ impl RelativeEncodable<PrivateAreaContext> for Area {
     where
         C: ufotofu::BulkConsumer<Item = u8> + ?Sized,
     {
-        let (start_from_start, end_from_start) = match (rel.rel.times().end(), self.times().end()) {
-            (None, None) => (true, false),
-            (None, Some(_)) => (true, true),
-            (Some(rel_end), None) => {
-                let start_from_start = *self.times().start() - *rel.rel().times().start()
-                    < *rel_end - *self.times().start();
-
-                (start_from_start, false)
-            }
-            (Some(rel_end), Some(val_end)) => {
-                let start_from_start = *self.times().start() - *rel.rel().times().start()
-                    < *rel_end - *self.times().start();
-
-                let end_from_start = *val_end - *rel.rel().times().start() < *rel_end - *val_end;
-
-                (start_from_start, end_from_start)
-            }
-        };
+        let TimerangeInTimerangeInfo {
+            start_diff,
+            start_from_start,
+            end_diff,
+            end_from_start,
+        } = timerange_in_timerange(rel.rel.times(), self.times());
 
         let mut header: u8 = 0b0000_0000;
 
@@ -241,55 +232,11 @@ impl RelativeEncodable<PrivateAreaContext> for Area {
             header |= 0b0001_0000
         }
 
-        let start_diff = match (rel.rel.times().end(), self.times().end()) {
-            (None, None) => *self.times().start() - *rel.rel.times().start(),
-            (None, Some(_)) => *self.times().start() - *rel.rel.times().start(),
-            (Some(rel_end), None) => {
-                let start_from_start_diff = *self.times().start() - *rel.rel().times().start();
+        compact_u64::write_tag(&mut header, 2, 4, start_diff);
 
-                let start_from_end_diff = *rel_end - *self.times().start();
-
-                if start_from_start_diff <= start_from_end_diff {
-                    start_from_start_diff
-                } else {
-                    start_from_end_diff
-                }
-            }
-            (Some(rel_end), Some(_)) => {
-                let start_from_start_diff = *self.times().start() - *rel.rel().times().start();
-                let start_from_end_diff = *rel_end - *self.times().start();
-
-                if start_from_start_diff <= start_from_end_diff {
-                    start_from_start_diff
-                } else {
-                    start_from_end_diff
-                }
-            }
-        };
-
-        compact_u64::write_tag(&mut header, 2, 4, start_diff.into());
-
-        let end_diff = match (rel.rel.times().end(), self.times().end()) {
-            (None, None) | (Some(_), None) => None,
-            (None, Some(val_end)) => {
-                let diff = *val_end - *rel.rel.times().start();
-                compact_u64::write_tag(&mut header, 2, 6, diff.into());
-                Some(diff)
-            }
-            (Some(rel_end), Some(val_end)) => {
-                let end_from_start = *val_end - *rel.rel().times().start() <= *rel_end - *val_end;
-
-                let diff = if end_from_start {
-                    *val_end - *rel.rel.times().start()
-                } else {
-                    *rel_end - *val_end
-                };
-
-                write_tag(&mut header, 2, 6, diff.into());
-
-                Some(diff)
-            }
-        };
+        if let Some(end_diff) = end_diff {
+            compact_u64::write_tag(&mut header, 2, 6, end_diff.into());
+        }
 
         consumer.consume(Left(header)).await?;
 

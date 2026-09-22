@@ -353,6 +353,59 @@ impl GreatestElement for Area {
 // Codec Stuff Below //
 ///////////////////////
 
+pub(crate) struct TimerangeInTimerangeInfo {
+    pub(crate) start_diff: u64,
+    pub(crate) start_from_start: bool,
+    pub(crate) end_diff: Option<u64>,
+    pub(crate) end_from_start: bool,
+}
+
+pub(crate) fn timerange_in_timerange(
+    outer: &TimeRange,
+    inner: &TimeRange,
+) -> TimerangeInTimerangeInfo {
+    let self_times_start = u64::from(*inner.start());
+    let self_times_end = inner.end().map(|t| u64::from(*t));
+    let rel_times_start = u64::from(*outer.start());
+    let rel_times_end = outer.end().map(|t| u64::from(*t));
+
+    let (start_diff, start_from_start) = match rel_times_end {
+        None => (self_times_start - rel_times_start, true),
+        Some(rel_times_end) => {
+            if self_times_start - rel_times_start < rel_times_end - self_times_start {
+                (self_times_start - rel_times_start, true)
+            } else {
+                (rel_times_end - self_times_start, false)
+            }
+        }
+    };
+
+    let (end_diff, end_from_start) = match rel_times_end {
+        None => match inner.end() {
+            None => (None, false),
+            Some(self_times_end) => (Some(u64::from(*self_times_end) - rel_times_start), true),
+        },
+
+        Some(rel_times_end) => {
+            // self is contained in rel, so self_time_end is `Some`.
+            let self_times_end: u64 = self_times_end.unwrap();
+
+            if self_times_end - rel_times_start < rel_times_end - self_times_end {
+                (Some(self_times_end - rel_times_start), true)
+            } else {
+                (Some(rel_times_end - self_times_end), false)
+            }
+        }
+    };
+
+    return TimerangeInTimerangeInfo {
+        start_diff,
+        start_from_start,
+        end_diff,
+        end_from_start,
+    };
+}
+
 /// Implements [encode_area_in_area](https://willowprotocol.org/specs/encodings/index.html#encode_area_in_area).
 impl RelativeEncodable<Area> for Area {
     async fn relative_encode<C>(&self, rel: &Area, consumer: &mut C) -> Result<(), C::Error>
@@ -361,39 +414,12 @@ impl RelativeEncodable<Area> for Area {
     {
         debug_assert!(self.can_be_encoded_relative_to(rel));
 
-        let self_times_start = u64::from(*self.times().start());
-        let self_times_end = self.times().end().map(|t| u64::from(*t));
-        let rel_times_start = u64::from(*rel.times().start());
-        let rel_times_end = rel.times().end().map(|t| u64::from(*t));
-
-        let (start_diff, start_from_start) = match rel_times_end {
-            None => (self_times_start - rel_times_start, true),
-            Some(rel_times_end) => {
-                if self_times_start - rel_times_start < rel_times_end - self_times_start {
-                    (self_times_start - rel_times_start, true)
-                } else {
-                    (rel_times_end - self_times_start, false)
-                }
-            }
-        };
-
-        let (end_diff, end_from_start) = match rel_times_end {
-            None => match self.times.end() {
-                None => (None, false),
-                Some(self_times_end) => (Some(u64::from(*self_times_end) - rel_times_start), true),
-            },
-
-            Some(rel_times_end) => {
-                // self is contained in rel, so self_time_end is `Some`.
-                let self_times_end: u64 = self_times_end.unwrap();
-
-                if self_times_end - rel_times_start < rel_times_end - self_times_end {
-                    (Some(self_times_end - rel_times_start), true)
-                } else {
-                    (Some(rel_times_end - self_times_end), false)
-                }
-            }
-        };
+        let TimerangeInTimerangeInfo {
+            start_diff,
+            start_from_start,
+            end_diff,
+            end_from_start,
+        } = timerange_in_timerange(rel.times(), self.times());
 
         let mut header = 0;
 
