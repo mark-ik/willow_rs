@@ -506,14 +506,14 @@ impl PersistentStore {
         Ok(NondestructiveInsert::Success(authed_entry))
     }
 
-    /// Writes all [`Subspace`]s within a given [`Namespace`] with at least one known entry from within the store into the given consumer.
+    /// Writes all [`SubspaceId`]s for which there is an entry of that `subspace_id` and of the given [`NamespaceId`] in the store into the consumer.
     pub async fn subspaces<C>(
         &self,
         namespace_id: &NamespaceId,
         consumer: &mut C,
     ) -> Result<(), StoreOrConsumerError<PersistentStoreError, C::Error>>
     where
-        C: Consumer<Item = SubspaceId, Final = ()>,
+        C: Consumer<Item = SubspaceId>,
     {
         let store = self.rc.read().await;
         let namespace_keyspace = store

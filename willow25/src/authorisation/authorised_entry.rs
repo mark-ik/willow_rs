@@ -395,3 +395,57 @@ impl Decodable for AuthorisedEntry {
             .map_err(|_| DecodeError::Other(Blame::TheirFault))
     }
 }
+
+/// An authorised entry together with a payload that hashes to the payload_digest of the authorised entry.
+///
+/// Intended for testing purposes, exists mostly for its `Arbitrary` implementation.
+#[cfg(feature = "dev")]
+pub struct AuthorisedEntryWithPayload {
+    /// The payload whose digest is the `payload_digest` of the `authorised_entry`.
+    pub payload: Vec<u8>,
+    /// An authorised entry of the given payload.
+    pub authorised_entry: AuthorisedEntry,
+}
+
+impl<'a> Arbitrary<'a> for AuthorisedEntryWithPayload {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let payload = Vec::<u8>::arbitrary(u)?;
+
+        let (cap, signing_key) = WriteCapability::arbitrary_with_receiver(u)?;
+        let mut entry = Entry::arbitrary(u)?;
+
+        entry.payload_digest = PayloadDigest::from_payload(&payload[..]);
+        entry.payload_length = payload.len() as u64;
+
+        entry.namespace_id = cap.granted_namespace().clone();
+
+        if let Some(ss) = cap.granted_area().subspace() {
+            entry.subspace_id = ss.clone();
+        }
+
+        if !cap.granted_area().path().is_prefix_of(entry.path()) {
+            entry.path = cap.granted_area().path().clone();
+        }
+
+        entry.timestamp = entry.timestamp.max(*cap.granted_area().times().start());
+
+        if let Some(end) = cap.granted_area().times().end() {
+            entry.timestamp = entry.timestamp.min(*end);
+
+            if entry.timestamp == *end {
+                if cap.granted_area().times().start() == end || *end == Timestamp::from(0u64) {
+                    return Err(arbitrary::Error::IncorrectFormat);
+                } else {
+                    entry.timestamp -= Timestamp::from(1u64);
+                }
+            }
+        }
+
+        let secret = SubspaceSecret::from_bytes(signing_key.as_bytes());
+
+        Ok(AuthorisedEntryWithPayload {
+            payload,
+            authorised_entry: entry.into_authorised_entry(&cap, &secret).unwrap(),
+        })
+    }
+}

@@ -98,6 +98,52 @@ impl MemoryStore {
 
         Ok(store.do_insert_entry(entry, nondestructive, payload_store))
     }
+
+    /// Writes all [`NamespaceId`]s for which there is an entry of that `namespace_id` in the store into the consumer.
+    pub async fn namespaces<C>(
+        &self,
+        consumer: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Infallible, C::Error>>
+    where
+        C: Consumer<Item = NamespaceId>,
+    {
+        let store = self.rc.read().await;
+
+        for namespace_id in store.namespaces.keys() {
+            consumer
+                .consume_item(namespace_id.clone())
+                .await
+                .map_err(StoreOrConsumerError::ConsumerError)?;
+        }
+
+        return Ok(());
+    }
+
+    /// Writes all [`SubspaceId`]s for which there is an entry of that `subspace_id` and of the given [`NamespaceId`] in the store into the consumer.
+    pub async fn subspaces<C>(
+        &self,
+        namespace_id: &NamespaceId,
+        consumer: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Infallible, C::Error>>
+    where
+        C: Consumer<Item = SubspaceId>,
+    {
+        let store = self.rc.read().await;
+
+        match store.namespaces.get(namespace_id) {
+            None => return Ok(()),
+            Some(namespace_store) => {
+                for subspace_id in namespace_store.subspaces.keys() {
+                    consumer
+                        .consume_item(subspace_id.clone())
+                        .await
+                        .map_err(StoreOrConsumerError::ConsumerError)?;
+                }
+            }
+        }
+
+        return Ok(());
+    }
 }
 
 impl Default for MemoryStore {

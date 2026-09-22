@@ -4,6 +4,15 @@ Fix
 [`EncodePrivateAreaAlmostInArea`](https://willowprotocol.org/specs/encodings/index.html#EncodePrivateAreaAlmostInArea)
 decoding implementation.
 
+Unconstrain the `Final` type of the consumer argument to
+`PersistentStore::subspaces`.
+
+Add `MemoryStore::subspaces` and `MemoryStore::namespaces`.
+
+Add `authorisation::authorised_entry::AuthorisedEntryWithPayload`, a
+`dev`-feature-gated struct with an `Arbitrary` impl for generating authorised
+Entries and a matching payload.
+
 # 0.7.10
 
 Add `Area::almost_includes_area`.
