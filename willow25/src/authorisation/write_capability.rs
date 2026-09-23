@@ -765,8 +765,6 @@ impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
             owned_genesis.initial_authorisation.encode(consumer).await?;
         }
 
-        let mut prev_area = Area::new_subspace_area(entry.subspace_id().clone());
-
         for (i, del) in self.delegations().iter().enumerate() {
             if i < shared {
                 continue;
@@ -785,10 +783,9 @@ impl RelativeEncodable<PriorCapEntryPair> for WriteCapability {
                 )
                 .unwrap()
             } else {
-                PrivateAreaContext::new(private_interest, prev_area).unwrap()
+                let prev_del = self.delegations().get(i - 1).unwrap();
+                PrivateAreaContext::new(private_interest, prev_del.area.clone()).unwrap()
             };
-
-            prev_area = del.area.clone();
 
             del.area.relative_encode(&ctx, consumer).await?;
             del.user.encode(consumer).await?;
