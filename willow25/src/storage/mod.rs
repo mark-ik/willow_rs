@@ -13,6 +13,9 @@ pub use store::*;
 mod payload_prefix_store;
 pub use payload_prefix_store::*;
 
+mod summarisable_store;
+pub use summarisable_store::*;
+
 #[cfg(feature = "std")]
 mod memory_store;
 #[cfg(feature = "std")]
