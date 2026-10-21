@@ -24,7 +24,7 @@ use bab_rs::{
 };
 use frugal_async::RwLock;
 use std::{collections::BTreeMap, rc::Rc};
-use ufotofu::prelude::*;
+use ufotofu::{consumer::compat::fn_mut::ClosureConsumer, prelude::*};
 use unwrap_infallible::UnwrapInfallible;
 
 /// All the data in a key ([`Keylike`]), but in owned form.
@@ -837,6 +837,188 @@ impl PayloadPrefixStore for MemoryStore {
                 }
             }
         }
+    }
+}
+
+impl SummarisableStore for MemoryStore {
+    async fn get_region<R: Reconcilable, C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        region: &R,
+        max_count: NonZeroU64,
+        max_size: u64,
+        c: &mut C,
+    ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = LengthyAuthorisedEntry>,
+    {
+        let max_count = max_count.get();
+
+        let mut ordered = BTreeMap::new();
+
+        let area_slice = region.as_area_slice();
+
+        // TODO: This is a write guard everywhere else, but looks like it could be a read guard? What am I missing?
+        let store = self.rc.write().await;
+
+        let Some(namespace_store) = store.namespaces.get(namespace_id) else {
+            return Ok(());
+        };
+
+        let path = area_slice.path().clone();
+
+        let path_range = match area_slice.path().greater_but_not_prefixed() {
+            Some(end) => PathRange::new_closed(path, end),
+            None => PathRange::new_open(path),
+        };
+
+        let mut collect_slice_from_subspace =
+            |subspace_id: &SubspaceId, subspace_store: &SubspaceStore| {
+                for (path, entry) in subspace_store.entries.range(&path_range) {
+                    let path = path.clone();
+                    let subspace_id = subspace_id.clone();
+
+                    let reconciliation_index = (entry.timestamp, path, subspace_id);
+
+                    if !area_slice.includes(&reconciliation_index) {
+                        continue;
+                    }
+
+                    let (_, path, subspace_id) = reconciliation_index;
+
+                    let available_bytes =
+                        match entry.payload.metadata().slice_stream_resumption_info() {
+                            // TODO: Handle the u64 <-> usize thing properly
+                            Some(info) => info.start_chunk * CHUNK_SIZE as u64,
+                            None => entry.payload_length,
+                        };
+
+                    let authorisation = entry.authorisation_token.clone();
+
+                    let entry = Entry::builder()
+                        .namespace_id(namespace_id.clone())
+                        .subspace_id(subspace_id)
+                        .path(path)
+                        .timestamp(entry.timestamp)
+                        .payload_length(entry.payload_length)
+                        .payload_digest(entry.payload_digest.clone())
+                        .build();
+
+                    // SAFETY: This entry was authorised by this authorisation token when it was inserted into the store.
+                    let authorised_entry = unsafe {
+                        PossiblyAuthorisedEntry::new(entry, authorisation)
+                            .into_authorised_entry_unchecked()
+                    };
+
+                    let lengthy_authorised_entry =
+                        LengthyAuthorisedEntry::new(authorised_entry, available_bytes);
+
+                    ordered.insert(
+                        lengthy_authorised_entry.reconciliation_index(),
+                        lengthy_authorised_entry,
+                    );
+                }
+            };
+
+        if let Some(subspace_id) = area_slice.subspace_id() {
+            let Some(subspace_store) = namespace_store.get_subspace_store(subspace_id) else {
+                return Ok(());
+            };
+            collect_slice_from_subspace(subspace_id, subspace_store)
+        } else {
+            for (subspace_id, subspace_store) in &namespace_store.subspaces {
+                collect_slice_from_subspace(&subspace_id, &subspace_store)
+            }
+        }
+
+        let mut total_count = 0;
+        let mut total_size = 0;
+
+        for entry in ordered.into_values().rev() {
+            total_count += 1;
+            total_size += entry.payload_length();
+
+            if (total_count > max_count && max_count > 0) || total_size > max_size {
+                break;
+            }
+            c.consume_item(entry)
+                .await
+                .map_err(StoreOrConsumerError::ConsumerError)?
+        }
+
+        Ok(())
+    }
+
+    async fn fingerprint<T: Reconcilable>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        region: &T,
+        max_count: NonZeroU64,
+        max_size: u64,
+    ) -> Result<Fingerprint, Self::InternalError> {
+        let mut fingerprint = Fingerprint::neutral();
+
+        let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
+            let Left(entry) = value;
+
+            fingerprint.combine_in_place(&Fingerprint::new(&entry).await);
+            Ok::<(), Infallible>(())
+        };
+
+        let mut accumulator = ClosureConsumer::new(accumulate);
+
+        let Ok(()) = self
+            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .await;
+
+        Ok(fingerprint)
+    }
+
+    async fn count_entries<T: Reconcilable>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        region: &T,
+        max_count: NonZeroU64,
+        max_size: u64,
+    ) -> Result<usize, Self::InternalError> {
+        let mut count = 0;
+
+        let accumulate = async |_value: Either<LengthyAuthorisedEntry, Infallible>| {
+            count += 1;
+            Ok::<(), Infallible>(())
+        };
+
+        let mut accumulator = ClosureConsumer::new(accumulate);
+
+        let Ok(()) = self
+            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .await;
+
+        Ok(count)
+    }
+
+    async fn summarise<T: Reconcilable>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        region: &T,
+        max_count: NonZeroU64,
+        max_size: u64,
+    ) -> Result<Summary, Self::InternalError> {
+        let mut summary = Summary::neutral();
+
+        let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
+            let Left(entry) = value;
+            summary.combine_in_place(&Summary::new(&entry).await);
+            Ok::<(), Infallible>(())
+        };
+
+        let mut accumulator = ClosureConsumer::new(accumulate);
+
+        let Ok(()) = self
+            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .await;
+
+        Ok(summary)
     }
 }
 
