@@ -3,40 +3,19 @@ use crate::prelude::*;
 use bab_rs::{Hasher, HasherWrite, WIDTH, William3Digest, William3Hasher};
 use ufotofu::codec_prelude::*;
 
+/// A hash value which identifies a set of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+///
+/// Further explanation of fingerprints is given [in the Willow specification](https://willowprotocol.org/specs/rbsr/index.html#rbsr_parameters),
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fingerprint(William3Digest);
 
 impl Fingerprint {
+    /// Returns the fingerprint as an array of bytes.
     pub fn as_bytes(&self) -> &[u8; 32] {
         self.0.as_bytes()
     }
 
-    pub fn combine(&self, rhs: &Self) -> Self {
-        let lhs_bytes = self.0.as_bytes();
-        let rhs_bytes = rhs.0.as_bytes();
-        let mut sum_bytes = [0u8; WIDTH];
-
-        let mut carry = false;
-        for i in (0..WIDTH).rev() {
-            (sum_bytes[i], carry) = lhs_bytes[i].carrying_add(rhs_bytes[i], carry);
-        }
-
-        Fingerprint(sum_bytes.into())
-    }
-
-    pub fn combine_in_place(&mut self, other: &Self) {
-        let mut carry = false;
-        let other_bytes = other.as_bytes();
-        let sum_bytes = self.0.as_mut_bytes();
-        for i in (0..WIDTH).rev() {
-            (sum_bytes[i], carry) = other_bytes[i].carrying_add(sum_bytes[i], carry)
-        }
-    }
-
-    pub fn neutral() -> Self {
-        Self::default()
-    }
-
+    /// Computes the [`Fingerprint`] of a single [`LengthyAuthorisedEntry`].
     pub async fn new(entry: &LengthyAuthorisedEntry) -> Self {
         // TODO: streamline this with ufotofu integrations for (bab) hashers.
         // - re-use the internal buffers of the hasher
@@ -81,6 +60,7 @@ impl AsRef<[u8; WIDTH]> for Fingerprint {
     }
 }
 
+/// The [`Fingerprint`] of some collection of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry), together with a count of the entries in that collection.
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Summary {
     count: u64,
@@ -88,6 +68,7 @@ pub struct Summary {
 }
 
 impl Summary {
+    /// Creates a summary of a single [`LengthyAuthorisedEntry`].
     pub async fn new(entry: &LengthyAuthorisedEntry) -> Self {
         let fingerprint = Fingerprint::new(entry).await;
         Self {
@@ -96,27 +77,70 @@ impl Summary {
         }
     }
 
-    pub fn combine(&self, other: &Self) -> Self {
+    /// Returns the number of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) in the collection described by `self`.
+    pub fn count(&self) -> u64 {
+        self.count
+    }
+
+    /// Returns the [`Fingerprint`] of the collection of [`LenthyAuthorisedEntries`](LengthyAuthorisedEntry) described by `self`.
+    pub fn fingerprint(&self) -> &Fingerprint {
+        &self.fingerprint
+    }
+}
+
+/// A trait describing types whose values form a [monoid](https://en.wikipedia.org/wiki/Monoid) under some [`combine`] operation.
+pub(crate) trait Monoid {
+    /// The neutral value in the monoid.
+    fn neutral() -> Self;
+    #[allow(dead_code)]
+    /// Returns the resulting value when the monoid operation is applied to `self` and `other`.
+    fn combine(&self, other: &Self) -> Self;
+    /// Updates the value of `self` to be the result of applying the monoid operation between `self` and `other`.
+    fn combine_in_place(&mut self, other: &Self);
+}
+
+impl Monoid for Fingerprint {
+    fn combine(&self, rhs: &Self) -> Self {
+        let lhs_bytes = self.0.as_bytes();
+        let rhs_bytes = rhs.0.as_bytes();
+        let mut sum_bytes = [0u8; WIDTH];
+
+        let mut carry = false;
+        for i in (0..WIDTH).rev() {
+            (sum_bytes[i], carry) = lhs_bytes[i].carrying_add(rhs_bytes[i], carry);
+        }
+
+        Fingerprint(sum_bytes.into())
+    }
+
+    fn combine_in_place(&mut self, other: &Self) {
+        let mut carry = false;
+        let other_bytes = other.as_bytes();
+        let sum_bytes = self.0.as_mut_bytes();
+        for i in (0..WIDTH).rev() {
+            (sum_bytes[i], carry) = other_bytes[i].carrying_add(sum_bytes[i], carry)
+        }
+    }
+
+    fn neutral() -> Self {
+        Self::default()
+    }
+}
+
+impl Monoid for Summary {
+    fn combine(&self, other: &Self) -> Self {
         Self {
             count: self.count + other.count,
             fingerprint: self.fingerprint.combine(&other.fingerprint),
         }
     }
 
-    pub fn combine_in_place(&mut self, other: &Self) {
+    fn combine_in_place(&mut self, other: &Self) {
         self.count += other.count;
         self.fingerprint.combine_in_place(&other.fingerprint);
     }
 
-    pub fn neutral() -> Self {
+    fn neutral() -> Self {
         Self::default()
-    }
-
-    pub fn count(&self) -> u64 {
-        self.count
-    }
-
-    pub fn fingerprint(&self) -> &Fingerprint {
-        &self.fingerprint
     }
 }
