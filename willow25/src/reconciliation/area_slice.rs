@@ -173,7 +173,7 @@ impl From<Area> for AreaSlice {
     fn from(value: Area) -> Self {
         let subspace = value.subspace().cloned();
         let path = value.path().clone();
-        let reconciliation_range = value.times().clone().into();
+        let reconciliation_range = (*value.times()).into();
         Self {
             subspace,
             path,

@@ -18,17 +18,17 @@ pub trait Reconcilable {
 
 impl Reconcilable for AreaSlice {
     fn as_area_slice(&self) -> Cow<'_, AreaSlice> {
-        Cow::Borrowed(&self)
+        Cow::Borrowed(self)
     }
 }
 
 impl Reconcilable for Area {
     fn as_area_slice(&self) -> Cow<'_, AreaSlice> {
-        let start_time = self.times().start().clone();
+        let start_time = *self.times().start();
         let reconciliation_range = match self.times().end() {
             Some(end_time) => ReconciliationRange::new_closed(
                 (start_time, Path::least(), SubspaceId::least()).into(),
-                (end_time.clone(), Path::greatest(), SubspaceId::greatest()).into(),
+                (*end_time, Path::greatest(), SubspaceId::greatest()).into(),
             ),
             None => ReconciliationRange::new_open(
                 (start_time, Path::least(), SubspaceId::least()).into(),
@@ -71,7 +71,7 @@ impl Reconcilable for Path {
 
 impl Reconcilable for TimeRange {
     fn as_area_slice(&self) -> Cow<'_, AreaSlice> {
-        Cow::Owned(AreaSlice::new(None, Path::least(), self.clone().into()))
+        Cow::Owned(AreaSlice::new(None, Path::least(), (*self).into()))
     }
 }
 
@@ -82,7 +82,7 @@ pub trait ReconciliationOrdered: Entrylike {
     /// Returns the [`ReconciliationIndex`] composed of the [`Timestamp`], [`Path`], and [`SubspaceId`] of `self`.
     fn reconciliation_index(&self) -> ReconciliationIndex {
         (
-            self.timestamp().clone(),
+            self.timestamp(),
             self.path().clone(),
             self.subspace_id().clone(),
         )

@@ -116,7 +116,7 @@ impl MemoryStore {
                 .map_err(StoreOrConsumerError::ConsumerError)?;
         }
 
-        return Ok(());
+        Ok(())
     }
 
     /// Writes all [`SubspaceId`]s for which there is an entry of that `subspace_id` and of the given [`NamespaceId`] in the store into the consumer.
@@ -142,7 +142,7 @@ impl MemoryStore {
             }
         }
 
-        return Ok(());
+        Ok(())
     }
 }
 
@@ -927,7 +927,7 @@ impl SummarisableStore for MemoryStore {
             collect_slice_from_subspace(subspace_id, subspace_store)
         } else {
             for (subspace_id, subspace_store) in &namespace_store.subspaces {
-                collect_slice_from_subspace(&subspace_id, &subspace_store)
+                collect_slice_from_subspace(subspace_id, subspace_store)
             }
         }
 
