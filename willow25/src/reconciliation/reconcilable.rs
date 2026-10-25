@@ -1,9 +1,11 @@
 use core::cmp::Ordering;
 
-use super::{AreaSlice, ReconciliationRange};
-use crate::{prelude::*, reconciliation::area_slice::ReconciliationIndex};
+use super::{AreaSlice, ReconciliationIndex, ReconciliationRange};
+use crate::prelude::*;
 use alloc::borrow::Cow;
 use order_theory::{GreatestElement, LeastElement};
+
+// TODO: Tests!?
 
 /// A trait describing types which can be interpreted as an [`AreaSice`] to be recursively fingerprinted and split as part of [region-based set reconciliation](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) of a Willow [`Store`].
 pub trait Reconcilable {
@@ -77,8 +79,8 @@ impl Reconcilable for TimeRange {
 
 /// A trait describing values which can be indexed in [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
 ///
-/// This is a reconciliation-specific extension trait automatically implemented for all types implementing [`Entrylike`].
-pub trait ReconciliationOrdered: Entrylike {
+/// This is a reconciliation-specific extension trait automatically implemented for all types implementing [`Coordinatelike`].
+pub trait ReconciliationOrdered: Coordinatelike {
     /// Returns the [`ReconciliationIndex`] composed of the [`Timestamp`], [`Path`], and [`SubspaceId`] of `self`.
     fn reconciliation_index(&self) -> ReconciliationIndex {
         (
@@ -93,26 +95,23 @@ pub trait ReconciliationOrdered: Entrylike {
     ///
     /// This is a [partial order](https://en.wikipedia.org/wiki/Partially_ordered_set) only in the sense that [`Entrylike`] values of differing [`NamespaceId`] are incomparable.
     /// For any two values corresponding to the same namespace, the order is total and the result of the comparison will be a [`Some`] variant.
-    fn reconciliation_cmp<E: Entrylike>(&self, other: E) -> Option<Ordering> {
-        if self.namespace_id() != other.namespace_id() {
-            return None;
-        }
+    fn reconciliation_cmp<C: Coordinatelike>(&self, other: &C) -> Ordering {
         match self.timestamp().cmp(&other.timestamp()) {
             Ordering::Equal => (),
             ordering => {
-                return Some(ordering);
+                return ordering;
             }
         }
 
         match self.path().cmp(other.path()) {
             Ordering::Equal => (),
             ordering => {
-                return Some(ordering);
+                return ordering;
             }
         }
 
-        Some(self.subspace_id().cmp(other.subspace_id()))
+        self.subspace_id().cmp(other.subspace_id())
     }
 }
 
-impl<T: Entrylike> ReconciliationOrdered for T {}
+impl<T: Coordinatelike> ReconciliationOrdered for T {}
