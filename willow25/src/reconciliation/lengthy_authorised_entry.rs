@@ -1,4 +1,9 @@
+#[cfg(feature = "dev")]
+use arbitrary::Arbitrary;
+
 use crate::prelude::*;
+
+// TODO: Tests!
 
 /// An [`AuthorisedEntry`], annotated with the number of contiguous bytes from the start of of its payload that are currently available to a peer.
 ///
@@ -34,13 +39,43 @@ impl LengthyAuthorisedEntry {
 
     /// Constructs a new [`LengthyAuthorisedEntry`] from an [`AuthorisedEntry`] and the length of its available payload.
     pub fn new(entry: AuthorisedEntry, available: u64) -> Self {
+        debug_assert!(
+            available <= entry.payload_length(),
+            "claimed {} bytes available for a payload of only {} bytes",
+            available,
+            entry.payload_length()
+        );
+
         Self { entry, available }
     }
 
     /// Sets the count of available payload bytes to the provided value.
     pub fn update_availability(&mut self, new_availability: u64) {
         // Maybe this should be pub(crate)
+        // Or, y'know, just not exist at all
+        debug_assert!(
+            new_availability <= self.entry.payload_length(),
+            "claimed {} bytes available for a payload of only {} bytes",
+            new_availability,
+            self.entry.payload_length()
+        );
+
         self.available = new_availability
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for LengthyAuthorisedEntry {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let entry = AuthorisedEntry::arbitrary(u)?;
+
+        let available = match entry.payload_length() {
+            u64::MAX => u64::arbitrary(u)?,
+            0 => 0,
+            n => u64::arbitrary(u)? % (n + 1),
+        };
+
+        Ok(LengthyAuthorisedEntry { entry, available })
     }
 }
 
