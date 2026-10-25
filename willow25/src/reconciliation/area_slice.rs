@@ -150,31 +150,70 @@ impl Grouping for ReconciliationRange {
     {
         let ReconciliationIndex(timestamp, path, subspace_id) = self.start();
 
-        // TODO: Oh my god write this better
+        // Run through conditions until we find a reason to exclude the coordinate:
+        // Per https://willowprotocol.org/specs/grouping-entries/index.html#ReconciliationRangeStart
         match coord.timestamp().cmp(timestamp) {
+            // included if coordinate timestamp greater than start timestamp OR...
             Less => return false,
+            // if coordinate timestamp equal to start timestamp AND...
             Equal => match coord.path().cmp(path) {
+                // coordinate path greater than start path OR...
                 Less => return false,
+                // coordinate timestamp and path equal to start timestamp and path AND
+                // coordinate subspace id greater than or equal to start subspace id
                 Equal if coord.subspace_id() < subspace_id => return false,
                 _ => {}
             },
             _ => {}
         }
 
+        // If here, we have failed to decide inclusion based on the start of the range,
+        // so decided based on the end, per https://willowprotocol.org/specs/grouping-entries/index.html#ReconciliationRangeEnd
+
         match self.end() {
+            // If the range is open, there is no further work to do, the coordinate is included
+            None => true,
+            // If the range is closed
             Some(ReconciliationIndex(timestamp, path, subspace_id)) => {
                 match coord.timestamp().cmp(timestamp) {
+                    // The coordinate timestamp must be less than or equal to the end timestamp,
                     Greater => false,
-                    Equal => match coord.path().cmp(path) {
-                        Greater => false,
-                        Equal => coord.subspace_id() < subspace_id,
-                        Less => true,
-                    },
                     Less => true,
+                    Equal => match coord.path().cmp(path) {
+                        // If the coordinate timestamp is equal to the end timestamp, the coordinate path
+                        // must be less than or equal to the end path
+                        Greater => false,
+                        Less => true,
+                        // If the coordinate timestamp and path are equal to the end timestamp and path,
+                        // the the coordinate subspsace id must be less than the end subspace id
+                        Equal => coord.subspace_id() < subspace_id,
+                    },
                 }
             }
-            None => true,
         }
+
+        // Expressed "branchlessly", and following the spec "word-for-word":
+
+        // let included_by_start = coord.timestamp() > *timestamp
+        //     || (coord.timestamp() == *timestamp && coord.path() > path)
+        //     || (coord.timestamp() == *timestamp
+        //         && coord.path() == path
+        //         && coord.subspace_id() >= subspace_id);
+
+        // let end = self.end();
+
+        // let included_by_end = match end {
+        //     Some(end) => {
+        //         coord.timestamp() < *timestamp
+        //             || (coord.timestamp() == *timestamp && coord.path() < path)
+        //             || (coord.timestamp() == *timestamp
+        //                 && coord.path() == path
+        //                 && coord.subspace_id() < subspace_id)
+        //     }
+        //     None => true,
+        // };
+
+        // included_by_start && included_by_end
     }
 
     fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
