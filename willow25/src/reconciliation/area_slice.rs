@@ -237,7 +237,7 @@ impl From<TimeRange> for ReconciliationRange {
 /// [AreaSlices](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) can be derived directly from an equivalent [`Area`], and can group the corresponding
 /// [`Entries`](Entry) of a [`Store`] at finer granularity. This makes them ideal for the implementation of [region based set reconciliation](https://willowprotocol.org/specs/rbsr/index.html#region_based_set_reconciliation)
 /// of Willow [`Stores`](Store), which requires that an area be recursively subdivided. They are, however, too expressive for application-level interfaces.
-#[derive(Default, Debug, PartialEq, Eq, Clone)]
+#[derive(Default, Debug, PartialEq, Eq, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaSlice {
     subspace: Option<SubspaceId>,
@@ -265,11 +265,22 @@ impl AreaSlice {
         AreaSlice::default()
     }
 
+    /// Returns `true` if `self` is the [full `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#full_area_slice), else `false`.
+    pub fn is_full(&self) -> bool {
+        self.subspace.is_none() && self.path().is_empty() && self.reconciliation_range.is_full()
+    }
+
     /// Returns the smallest [`Area`] which [`includes`](Grouping::includes) every [`Entry`] in `self`.
     pub fn enclosing_area(&self) -> Area {
         let start = self.reconciliation_range.start().timestamp();
         let times = match self.reconciliation_range.end() {
-            Some(ReconciliationIndex(end, _, _)) => TimeRange::new_closed(start, *end),
+            Some(ReconciliationIndex(end, _, _)) if start < *end => {
+                TimeRange::new_closed(start, *end)
+            }
+            Some(&ReconciliationIndex(end, _, _)) => match end.try_successor() {
+                None => TimeRange::new_open(start),
+                Some(end) => TimeRange::new_closed(start, end),
+            },
             None => TimeRange::new_open(start),
         };
         Area::new(self.subspace.clone(), self.path.clone(), times)
@@ -310,6 +321,16 @@ impl From<Area> for AreaSlice {
     }
 }
 
+impl From<SubspaceId> for AreaSlice {
+    fn from(value: SubspaceId) -> Self {
+        AreaSlice {
+            subspace: Some(value),
+            path: Path::least(),
+            reconciliation_range: ReconciliationRange::full(),
+        }
+    }
+}
+
 impl From<Path> for AreaSlice {
     fn from(value: Path) -> Self {
         AreaSlice {
@@ -333,19 +354,34 @@ impl From<TimeRange> for AreaSlice {
 
 impl PartialOrd for AreaSlice {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        if self == other {
-            return Some(Ordering::Equal);
-        }
+        let subspace_ordering = match (self.subspace.as_ref(), other.subspace.as_ref()) {
+            (None, None) => Some(Equal),
+            (Some(_), None) => Some(Less),
+            (None, Some(_)) => Some(Greater),
+            (Some(s1), Some(s2)) => {
+                if s1 == s2 {
+                    Some(Equal)
+                } else {
+                    None
+                }
+            }
+        }?;
 
-        match (self.subspace.as_ref(), other.subspace.as_ref()) {
-            (Some(a), Some(b)) if a != b => return None,
-            (None, Some(_)) if !self.path.is_prefix_of(&other.path) => return None,
-            (Some(_), None) if !other.path.is_prefix_of(&self.path) => return None,
-            _ => {}
-        }
+        let path_ordering = other.path.prefix_cmp(&self.path)?;
 
-        self.reconciliation_range
-            .partial_cmp(&other.reconciliation_range)
+        let range_ordering = self
+            .reconciliation_range
+            .partial_cmp(&other.reconciliation_range)?;
+
+        if subspace_ordering.is_eq() && path_ordering.is_eq() && range_ordering.is_eq() {
+            Some(Equal)
+        } else if subspace_ordering.is_le() && path_ordering.is_le() && range_ordering.is_le() {
+            Some(Less)
+        } else if subspace_ordering.is_ge() && path_ordering.is_ge() && range_ordering.is_ge() {
+            Some(Greater)
+        } else {
+            None
+        }
     }
 }
 
