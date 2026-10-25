@@ -11,9 +11,9 @@ mod lengthy_authorised_entry;
 mod reconcilable;
 mod summary;
 
-pub use area_slice::{AreaSlice, ReconciliationRange};
+pub use area_slice::{AreaSlice, ReconciliationIndex, ReconciliationRange};
 pub use lengthy_authorised_entry::LengthyAuthorisedEntry;
 pub use reconcilable::{Reconcilable, ReconciliationOrdered};
 pub use summary::{Fingerprint, Summary};
 
-pub(crate) use summary::Monoid;
+pub use summary::Monoid;
