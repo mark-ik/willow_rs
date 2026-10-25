@@ -3,29 +3,61 @@ use crate::prelude::*;
 #[cfg(feature = "dev")]
 use arbitrary::Arbitrary;
 use core::cmp::Ordering::{self, Equal, Greater, Less};
-use order_theory::{GreatestElement, LeastElement};
+use order_theory::{
+    GreatestElement, LeastElement, PredecessorExceptForLeast, SuccessorExceptForGreatest,
+    TryPredecessor, TrySuccessor,
+};
 
-//TODO: If we define a dedicated ReconciliationDiscriminant (ew, name) struct,
-// we can make use of order theory traits. Onto the to-do list it goes.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
+// TODO: tests!
+
+/// A value comprising of the [`Timestamp`], [`Path`], and [`SubspaceId`] of an [`Entry`] which
+/// compares according to the [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
+#[derive(Debug, Eq, Ord, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct ReconciliationIndex(Timestamp, Path, SubspaceId);
 
 impl ReconciliationIndex {
+    /// Construct a new [`ReconciliationIndex`] from its constituent parts.
     pub fn new(timestamp: Timestamp, path: Path, subspace_id: SubspaceId) -> Self {
         Self(timestamp, path, subspace_id)
     }
+}
 
-    pub fn timestamp(&self) -> Timestamp {
-        self.0
+impl<C: Coordinatelike> PartialEq<C> for ReconciliationIndex {
+    fn eq(&self, other: &C) -> bool {
+        self.0 == other.timestamp() && self.1 == *other.path() && self.2 == *other.subspace_id()
+    }
+}
+
+impl<C: Coordinatelike> PartialOrd<C> for ReconciliationIndex {
+    fn partial_cmp(&self, other: &C) -> Option<Ordering> {
+        match self.timestamp().cmp(&other.timestamp()) {
+            Equal => (),
+            ordering => return Some(ordering),
+        }
+
+        match self.path().cmp(other.path()) {
+            Equal => (),
+            ordering => return Some(ordering),
+        }
+
+        Some(self.subspace_id().cmp(other.subspace_id()))
+    }
+}
+
+impl Keylike for ReconciliationIndex {
+    fn subspace_id(&self) -> &SubspaceId {
+        &self.2
     }
 
-    pub fn path(&self) -> &Path {
+    fn path(&self) -> &Path {
         &self.1
     }
+}
 
-    pub fn subspace_id(&self) -> &SubspaceId {
-        &self.2
+impl Coordinatelike for ReconciliationIndex {
+    fn timestamp(&self) -> Timestamp {
+        self.0
     }
 }
 
@@ -41,16 +73,73 @@ impl From<(Timestamp, Path, SubspaceId)> for ReconciliationIndex {
     }
 }
 
+impl GreatestElement for ReconciliationIndex {
+    fn greatest() -> Self {
+        (
+            Timestamp::greatest(),
+            Path::greatest(),
+            SubspaceId::greatest(),
+        )
+            .into()
+    }
+}
+
+impl TrySuccessor for ReconciliationIndex {
+    fn try_successor(&self) -> Option<Self> {
+        if let Some(subspace_id) = self.2.try_successor() {
+            return Some(ReconciliationIndex(self.0, self.1.clone(), subspace_id));
+        }
+
+        if let Some(path) = self.1.try_successor() {
+            return Some(ReconciliationIndex(self.0, path, SubspaceId::least()));
+        }
+
+        if let Some(timestamp) = self.0.try_successor() {
+            return Some(ReconciliationIndex(
+                timestamp,
+                Path::least(),
+                SubspaceId::least(),
+            ));
+        }
+
+        None
+    }
+}
+
+impl SuccessorExceptForGreatest for ReconciliationIndex {}
+
+impl LeastElement for ReconciliationIndex {
+    fn least() -> Self {
+        (Timestamp::least(), Path::least(), SubspaceId::least()).into()
+    }
+}
+
+impl TryPredecessor for ReconciliationIndex {
+    fn try_predecessor(&self) -> Option<Self> {
+        if let Some(subspace_id) = self.2.try_predecessor() {
+            return Some((self.0, self.1.clone(), subspace_id).into());
+        }
+
+        if let Some(path) = self.1.try_predecessor() {
+            return Some((self.0, path, SubspaceId::greatest()).into());
+        }
+
+        if let Some(timestamp) = self.0.try_predecessor() {
+            return Some((timestamp, Path::greatest(), SubspaceId::greatest()).into());
+        }
+
+        None
+    }
+}
+
+impl PredecessorExceptForLeast for ReconciliationIndex {}
+
 /// A range over the [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order) of [`Entries`](Entry).
 pub type ReconciliationRange = WillowRange<ReconciliationIndex>;
 
 impl Default for ReconciliationRange {
     fn default() -> Self {
-        ReconciliationRange::Open(ReconciliationIndex(
-            Timestamp::least(),
-            Path::least(),
-            SubspaceId::least(),
-        ))
+        ReconciliationRange::full()
     }
 }
 
