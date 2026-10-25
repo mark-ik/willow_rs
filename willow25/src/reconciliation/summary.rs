@@ -3,14 +3,17 @@ use crate::prelude::*;
 use bab_rs::{Hasher, HasherWrite, WIDTH, William3Digest, William3Hasher};
 use ufotofu::codec_prelude::*;
 
+// TODO: tests!
+
 /// A hash value which identifies a set of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
 ///
 /// Further explanation of fingerprints is given [in the Willow specification](https://willowprotocol.org/specs/rbsr/index.html#rbsr_parameters),
+/// and the [Willow25](https://willowprotocol.org/specs/willow25/#willow25_cs_general) specification gives the parameterisation instantiated here.
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fingerprint(William3Digest);
 
 impl Fingerprint {
-    /// Returns the fingerprint as an array of bytes.
+    /// Returns the underlying data of `self` as an array of bytes.
     pub fn as_bytes(&self) -> &[u8; 32] {
         self.0.as_bytes()
     }
@@ -89,7 +92,7 @@ impl Summary {
 }
 
 /// A trait describing types whose values form a [monoid](https://en.wikipedia.org/wiki/Monoid) under some [`combine`] operation.
-pub(crate) trait Monoid {
+pub trait Monoid {
     /// The neutral value in the monoid.
     fn neutral() -> Self;
     #[allow(dead_code)]
@@ -142,5 +145,47 @@ impl Monoid for Summary {
 
     fn neutral() -> Self {
         Self::default()
+    }
+}
+
+impl<'a> Consumer for &'a mut Fingerprint {
+    type Item = &'a LengthyAuthorisedEntry;
+
+    type Final = ();
+
+    type Error = Infallible;
+
+    async fn consume(&mut self, val: Either<Self::Item, Self::Final>) -> Result<(), Self::Error> {
+        if let Left(entry) = val {
+            let fingerprint = Fingerprint::new(entry).await;
+            self.combine_in_place(&fingerprint);
+        }
+
+        Ok(())
+    }
+
+    async fn flush(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl<'a> Consumer for &'a mut Summary {
+    type Item = &'a LengthyAuthorisedEntry;
+
+    type Final = ();
+
+    type Error = Infallible;
+
+    async fn consume(&mut self, val: Either<Self::Item, Self::Final>) -> Result<(), Self::Error> {
+        if let Left(entry) = val {
+            let summary = Summary::new(entry).await;
+            self.combine_in_place(&summary);
+        }
+
+        Ok(())
+    }
+
+    async fn flush(&mut self) -> Result<(), Self::Error> {
+        Ok(())
     }
 }
