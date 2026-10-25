@@ -840,6 +840,7 @@ impl PayloadPrefixStore for MemoryStore {
     }
 }
 
+// TODO: tests!
 impl SummarisableStore for MemoryStore {
     async fn get_region<R: Reconcilable, C>(
         &mut self,
@@ -854,7 +855,7 @@ impl SummarisableStore for MemoryStore {
     {
         let max_count = max_count.get();
 
-        let mut ordered = BTreeMap::new();
+        let mut collected = Vec::new();
 
         let area_slice = region.as_area_slice();
 
@@ -913,10 +914,7 @@ impl SummarisableStore for MemoryStore {
                     let lengthy_authorised_entry =
                         LengthyAuthorisedEntry::new(authorised_entry, available_bytes);
 
-                    ordered.insert(
-                        lengthy_authorised_entry.reconciliation_index(),
-                        lengthy_authorised_entry,
-                    );
+                    collected.push(lengthy_authorised_entry);
                 }
             };
 
@@ -931,10 +929,11 @@ impl SummarisableStore for MemoryStore {
             }
         }
 
+        collected.sort_by(|a, b| b.cmp_recency(a));
         let mut total_count = 0;
         let mut total_size = 0;
 
-        for entry in ordered.into_values().rev() {
+        for entry in collected {
             total_count += 1;
             total_size += entry.payload_length();
 
