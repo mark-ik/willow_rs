@@ -846,15 +846,13 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
         C: Consumer<Item = LengthyAuthorisedEntry>,
     {
-        let max_count = max_count.get();
-
         let mut collected = Vec::new();
 
         let area_slice = region.as_area_slice();
@@ -937,7 +935,9 @@ impl SummarisableStore for MemoryStore {
             total_count += 1;
             total_size += entry.payload_length();
 
-            if (total_count > max_count && max_count > 0) || total_size > max_size {
+            if (total_count > max_count && max_count < u64::MAX)
+                || (total_size > max_size && max_size < u64::MAX)
+            {
                 break;
             }
             c.consume_item(entry)
@@ -952,7 +952,7 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError> {
         let mut fingerprint = Fingerprint::neutral();
@@ -977,9 +977,9 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
-    ) -> Result<usize, Self::InternalError> {
+    ) -> Result<u64, Self::InternalError> {
         let mut count = 0;
 
         let accumulate = async |_value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -1000,7 +1000,7 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
     ) -> Result<Summary, Self::InternalError> {
         let mut summary = Summary::neutral();

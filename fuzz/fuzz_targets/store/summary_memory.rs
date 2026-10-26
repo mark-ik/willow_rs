@@ -28,7 +28,7 @@ fuzz_target!(|data: (
     Option<TestSubspace>,
     Path,
     TimeRange,
-    NonZeroU64,
+    u64,
     u64
 )| {
     let (mut ops, subspace, path, times, count, size) = data;
@@ -68,16 +68,16 @@ fuzz_target!(|data: (
                 .get_region(
                     &namespace.id(),
                     interest.area(),
-                    NonZeroU64::MAX,
+                    u64::MAX,
                     u64::MAX,
                     &mut (&mut complete_collection).into_consumer(),
                 )
                 .await;
 
             // Check A)
-            let interesting_count = interesting_collection.len();
-            assert!(interesting_count as u64 <= interest.max_count().get());
-            assert!(interesting_count <= complete_collection.len());
+            let interesting_count = interesting_collection.len() as u64;
+            assert!(interesting_count <= interest.max_count());
+            assert!(interesting_count <= complete_collection.len() as u64);
 
             let interesting_size = interesting_collection
                 .iter()
@@ -130,20 +130,22 @@ fuzz_target!(|data: (
 
             assert_eq!(summary_from_store.fingerprint(), &manual_fingerprint);
 
-            assert_eq!(summary_from_store.count(), interesting_count as u64);
+            assert_eq!(summary_from_store.count(), interesting_count);
         }
     })
 });
 
 fn filter_ops(ops: &mut Vec<StoreOp>, keep_at_most: usize) {
-    ops.retain(|op| match op {
-        StoreOp::CreateEntry { .. } => true,
-        StoreOp::InsertEntry { .. } => true,
-        StoreOp::ForgetEntry { .. } => true,
-        StoreOp::ForgetArea { .. } => true,
-        StoreOp::ForgetNamespace { .. } => true,
-        StoreOp::Flush => true,
-        _ => false,
+    ops.retain(|op| {
+        matches!(
+            op,
+            StoreOp::CreateEntry { .. }
+                | StoreOp::InsertEntry { .. }
+                | StoreOp::ForgetEntry { .. }
+                | StoreOp::ForgetArea { .. }
+                | StoreOp::ForgetNamespace { .. }
+                | StoreOp::Flush
+        )
     });
     ops.truncate(keep_at_most);
 }

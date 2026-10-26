@@ -15,7 +15,7 @@ pub trait SummarisableStore: Store {
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
@@ -31,7 +31,7 @@ pub trait SummarisableStore: Store {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError>;
 
@@ -44,9 +44,9 @@ pub trait SummarisableStore: Store {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
-    ) -> Result<usize, Self::InternalError>;
+    ) -> Result<u64, Self::InternalError>;
 
     /// Computes a [`Summary`] of the [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) in the given [`Reconcilable`] `region` of the [`Store`].
     ///
@@ -57,7 +57,7 @@ pub trait SummarisableStore: Store {
         &mut self,
         namespace_id: &NamespaceId,
         region: &T,
-        max_count: NonZeroU64,
+        max_count: u64,
         max_size: u64,
     ) -> Result<Summary, Self::InternalError>;
 }
