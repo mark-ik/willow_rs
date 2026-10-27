@@ -841,7 +841,7 @@ impl PayloadPrefixStore for MemoryStore {
 }
 
 impl SummarisableStore for MemoryStore {
-    async fn get_region<R: Reconcilable, C>(
+    async fn get_region<R, C>(
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
@@ -850,6 +850,7 @@ impl SummarisableStore for MemoryStore {
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
+        R: Reconcilable,
         C: Consumer<Item = LengthyAuthorisedEntry>,
     {
         let mut collected = Vec::new();
@@ -947,13 +948,16 @@ impl SummarisableStore for MemoryStore {
         Ok(())
     }
 
-    async fn fingerprint<R: Reconcilable>(
+    async fn fingerprint<R>(
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Fingerprint, Self::InternalError> {
+    ) -> Result<Fingerprint, Self::InternalError>
+    where
+        R: Reconcilable,
+    {
         let mut fingerprint = Fingerprint::neutral();
 
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -972,13 +976,16 @@ impl SummarisableStore for MemoryStore {
         Ok(fingerprint)
     }
 
-    async fn count_entries<R: Reconcilable>(
+    async fn count_entries<R>(
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
         max_count: u64,
         max_size: u64,
-    ) -> Result<u64, Self::InternalError> {
+    ) -> Result<u64, Self::InternalError>
+    where
+        R: Reconcilable,
+    {
         let mut count = 0;
 
         let accumulate = async |_value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -995,13 +1002,16 @@ impl SummarisableStore for MemoryStore {
         Ok(count)
     }
 
-    async fn summarise<R: Reconcilable>(
+    async fn summarise<R>(
         &mut self,
         namespace_id: &NamespaceId,
         region: &R,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Summary, Self::InternalError> {
+    ) -> Result<Summary, Self::InternalError>
+    where
+        R: Reconcilable,
+    {
         let mut summary = Summary::neutral();
 
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
