@@ -3,11 +3,11 @@ use arbitrary::Arbitrary;
 
 use crate::prelude::*;
 
-// TODO: Tests!
-
 /// An [`AuthorisedEntry`], annotated with the number of contiguous bytes from the start of of its payload that are currently available to a peer.
 ///
 /// Values of this type are used to determine what data peers must transmit to [reconcile](https://willowprotocol.org/specs/rbsr/index.html#LengthyAuthorisedEntry) their [stores](Store).
+///
+/// Use the [`AsRef<AuthorisedEntry>`] implementation on this type to access the underlying [`AuthorisedEntry`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LengthyAuthorisedEntry {
     entry: AuthorisedEntry,
@@ -38,7 +38,7 @@ impl LengthyAuthorisedEntry {
     }
 
     /// Constructs a new [`LengthyAuthorisedEntry`] from an [`AuthorisedEntry`] and the length of its available payload.
-    pub fn new(entry: AuthorisedEntry, available: u64) -> Self {
+    pub(crate) fn new(entry: AuthorisedEntry, available: u64) -> Self {
         debug_assert!(
             available <= entry.payload_length(),
             "claimed {} bytes available for a payload of only {} bytes",
@@ -50,9 +50,8 @@ impl LengthyAuthorisedEntry {
     }
 
     /// Sets the count of available payload bytes to the provided value.
-    pub fn update_availability(&mut self, new_availability: u64) {
-        // Maybe this should be pub(crate)
-        // Or, y'know, just not exist at all
+    #[allow(dead_code)]
+    pub(crate) fn set_availability(&mut self, new_availability: u64) {
         debug_assert!(
             new_availability <= self.entry.payload_length(),
             "claimed {} bytes available for a payload of only {} bytes",

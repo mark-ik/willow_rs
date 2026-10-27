@@ -8,8 +8,6 @@ use order_theory::{
     TryPredecessor, TrySuccessor,
 };
 
-// TODO: tests!
-
 /// A value comprising of the [`Timestamp`], [`Path`], and [`SubspaceId`] of an [`Entry`] which
 /// compares according to the [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
 #[derive(Debug, Eq, Ord, Clone, Hash)]

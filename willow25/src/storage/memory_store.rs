@@ -840,7 +840,6 @@ impl PayloadPrefixStore for MemoryStore {
     }
 }
 
-// TODO: tests!
 impl SummarisableStore for MemoryStore {
     async fn get_region<R: Reconcilable, C>(
         &mut self,

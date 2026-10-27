@@ -5,8 +5,6 @@ use crate::prelude::*;
 use bab_rs::{Hasher, HasherWrite, WIDTH, William3Digest, William3Hasher};
 use ufotofu::codec_prelude::*;
 
-// TODO: tests!
-
 /// A hash value which identifies a set of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
 ///
 /// Further explanation of fingerprints is given [in the Willow specification](https://willowprotocol.org/specs/rbsr/index.html#rbsr_parameters),

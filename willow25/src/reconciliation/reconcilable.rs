@@ -5,8 +5,6 @@ use crate::prelude::*;
 use alloc::borrow::Cow;
 use order_theory::{GreatestElement, LeastElement};
 
-// TODO: Tests!?
-
 /// A trait describing types which can be interpreted as an [`AreaSice`] to be recursively fingerprinted and split as part of [region-based set reconciliation](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) of a Willow [`Store`].
 pub trait Reconcilable {
     // Is this `Cow` a silly, premature optimisation? Most area-like things don't have an
@@ -91,10 +89,9 @@ pub trait ReconciliationOrdered: Coordinatelike {
             .into()
     }
 
-    /// Compares `self` to another [`Entrylike`] value according to their [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
+    /// Compares `self` to another [`Coordinatelike`] value according to their [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
     ///
-    /// This is a [partial order](https://en.wikipedia.org/wiki/Partially_ordered_set) only in the sense that [`Entrylike`] values of differing [`NamespaceId`] are incomparable.
-    /// For any two values corresponding to the same namespace, the order is total and the result of the comparison will be a [`Some`] variant.
+    /// Note that this comparison is not meaningful between [`Namespaced`] values (such as [`Entries`](Entry)) of differing [`NamespaceId`].
     fn reconciliation_cmp<C: Coordinatelike>(&self, other: &C) -> Ordering {
         match self.timestamp().cmp(&other.timestamp()) {
             Ordering::Equal => (),

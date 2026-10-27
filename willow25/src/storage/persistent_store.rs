@@ -1455,8 +1455,6 @@ impl SummarisableStore for PersistentStore {
                 .payload_digest(digest)
                 .build();
 
-            // TODO: Interest limit checks
-
             let bytes_available = match store
                 .load_payload(namespace_id, &entry)
                 .await

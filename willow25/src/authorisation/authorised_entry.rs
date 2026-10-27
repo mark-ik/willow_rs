@@ -407,6 +407,7 @@ pub struct AuthorisedEntryWithPayload {
     pub authorised_entry: AuthorisedEntry,
 }
 
+#[cfg(feature = "dev")]
 impl<'a> Arbitrary<'a> for AuthorisedEntryWithPayload {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let payload = Vec::<u8>::arbitrary(u)?;
