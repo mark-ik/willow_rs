@@ -27,10 +27,10 @@ pub trait SummarisableStore: Store {
     /// The fingerprint is evaluated over the [newest](Entry::is_newer_than) subset of entries in the region such that the total number of entries contributing
     /// to the fingerprint is no greater than `max_count`, and the sum of their [payload lengths](`Entry::payload_length`) is not more
     /// than `max_size`.
-    async fn fingerprint<T: Reconcilable>(
+    async fn fingerprint<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError>;
@@ -40,10 +40,10 @@ pub trait SummarisableStore: Store {
     /// The count is evaluated over the [newest](Entry::is_newer_than) subset of entries in the region such that the
     /// total number of entries is no greater than `max_count`, and the sum of their [payload lengths](`Entry::payload_length`)
     /// is not more than `max_size`.
-    async fn count_entries<T: Reconcilable>(
+    async fn count_entries<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<u64, Self::InternalError>;
@@ -53,10 +53,10 @@ pub trait SummarisableStore: Store {
     /// The summary is evaluated over the [newest](Entry::is_newer_than) subset of entries in the region such that the total number
     /// of entries contributing to the summary is no greater than `max_count`, and the sum of their [payload lengths](`Entry::payload_length`)
     /// is not more than `max_size`.
-    async fn summarise<T: Reconcilable>(
+    async fn summarise<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<Summary, Self::InternalError>;

@@ -947,10 +947,10 @@ impl SummarisableStore for MemoryStore {
         Ok(())
     }
 
-    async fn fingerprint<T: Reconcilable>(
+    async fn fingerprint<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError> {
@@ -972,10 +972,10 @@ impl SummarisableStore for MemoryStore {
         Ok(fingerprint)
     }
 
-    async fn count_entries<T: Reconcilable>(
+    async fn count_entries<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<u64, Self::InternalError> {
@@ -995,10 +995,10 @@ impl SummarisableStore for MemoryStore {
         Ok(count)
     }
 
-    async fn summarise<T: Reconcilable>(
+    async fn summarise<R: Reconcilable>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &T,
+        region: &R,
         max_count: u64,
         max_size: u64,
     ) -> Result<Summary, Self::InternalError> {
