@@ -270,6 +270,13 @@ name = "store_summary_memory"
 path = "fuzz_targets/store/summary_memory.rs"
 test = false
 
+[[bin]]
+bench = false
+doc = false
+name = "store_summary_persistent"
+path = "fuzz_targets/store/summary_persistent.rs"
+test = false
+
 [dependencies]
 arbitrary = { version = "1.0.2", features = ["derive"] }
 bab_rs = "0.8.0"
