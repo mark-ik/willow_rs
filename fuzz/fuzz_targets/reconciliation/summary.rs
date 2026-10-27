@@ -1,7 +1,6 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use ufotofu::pipe;
 use willow25::reconciliation::{LengthyAuthorisedEntry, Monoid, Summary};
 
 // Generates a collection of LengthyAuthorisedEntries, plus three individual LengthyAuthorisedEntries.
@@ -23,11 +22,9 @@ fuzz_target!(|data: (
 
     collection.truncate(4096);
 
-    let mut summary = Summary::default();
-    let mut ordered_summary = Summary::default();
-
     pollster::block_on(async {
-        let Ok(()) = pipe(&collection, &mut summary).await;
+        let summary = Summary::from_iterator(collection.iter()).await;
+        // let Ok(()) = pipe(&collection, &mut summary).await;
 
         // Check A)
         if collection.is_empty() {
@@ -44,7 +41,7 @@ fuzz_target!(|data: (
 
         // Check D)
         collection.sort_by(|a, b| a.entry().cmp(b.entry()));
-        let Ok(()) = pipe(&collection, &mut ordered_summary).await;
+        let ordered_summary = Summary::from_iterator(collection.iter()).await;
         assert_eq!(summary, ordered_summary);
 
         // Check E)

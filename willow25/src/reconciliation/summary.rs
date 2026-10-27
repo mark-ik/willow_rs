@@ -1,3 +1,5 @@
+use core::borrow::Borrow;
+
 use super::LengthyAuthorisedEntry;
 use crate::prelude::*;
 use bab_rs::{Hasher, HasherWrite, WIDTH, William3Digest, William3Hasher};
@@ -26,7 +28,13 @@ impl Fingerprint {
 
         let mut hasher = William3Hasher::new();
 
-        let mut buffer = Vec::new();
+        let mut buffer = Vec::with_capacity(
+            entry
+                .as_ref()
+                .authorisation_token()
+                .len_of_encoding()
+                .max(entry.as_ref().len_of_encoding()),
+        );
 
         hasher.write(entry.available().to_be_bytes().as_slice());
 
@@ -48,6 +56,23 @@ impl Fingerprint {
         hasher.write(&buffer);
 
         Self(hasher.finish())
+    }
+
+    // This is probably more sensible than making a fingerprint a consumer, isn't it?
+    /// Iteratively computes a [`Fingerprint`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+    pub async fn from_iterator<I, E>(iterator: I) -> Self
+    where
+        I: Iterator<Item = E>,
+        E: Borrow<LengthyAuthorisedEntry>,
+    {
+        let mut fingerprint = Fingerprint::neutral();
+
+        for entry in iterator {
+            let new_contribution = Fingerprint::new(entry.borrow()).await;
+            fingerprint.combine_in_place(&new_contribution);
+        }
+
+        fingerprint
     }
 }
 
@@ -80,6 +105,19 @@ impl Summary {
         }
     }
 
+    /// Iteratively computes a [`Summary`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+    pub async fn from_iterator<I, E>(iterator: I) -> Self
+    where
+        I: Iterator<Item = E>,
+        E: Borrow<LengthyAuthorisedEntry>,
+    {
+        let mut summary = Summary::neutral();
+        for entry in iterator {
+            summary.combine_in_place(&Summary::new(entry.borrow()).await);
+        }
+        summary
+    }
+
     /// Returns the number of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) in the collection described by `self`.
     pub fn count(&self) -> u64 {
         self.count
@@ -91,11 +129,10 @@ impl Summary {
     }
 }
 
-/// A trait describing types whose values form a [monoid](https://en.wikipedia.org/wiki/Monoid) under some [`combine`] operation.
+/// A trait describing types whose values form a [monoid](https://en.wikipedia.org/wiki/Monoid) under some [`combine`](Monoid::combine) operation.
 pub trait Monoid {
     /// The neutral value in the monoid.
     fn neutral() -> Self;
-    #[allow(dead_code)]
     /// Returns the resulting value when the monoid operation is applied to `self` and `other`.
     fn combine(&self, other: &Self) -> Self;
     /// Updates the value of `self` to be the result of applying the monoid operation between `self` and `other`.
@@ -145,47 +182,5 @@ impl Monoid for Summary {
 
     fn neutral() -> Self {
         Self::default()
-    }
-}
-
-impl<'a> Consumer for &'a mut Fingerprint {
-    type Item = &'a LengthyAuthorisedEntry;
-
-    type Final = ();
-
-    type Error = Infallible;
-
-    async fn consume(&mut self, val: Either<Self::Item, Self::Final>) -> Result<(), Self::Error> {
-        if let Left(entry) = val {
-            let fingerprint = Fingerprint::new(entry).await;
-            self.combine_in_place(&fingerprint);
-        }
-
-        Ok(())
-    }
-
-    async fn flush(&mut self) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
-impl<'a> Consumer for &'a mut Summary {
-    type Item = &'a LengthyAuthorisedEntry;
-
-    type Final = ();
-
-    type Error = Infallible;
-
-    async fn consume(&mut self, val: Either<Self::Item, Self::Final>) -> Result<(), Self::Error> {
-        if let Left(entry) = val {
-            let summary = Summary::new(entry).await;
-            self.combine_in_place(&summary);
-        }
-
-        Ok(())
-    }
-
-    async fn flush(&mut self) -> Result<(), Self::Error> {
-        Ok(())
     }
 }

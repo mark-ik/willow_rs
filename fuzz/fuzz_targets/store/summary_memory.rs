@@ -3,7 +3,7 @@ use std::convert::Infallible;
 
 use libfuzzer_sys::fuzz_target;
 
-use ufotofu::{IntoConsumer, IntoProducer, pipe};
+use ufotofu::{IntoConsumer, IntoProducer};
 use willow_fuzz::store::*;
 use willow_fuzz::test_parameters::TestNamespace::{Family, Project, Wiki};
 use willow_fuzz::test_parameters::{TestSubspace, write_cap};
@@ -105,8 +105,8 @@ fuzz_target!(|data: (
             assert_eq!(count_from_store, interesting_count);
 
             // Check D)
-            let mut manual_fingerprint = Fingerprint::default();
-            let Ok(()) = pipe(&interesting_collection, &mut manual_fingerprint).await;
+            let manual_fingerprint =
+                Fingerprint::from_iterator(interesting_collection.iter()).await;
             let Ok(fingerprint_from_store) = store
                 .fingerprint(
                     &namespace.id(),
