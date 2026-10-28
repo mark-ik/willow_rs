@@ -854,7 +854,6 @@ impl SummarisableStore for MemoryStore {
     {
         let mut collected = Vec::new();
 
-        // TODO: This is a write guard everywhere else, but looks like it could be a read guard? What am I missing?
         let store = self.rc.write().await;
 
         let Some(namespace_store) = store.namespaces.get(namespace_id) else {
