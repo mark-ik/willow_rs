@@ -91,6 +91,7 @@ impl AsRef<[u8; WIDTH]> for Fingerprint {
 
 /// The [`Fingerprint`] of some collection of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry), together with a count of the entries in that collection.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "dev", derive(arbitrary::Arbitrary))]
 pub struct Summary {
     count: u64,
     fingerprint: Fingerprint,
@@ -195,7 +196,7 @@ impl Monoid for Fingerprint {
 impl Monoid for Summary {
     fn combine(&self, other: &Self) -> Self {
         Self {
-            count: self.count + other.count,
+            count: self.count.saturating_add(other.count),
             fingerprint: self.fingerprint.combine(&other.fingerprint),
         }
     }

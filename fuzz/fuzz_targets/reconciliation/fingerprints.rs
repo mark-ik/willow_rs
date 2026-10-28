@@ -3,19 +3,19 @@
 use libfuzzer_sys::fuzz_target;
 use willow25::reconciliation::{Fingerprint, LengthyAuthorisedEntry, Monoid};
 
-// Generates a collection of LengthyAuthorisedEntries, plus three individual LengthyAuthorisedEntries.
+// Generates a collection of LengthyAuthorisedEntries, plus three Fingerprints.
 // Checks:
 //
 //     A) That the fingerprint over the collection is the neutral fingerprint iff the collection is empty,
 //     B) That combining the fingerprint over the collection with the neutral fingerprint results in the fingerprint over the collection,
-//     C) That the ordering of the collection does not affect the value of the fingerprint (the commutative property), and
-//     D) That the order of evaluation of the fingerprint over the three individual entries does not affect the value of the fingerprint (the associative property).
+//     C) That the order in which fingerprints are combined does not affect the value of the combined fingerprint (the commutative property), and
+//     D) That the order of evaluation of fingerprint combinations does not affect the value of the combined fingerprint (the associative property).
 
 fuzz_target!(|data: (
     Vec<LengthyAuthorisedEntry>,
-    LengthyAuthorisedEntry,
-    LengthyAuthorisedEntry,
-    LengthyAuthorisedEntry
+    Fingerprint,
+    Fingerprint,
+    Fingerprint
 )| {
     let (mut collection, a, b, c) = data;
 
@@ -35,14 +35,9 @@ fuzz_target!(|data: (
         assert_eq!(fingerprint, Fingerprint::neutral().combine(&fingerprint));
 
         // Check C)
-        collection.sort_by(|a, b| a.entry().cmp(b.entry()));
-        let ordered_fingerprint = Fingerprint::from_entries(collection.iter());
-        assert_eq!(fingerprint, ordered_fingerprint);
+        assert_eq!(a.combine(&b), b.combine(&a));
 
         // Check D)
-        let a = Fingerprint::new(&a);
-        let b = Fingerprint::new(&b);
-        let c = Fingerprint::new(&c);
         assert_eq!(a.combine(&b.combine(&c)), (a.combine(&b)).combine(&c));
     })
 });

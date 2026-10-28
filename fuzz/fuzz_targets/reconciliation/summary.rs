@@ -9,45 +9,36 @@ use willow25::reconciliation::{LengthyAuthorisedEntry, Monoid, Summary};
 //     A) That the summary over the collection is the neutral summary iff the collection is empty,
 //     B) That the count component of the summary accurately reflects the number of entries in the collection,
 //     C) That combining the summary over the collection with the neutral summary results in the summary over the collection,
-//     D) That the ordering of the collection does not affect the value of the summary (the commutative property), and
-//     E) That the order of evaluation of the summary over the three individual entries does not affect the value of the summary (the associative property).
+//     D) That the order in which summaries are combined does not affect the value of the combined summary (the commutative property), and
+//     E) That the order of evaluation of summary combinations does not affect the value of the combined summary (the associative property).
 
-fuzz_target!(|data: (
-    Vec<LengthyAuthorisedEntry>,
-    LengthyAuthorisedEntry,
-    LengthyAuthorisedEntry,
-    LengthyAuthorisedEntry
-)| {
-    let (mut collection, a, b, c) = data;
+fuzz_target!(
+    |data: (Vec<LengthyAuthorisedEntry>, Summary, Summary, Summary)| {
+        let (mut collection, a, b, c) = data;
 
-    collection.truncate(4096);
+        collection.truncate(4096);
 
-    pollster::block_on(async {
-        let summary = Summary::from_entries(collection.iter());
-        // let Ok(()) = pipe(&collection, &mut summary).await;
+        pollster::block_on(async {
+            let summary = Summary::from_entries(collection.iter());
 
-        // Check A)
-        if collection.is_empty() {
-            assert_eq!(summary, Summary::neutral())
-        } else {
-            assert_ne!(summary, Summary::neutral());
-        }
+            // Check A)
+            if collection.is_empty() {
+                assert_eq!(summary, Summary::neutral())
+            } else {
+                assert_ne!(summary, Summary::neutral());
+            }
 
-        // Check B)
-        assert_eq!(collection.len() as u64, summary.count());
+            // Check B)
+            assert_eq!(collection.len() as u64, summary.count());
 
-        // Check C)
-        assert_eq!(summary, Summary::neutral().combine(&summary));
+            // Check C)
+            assert_eq!(summary, Summary::neutral().combine(&summary));
 
-        // Check D)
-        collection.sort_by(|a, b| a.entry().cmp(b.entry()));
-        let ordered_summary = Summary::from_entries(collection.iter());
-        assert_eq!(summary, ordered_summary);
+            // Check D)
+            assert_eq!(a.combine(&b), b.combine(&a));
 
-        // Check E)
-        let a = Summary::new(&a);
-        let b = Summary::new(&b);
-        let c = Summary::new(&c);
-        assert_eq!(a.combine(&b.combine(&c)), (a.combine(&b)).combine(&c));
-    })
-});
+            // Check E)
+            assert_eq!(a.combine(&b.combine(&c)), (a.combine(&b)).combine(&c));
+        })
+    }
+);
