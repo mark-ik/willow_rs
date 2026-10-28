@@ -50,7 +50,7 @@ fuzz_target!(|data: (
         let mut interesting_collection = Vec::with_capacity(4096);
         let mut complete_collection = Vec::with_capacity(4096);
 
-        let area_slice = AreaSlice::new_from_area(interest.area());
+        let area_slice = AreaSlice::from_area(interest.area());
 
         for namespace in [Family, Wiki, Project] {
             complete_collection.clear();

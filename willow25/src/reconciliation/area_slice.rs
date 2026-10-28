@@ -1,3 +1,4 @@
+use crate::groupings::cmp_subspace;
 use crate::prelude::*;
 
 #[cfg(feature = "dev")]
@@ -20,6 +21,7 @@ impl ReconciliationIndex {
         Self(timestamp, path, subspace_id)
     }
 
+    /// Returns the [`least`](LeastElement::least) [`ReconciliationIndex`] with the given [`Timestamp`].
     pub fn from_timestamp(timestamp: Timestamp) -> Self {
         Self(timestamp, Path::least(), SubspaceId::least())
     }
@@ -142,70 +144,25 @@ impl Grouping for ReconciliationRange {
     {
         let ReconciliationIndex(timestamp, path, subspace_id) = self.start();
 
-        // Run through conditions until we find a reason to exclude the coordinate:
-        // Per https://willowprotocol.org/specs/grouping-entries/index.html#ReconciliationRangeStart
-        match coord.timestamp().cmp(timestamp) {
-            // included if coordinate timestamp greater than start timestamp OR...
-            Less => return false,
-            // if coordinate timestamp equal to start timestamp AND...
-            Equal => match coord.path().cmp(path) {
-                // coordinate path greater than start path OR...
-                Less => return false,
-                // coordinate timestamp and path equal to start timestamp and path AND
-                // coordinate subspace id greater than or equal to start subspace id
-                Equal if coord.subspace_id() < subspace_id => return false,
-                _ => {}
-            },
-            _ => {}
+        if coord
+            .timestamp()
+            .cmp(timestamp)
+            .then(coord.path().cmp(path))
+            .then(coord.subspace_id().cmp(subspace_id))
+            .is_lt()
+        {
+            return false;
         }
-
-        // If here, we have failed to decide inclusion based on the start of the range,
-        // so decided based on the end, per https://willowprotocol.org/specs/grouping-entries/index.html#ReconciliationRangeEnd
 
         match self.end() {
-            // If the range is open, there is no further work to do, the coordinate is included
             None => true,
-            // If the range is closed
-            Some(ReconciliationIndex(timestamp, path, subspace_id)) => {
-                match coord.timestamp().cmp(timestamp) {
-                    // The coordinate timestamp must be less than or equal to the end timestamp,
-                    Greater => false,
-                    Less => true,
-                    Equal => match coord.path().cmp(path) {
-                        // If the coordinate timestamp is equal to the end timestamp, the coordinate path
-                        // must be less than or equal to the end path
-                        Greater => false,
-                        Less => true,
-                        // If the coordinate timestamp and path are equal to the end timestamp and path,
-                        // the the coordinate subspsace id must be less than the end subspace id
-                        Equal => coord.subspace_id() < subspace_id,
-                    },
-                }
-            }
+            Some(ReconciliationIndex(timestamp, path, subspace_id)) => coord
+                .timestamp()
+                .cmp(timestamp)
+                .then(coord.path().cmp(path))
+                .then(coord.subspace_id().cmp(subspace_id))
+                .is_lt(),
         }
-
-        // Expressed "branchlessly", and following the spec "word-for-word":
-
-        // let included_by_start = coord.timestamp() > *timestamp
-        //     || (coord.timestamp() == *timestamp && coord.path() > path)
-        //     || (coord.timestamp() == *timestamp
-        //         && coord.path() == path
-        //         && coord.subspace_id() >= subspace_id);
-
-        // let end = self.end();
-
-        // let included_by_end = match end {
-        //     Some(end) => {
-        //         coord.timestamp() < *timestamp
-        //             || (coord.timestamp() == *timestamp && coord.path() < path)
-        //             || (coord.timestamp() == *timestamp
-        //                 && coord.path() == path
-        //                 && coord.subspace_id() < subspace_id)
-        //     }
-        //     None => true,
-        // };
-
-        // included_by_start && included_by_end
     }
 
     fn intersection(&self, other: &Self) -> Result<Self, EmptyGrouping> {
@@ -214,6 +171,7 @@ impl Grouping for ReconciliationRange {
 }
 
 impl ReconciliationRange {
+    /// Returns the [`ReconciliationRange`] which [`includes`](Grouping::includes) exactly the [`Entries`](Entry) included by the given [`TimeRange`].
     pub fn from_time_range(times: TimeRange) -> Self {
         let (start, end) = times.into_parts();
 
@@ -297,7 +255,7 @@ impl AreaSlice {
     }
 
     /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) exactly the [`Entries`](Entry) included by the given [`Area`].
-    pub fn new_from_area(area: &Area) -> Self {
+    pub fn from_area(area: &Area) -> Self {
         let subspace = area.subspace().cloned();
         let path = area.path().clone();
         let reconciliation_range = ReconciliationRange::from_time_range(*area.times());
@@ -310,7 +268,7 @@ impl AreaSlice {
 
     /// Returns the [subspace `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#subspace_area_slice), which
     /// [`includes`](Grouping::includes) exactly the [`Entries`](Entry) within the subspace with the given [`SubspaceId`].
-    pub fn new_from_subspace(subspace: SubspaceId) -> Self {
+    pub fn from_subspace(subspace: SubspaceId) -> Self {
         Self {
             subspace: Some(subspace),
             path: Path::least(),
@@ -319,7 +277,7 @@ impl AreaSlice {
     }
 
     /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) all [`Entries`](Entry) with a [`Path`] prefixed by the given path.
-    pub fn new_from_path(path: Path) -> Self {
+    pub fn from_path(path: Path) -> Self {
         Self {
             subspace: None,
             path,
@@ -328,7 +286,7 @@ impl AreaSlice {
     }
 
     /// Returns the [`AreaSlice`] which includes all [`Entries`](Entry) with a [`Timestamp`] within the given [`TimeRange`].
-    pub fn new_from_time_range(times: TimeRange) -> Self {
+    pub fn from_time_range(times: TimeRange) -> Self {
         let reconciliation_range = ReconciliationRange::from_time_range(times);
 
         Self {
@@ -347,18 +305,7 @@ impl GreatestElement for AreaSlice {
 
 impl PartialOrd for AreaSlice {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        let subspace_ordering = match (self.subspace.as_ref(), other.subspace.as_ref()) {
-            (None, None) => Some(Equal),
-            (Some(_), None) => Some(Less),
-            (None, Some(_)) => Some(Greater),
-            (Some(s1), Some(s2)) => {
-                if s1 == s2 {
-                    Some(Equal)
-                } else {
-                    None
-                }
-            }
-        }?;
+        let subspace_ordering = cmp_subspace(self.subspace.as_ref(), other.subspace.as_ref())?;
 
         let path_ordering = other.path.prefix_cmp(&self.path)?;
 

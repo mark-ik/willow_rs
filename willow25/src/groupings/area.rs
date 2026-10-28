@@ -324,7 +324,7 @@ impl PartialOrd<Self> for Area {
     }
 }
 
-fn cmp_subspace(s1: Option<&SubspaceId>, s2: Option<&SubspaceId>) -> Option<Ordering> {
+pub(crate) fn cmp_subspace(s1: Option<&SubspaceId>, s2: Option<&SubspaceId>) -> Option<Ordering> {
     match (s1, s2) {
         (None, None) => Some(Ordering::Equal),
         (Some(_), None) => Some(Ordering::Less),

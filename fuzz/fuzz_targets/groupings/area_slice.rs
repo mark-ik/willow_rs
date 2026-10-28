@@ -34,7 +34,7 @@ fuzz_target!(
             }
         }
 
-        let subspace_area_slice: AreaSlice = AreaSlice::new_from_subspace(subspace_id.clone());
+        let subspace_area_slice: AreaSlice = AreaSlice::from_subspace(subspace_id.clone());
 
         assert_eq!(
             subspace_area_slice.includes(&val1),
