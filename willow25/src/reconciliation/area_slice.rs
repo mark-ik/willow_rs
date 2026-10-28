@@ -35,13 +35,7 @@ impl<C: Coordinatelike> PartialEq<C> for ReconciliationIndex {
 
 impl<C: Coordinatelike> PartialOrd<C> for ReconciliationIndex {
     fn partial_cmp(&self, other: &C) -> Option<Ordering> {
-        Some(
-            self.timestamp().cmp(&other.timestamp()).then(
-                self.path()
-                    .cmp(other.path())
-                    .then(self.subspace_id().cmp(other.subspace_id())),
-            ),
-        )
+        Some(reconciliation_cmp(self, other))
     }
 }
 
@@ -356,7 +350,11 @@ impl Grouping for AreaSlice {
 /// Compares [`Coordinatelike`] values according to their [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
 ///
 /// Note that this comparison is not meaningful between [`Namespaced`] values (such as [`Entries`](Entry)) of differing [`NamespaceId`].
-pub fn reconciliation_cmp<C1: Coordinatelike, C2: Coordinatelike>(a: &C1, b: &C2) -> Ordering {
+pub fn reconciliation_cmp<C1, C2>(a: &C1, b: &C2) -> Ordering
+where
+    C1: Coordinatelike,
+    C2: Coordinatelike,
+{
     a.timestamp().cmp(&b.timestamp()).then(
         a.path()
             .cmp(b.path())
