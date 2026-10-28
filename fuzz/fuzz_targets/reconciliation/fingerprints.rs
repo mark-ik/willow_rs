@@ -22,7 +22,7 @@ fuzz_target!(|data: (
     collection.truncate(4096);
 
     pollster::block_on(async {
-        let fingerprint = Fingerprint::from_iterator(collection.iter()).await;
+        let fingerprint = Fingerprint::from_entries(collection.iter());
 
         // Check A)
         if collection.is_empty() {
@@ -36,13 +36,13 @@ fuzz_target!(|data: (
 
         // Check C)
         collection.sort_by(|a, b| a.entry().cmp(b.entry()));
-        let ordered_fingerprint = Fingerprint::from_iterator(collection.iter()).await;
+        let ordered_fingerprint = Fingerprint::from_entries(collection.iter());
         assert_eq!(fingerprint, ordered_fingerprint);
 
         // Check D)
-        let a = Fingerprint::new(&a).await;
-        let b = Fingerprint::new(&b).await;
-        let c = Fingerprint::new(&c).await;
+        let a = Fingerprint::new(&a);
+        let b = Fingerprint::new(&b);
+        let c = Fingerprint::new(&c);
         assert_eq!(a.combine(&b.combine(&c)), (a.combine(&b)).combine(&c));
     })
 });

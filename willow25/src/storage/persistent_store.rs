@@ -1509,7 +1509,7 @@ impl SummarisableStore for PersistentStore {
         let accumulate =
             async |item: Either<LengthyAuthorisedEntry, Infallible>| -> Result<(), Infallible> {
                 let Left(entry) = item;
-                fingerprint.combine_in_place(&Fingerprint::new(&entry).await);
+                fingerprint.combine_in_place(&Fingerprint::new(&entry));
                 Ok(())
             };
 
@@ -1565,7 +1565,7 @@ impl SummarisableStore for PersistentStore {
         let accumulate =
             async |item: Either<LengthyAuthorisedEntry, Infallible>| -> Result<(), Infallible> {
                 let Left(entry) = item;
-                summary.combine_in_place(&Summary::new(&entry).await);
+                summary.combine_in_place(&Summary::new(&entry));
                 Ok(())
             };
 

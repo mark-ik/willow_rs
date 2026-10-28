@@ -957,7 +957,7 @@ impl SummarisableStore for MemoryStore {
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
             let Left(entry) = value;
 
-            fingerprint.combine_in_place(&Fingerprint::new(&entry).await);
+            fingerprint.combine_in_place(&Fingerprint::new(&entry));
             Ok::<(), Infallible>(())
         };
 
@@ -1016,7 +1016,7 @@ impl SummarisableStore for MemoryStore {
 
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
             let Left(entry) = value;
-            summary.combine_in_place(&Summary::new(&entry).await);
+            summary.combine_in_place(&Summary::new(&entry));
             Ok::<(), Infallible>(())
         };
 

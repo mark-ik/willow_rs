@@ -23,7 +23,7 @@ fuzz_target!(|data: (
     collection.truncate(4096);
 
     pollster::block_on(async {
-        let summary = Summary::from_iterator(collection.iter()).await;
+        let summary = Summary::from_entries(collection.iter());
         // let Ok(()) = pipe(&collection, &mut summary).await;
 
         // Check A)
@@ -41,13 +41,13 @@ fuzz_target!(|data: (
 
         // Check D)
         collection.sort_by(|a, b| a.entry().cmp(b.entry()));
-        let ordered_summary = Summary::from_iterator(collection.iter()).await;
+        let ordered_summary = Summary::from_entries(collection.iter());
         assert_eq!(summary, ordered_summary);
 
         // Check E)
-        let a = Summary::new(&a).await;
-        let b = Summary::new(&b).await;
-        let c = Summary::new(&c).await;
+        let a = Summary::new(&a);
+        let b = Summary::new(&b);
+        let c = Summary::new(&c);
         assert_eq!(a.combine(&b.combine(&c)), (a.combine(&b)).combine(&c));
     })
 });

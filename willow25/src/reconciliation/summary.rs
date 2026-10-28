@@ -19,46 +19,48 @@ impl Fingerprint {
     }
 
     /// Computes the [`Fingerprint`] of a single [`LengthyAuthorisedEntry`].
-    pub async fn new(entry: &LengthyAuthorisedEntry) -> Self {
+    pub fn new(entry: &LengthyAuthorisedEntry) -> Self {
         // TODO: streamline this with ufotofu integrations for (bab) hashers.
         // - re-use the internal buffers of the hasher
         // - simplify this implementation
 
         let mut hasher = William3Hasher::new();
 
-        let mut buffer = Vec::with_capacity(
-            entry
+        pollster::block_on(async {
+            let mut buffer = Vec::with_capacity(
+                entry
+                    .as_ref()
+                    .authorisation_token()
+                    .len_of_encoding()
+                    .max(entry.as_ref().len_of_encoding()),
+            );
+
+            hasher.write(entry.available().to_be_bytes().as_slice());
+
+            let Ok(()) = entry
                 .as_ref()
                 .authorisation_token()
-                .len_of_encoding()
-                .max(entry.as_ref().len_of_encoding()),
-        );
+                .encode(&mut (&mut buffer).into_consumer())
+                .await;
 
-        hasher.write(entry.available().to_be_bytes().as_slice());
+            hasher.write(&buffer);
 
-        let Ok(()) = entry
-            .as_ref()
-            .authorisation_token()
-            .encode(&mut (&mut buffer).into_consumer())
-            .await;
+            buffer.clear();
 
-        hasher.write(&buffer);
+            let Ok(()) = entry
+                .as_ref()
+                .encode_entry(&mut (&mut buffer).into_consumer())
+                .await;
 
-        buffer.clear();
-
-        let Ok(()) = entry
-            .as_ref()
-            .encode_entry(&mut (&mut buffer).into_consumer())
-            .await;
-
-        hasher.write(&buffer);
+            hasher.write(&buffer);
+        });
 
         Self(hasher.finish())
     }
 
     // This is probably more sensible than making a fingerprint a consumer, isn't it?
     /// Iteratively computes a [`Fingerprint`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
-    pub async fn from_iterator<I, E>(iterator: I) -> Self
+    pub fn from_entries<I, E>(iterator: I) -> Self
     where
         I: Iterator<Item = E>,
         E: Borrow<LengthyAuthorisedEntry>,
@@ -66,7 +68,7 @@ impl Fingerprint {
         let mut fingerprint = Fingerprint::neutral();
 
         for entry in iterator {
-            let new_contribution = Fingerprint::new(entry.borrow()).await;
+            let new_contribution = Fingerprint::new(entry.borrow());
             fingerprint.combine_in_place(&new_contribution);
         }
 
@@ -95,8 +97,8 @@ pub struct Summary {
 
 impl Summary {
     /// Creates a summary of a single [`LengthyAuthorisedEntry`].
-    pub async fn new(entry: &LengthyAuthorisedEntry) -> Self {
-        let fingerprint = Fingerprint::new(entry).await;
+    pub fn new(entry: &LengthyAuthorisedEntry) -> Self {
+        let fingerprint = Fingerprint::new(entry);
         Self {
             count: 1,
             fingerprint,
@@ -104,14 +106,14 @@ impl Summary {
     }
 
     /// Iteratively computes a [`Summary`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
-    pub async fn from_iterator<I, E>(iterator: I) -> Self
+    pub fn from_entries<I, E>(iterator: I) -> Self
     where
         I: Iterator<Item = E>,
         E: Borrow<LengthyAuthorisedEntry>,
     {
         let mut summary = Summary::neutral();
         for entry in iterator {
-            summary.combine_in_place(&Summary::new(entry.borrow()).await);
+            summary.combine_in_place(&Summary::new(entry.borrow()));
         }
         summary
     }
@@ -135,6 +137,29 @@ pub trait Monoid {
     fn combine(&self, other: &Self) -> Self;
     /// Updates the value of `self` to be the result of applying the monoid operation between `self` and `other`.
     fn combine_in_place(&mut self, other: &Self);
+    /// Returns the resulting value when every value in the given [`Iterator`] is [`combined`](Monoid::combine)
+    /// in sequence.
+    fn from_iterator<I, M>(iterator: I) -> Self
+    where
+        I: Iterator<Item = M>,
+        M: Borrow<Self>,
+        Self: Sized,
+    {
+        let mut combined = Self::neutral();
+        combined.combine_in_place_from_iterator(iterator);
+        combined
+    }
+    /// Updates `self` to be the result of [`combining`](Monoid::combine) every item in the given
+    /// [`Iterator`] with `self`, in sequence.
+    fn combine_in_place_from_iterator<I, M>(&mut self, iterator: I)
+    where
+        I: Iterator<Item = M>,
+        M: Borrow<Self>,
+    {
+        for value in iterator {
+            self.combine_in_place(&value.borrow());
+        }
+    }
 }
 
 impl Monoid for Fingerprint {

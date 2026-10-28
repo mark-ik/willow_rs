@@ -112,8 +112,7 @@ fuzz_target!(|data: (
             assert_eq!(count_from_store, interesting_count);
 
             // Check D)
-            let manual_fingerprint =
-                Fingerprint::from_iterator(interesting_collection.iter()).await;
+            let manual_fingerprint = Fingerprint::from_entries(interesting_collection.iter());
             let fingerprint_from_store = store
                 .fingerprint(
                     &namespace.id(),
