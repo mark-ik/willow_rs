@@ -9,7 +9,8 @@ use ufotofu::codec_prelude::*;
 ///
 /// Further explanation of fingerprints is given [in the Willow specification](https://willowprotocol.org/specs/rbsr/index.html#rbsr_parameters),
 /// and the [Willow25](https://willowprotocol.org/specs/willow25/#willow25_cs_general) specification gives the parameterisation instantiated here.
-#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "dev", derive(arbitrary::Arbitrary))]
 pub struct Fingerprint(William3Digest);
 
 impl Fingerprint {
@@ -89,7 +90,7 @@ impl AsRef<[u8; WIDTH]> for Fingerprint {
 }
 
 /// The [`Fingerprint`] of some collection of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry), together with a count of the entries in that collection.
-#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Summary {
     count: u64,
     fingerprint: Fingerprint,
@@ -163,9 +164,10 @@ pub trait Monoid {
 }
 
 impl Monoid for Fingerprint {
-    fn combine(&self, rhs: &Self) -> Self {
+    /// Performs addition modulo 2<sup>256</sup> between the underlying bytes of `self` and `other`, returning the result as a new [`Fingerprint`].
+    fn combine(&self, other: &Self) -> Self {
         let lhs_bytes = self.0.as_bytes();
-        let rhs_bytes = rhs.0.as_bytes();
+        let rhs_bytes = other.0.as_bytes();
         let mut sum_bytes = [0u8; WIDTH];
 
         let mut carry = false;
@@ -186,7 +188,7 @@ impl Monoid for Fingerprint {
     }
 
     fn neutral() -> Self {
-        Self::default()
+        Self(William3Digest::from([0u8; 32]))
     }
 }
 
@@ -204,6 +206,9 @@ impl Monoid for Summary {
     }
 
     fn neutral() -> Self {
-        Self::default()
+        Self {
+            count: 0,
+            fingerprint: Fingerprint::neutral(),
+        }
     }
 }

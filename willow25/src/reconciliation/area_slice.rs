@@ -131,12 +131,6 @@ impl PredecessorExceptForLeast for ReconciliationIndex {}
 /// A range over the [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order) of [`Entries`](Entry).
 pub type ReconciliationRange = WillowRange<ReconciliationIndex>;
 
-impl Default for ReconciliationRange {
-    fn default() -> Self {
-        ReconciliationRange::full()
-    }
-}
-
 impl Grouping for ReconciliationRange {
     fn includes<Coord>(&self, coord: &Coord) -> bool
     where
@@ -190,7 +184,7 @@ impl ReconciliationRange {
 /// [AreaSlices](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) can be derived directly from an equivalent [`Area`], and can group the corresponding
 /// [`Entries`](Entry) of a [`Store`] at finer granularity. This makes them ideal for the implementation of [region based set reconciliation](https://willowprotocol.org/specs/rbsr/index.html#region_based_set_reconciliation)
 /// of Willow [`Stores`](Store), which requires that an area be recursively subdivided. They are, however, too expressive for application-level interfaces.
-#[derive(Default, Debug, PartialEq, Eq, Clone, Hash)]
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaSlice {
     subspace: Option<SubspaceId>,
@@ -215,7 +209,7 @@ impl AreaSlice {
 
     /// Returns the [full `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#full_area_slice), which [`includes`](Grouping::includes) every [`Entry`] of a given [`Namespace`](NamespaceId).
     pub fn full() -> Self {
-        AreaSlice::default()
+        AreaSlice::new(None, Path::least(), ReconciliationRange::full())
     }
 
     /// Returns `true` if `self` is the [full `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#full_area_slice), else `false`.
@@ -299,7 +293,7 @@ impl AreaSlice {
 
 impl GreatestElement for AreaSlice {
     fn greatest() -> Self {
-        AreaSlice::default()
+        AreaSlice::full()
     }
 }
 
