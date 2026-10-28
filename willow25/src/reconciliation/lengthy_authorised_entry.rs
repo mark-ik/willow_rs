@@ -38,7 +38,10 @@ impl LengthyAuthorisedEntry {
     }
 
     /// Constructs a new [`LengthyAuthorisedEntry`] from an [`AuthorisedEntry`] and the length of its available payload.
-    pub(crate) fn new(entry: AuthorisedEntry, available: u64) -> Self {
+    ///
+    /// In debug builds, this method will panic if `available > entry.payload_length()`.
+    /// In release builds, it will instead silently construct an invalid (but otherwise safe) [`LengthyAuthorisedEntry`].
+    pub fn new(entry: AuthorisedEntry, available: u64) -> Self {
         debug_assert!(
             available <= entry.payload_length(),
             "claimed {} bytes available for a payload of only {} bytes",
@@ -50,8 +53,10 @@ impl LengthyAuthorisedEntry {
     }
 
     /// Sets the count of available payload bytes to the provided value.
-    #[allow(dead_code)]
-    pub(crate) fn set_availability(&mut self, new_availability: u64) {
+    ///
+    /// In debug builds, this method will panic if `new_availability > self.entry().payload_length()`.
+    /// In release builds, it will instead silently place `self` in an invalid (but safe) state.
+    pub fn set_availability(&mut self, new_availability: u64) {
         debug_assert!(
             new_availability <= self.entry.payload_length(),
             "claimed {} bytes available for a payload of only {} bytes",
@@ -68,11 +73,7 @@ impl<'a> Arbitrary<'a> for LengthyAuthorisedEntry {
     fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
         let entry = AuthorisedEntry::arbitrary(u)?;
 
-        let available = match entry.payload_length() {
-            u64::MAX => u64::arbitrary(u)?,
-            0 => 0,
-            n => u64::arbitrary(u)? % (n + 1),
-        };
+        let available = u64::arbitrary(u)?.min(entry.payload_length());
 
         Ok(LengthyAuthorisedEntry { entry, available })
     }
