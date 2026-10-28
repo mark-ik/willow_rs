@@ -19,6 +19,10 @@ impl ReconciliationIndex {
     pub fn new(timestamp: Timestamp, path: Path, subspace_id: SubspaceId) -> Self {
         Self(timestamp, path, subspace_id)
     }
+
+    pub fn from_timestamp(timestamp: Timestamp) -> Self {
+        Self(timestamp, Path::least(), SubspaceId::least())
+    }
 }
 
 impl<C: Coordinatelike> PartialEq<C> for ReconciliationIndex {
@@ -29,17 +33,13 @@ impl<C: Coordinatelike> PartialEq<C> for ReconciliationIndex {
 
 impl<C: Coordinatelike> PartialOrd<C> for ReconciliationIndex {
     fn partial_cmp(&self, other: &C) -> Option<Ordering> {
-        match self.timestamp().cmp(&other.timestamp()) {
-            Equal => (),
-            ordering => return Some(ordering),
-        }
-
-        match self.path().cmp(other.path()) {
-            Equal => (),
-            ordering => return Some(ordering),
-        }
-
-        Some(self.subspace_id().cmp(other.subspace_id()))
+        Some(
+            self.timestamp().cmp(&other.timestamp()).then(
+                self.path()
+                    .cmp(other.path())
+                    .then(self.subspace_id().cmp(other.subspace_id())),
+            ),
+        )
     }
 }
 
@@ -56,12 +56,6 @@ impl Keylike for ReconciliationIndex {
 impl Coordinatelike for ReconciliationIndex {
     fn timestamp(&self) -> Timestamp {
         self.0
-    }
-}
-
-impl From<Timestamp> for ReconciliationIndex {
-    fn from(value: Timestamp) -> Self {
-        Self(value, Path::least(), SubspaceId::least())
     }
 }
 
@@ -219,13 +213,16 @@ impl Grouping for ReconciliationRange {
     }
 }
 
-impl From<TimeRange> for ReconciliationRange {
-    fn from(value: TimeRange) -> Self {
-        let (start, end) = value.into_parts();
-        let start = start.into();
+impl ReconciliationRange {
+    pub fn from_time_range(times: TimeRange) -> Self {
+        let (start, end) = times.into_parts();
+
         match end {
-            Some(end) => ReconciliationRange::new_closed(start, end.into()),
-            None => ReconciliationRange::new_open(start),
+            Some(end) => ReconciliationRange::new_closed(
+                ReconciliationIndex::from_timestamp(start),
+                ReconciliationIndex::from_timestamp(end),
+            ),
+            None => ReconciliationRange::new_open(ReconciliationIndex::from_timestamp(start)),
         }
     }
 }
@@ -298,55 +295,53 @@ impl AreaSlice {
     pub fn reconciliation_range(&self) -> &ReconciliationRange {
         &self.reconciliation_range
     }
-}
 
-impl GreatestElement for AreaSlice {
-    fn greatest() -> Self {
-        AreaSlice::default()
-    }
-}
-
-impl From<Area> for AreaSlice {
-    fn from(value: Area) -> Self {
-        let subspace = value.subspace().cloned();
-        let path = value.path().clone();
-        let reconciliation_range = (*value.times()).into();
+    /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) exactly the [`Entries`](Entry) included by the given [`Area`].
+    pub fn new_from_area(area: &Area) -> Self {
+        let subspace = area.subspace().cloned();
+        let path = area.path().clone();
+        let reconciliation_range = ReconciliationRange::from_time_range(*area.times());
         Self {
             subspace,
             path,
             reconciliation_range,
         }
     }
-}
 
-impl From<SubspaceId> for AreaSlice {
-    fn from(value: SubspaceId) -> Self {
-        AreaSlice {
-            subspace: Some(value),
+    /// Returns the [subspace `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#subspace_area_slice), which
+    /// [`includes`](Grouping::includes) exactly the [`Entries`](Entry) within the subspace with the given [`SubspaceId`].
+    pub fn new_from_subspace(subspace: SubspaceId) -> Self {
+        Self {
+            subspace: Some(subspace),
             path: Path::least(),
             reconciliation_range: ReconciliationRange::full(),
         }
     }
-}
 
-impl From<Path> for AreaSlice {
-    fn from(value: Path) -> Self {
-        AreaSlice {
+    /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) all [`Entries`](Entry) with a [`Path`] prefixed by the given path.
+    pub fn new_from_path(path: Path) -> Self {
+        Self {
             subspace: None,
-            path: value,
-            reconciliation_range: ReconciliationRange::default(),
+            path,
+            reconciliation_range: ReconciliationRange::full(),
         }
     }
-}
 
-impl From<TimeRange> for AreaSlice {
-    fn from(value: TimeRange) -> Self {
-        let reconciliation_range = value.into();
-        AreaSlice {
+    /// Returns the [`AreaSlice`] which includes all [`Entries`](Entry) with a [`Timestamp`] within the given [`TimeRange`].
+    pub fn new_from_time_range(times: TimeRange) -> Self {
+        let reconciliation_range = ReconciliationRange::from_time_range(times);
+
+        Self {
             subspace: None,
             path: Path::least(),
             reconciliation_range,
         }
+    }
+}
+
+impl GreatestElement for AreaSlice {
+    fn greatest() -> Self {
+        AreaSlice::default()
     }
 }
 
@@ -415,4 +410,25 @@ impl Grouping for AreaSlice {
             reconciliation_range,
         })
     }
+}
+
+/// Compares [`Coordinatelike`] values according to their [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
+///
+/// Note that this comparison is not meaningful between [`Namespaced`] values (such as [`Entries`](Entry)) of differing [`NamespaceId`].
+pub fn reconciliation_cmp<C1: Coordinatelike, C2: Coordinatelike>(a: &C1, b: &C2) -> Ordering {
+    a.timestamp().cmp(&b.timestamp()).then(
+        a.path()
+            .cmp(b.path())
+            .then(a.subspace_id().cmp(b.subspace_id())),
+    )
+}
+
+/// Returns the [`ReconciliationIndex`] composed of the [`Timestamp`], [`Path`], and [`SubspaceId`] of the given coordinate.
+pub fn reconciliation_index<C: Coordinatelike>(coord: &C) -> ReconciliationIndex {
+    (
+        coord.timestamp(),
+        coord.path().clone(),
+        coord.subspace_id().clone(),
+    )
+        .into()
 }

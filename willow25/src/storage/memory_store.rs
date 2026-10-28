@@ -841,21 +841,18 @@ impl PayloadPrefixStore for MemoryStore {
 }
 
 impl SummarisableStore for MemoryStore {
-    async fn get_region<R, C>(
+    async fn get_region<C>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
-        R: Reconcilable,
         C: Consumer<Item = LengthyAuthorisedEntry>,
     {
         let mut collected = Vec::new();
-
-        let area_slice = region.as_area_slice();
 
         // TODO: This is a write guard everywhere else, but looks like it could be a read guard? What am I missing?
         let store = self.rc.write().await;
@@ -948,16 +945,13 @@ impl SummarisableStore for MemoryStore {
         Ok(())
     }
 
-    async fn fingerprint<R>(
+    async fn fingerprint(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Fingerprint, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<Fingerprint, Self::InternalError> {
         let mut fingerprint = Fingerprint::neutral();
 
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -970,22 +964,25 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .get_region(
+                namespace_id,
+                area_slice,
+                max_count,
+                max_size,
+                &mut accumulator,
+            )
             .await;
 
         Ok(fingerprint)
     }
 
-    async fn count_entries<R>(
+    async fn count_entries(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<u64, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<u64, Self::InternalError> {
         let mut count = 0;
 
         let accumulate = async |_value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -996,22 +993,25 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .get_region(
+                namespace_id,
+                area_slice,
+                max_count,
+                max_size,
+                &mut accumulator,
+            )
             .await;
 
         Ok(count)
     }
 
-    async fn summarise<R>(
+    async fn summarise(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Summary, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<Summary, Self::InternalError> {
         let mut summary = Summary::neutral();
 
         let accumulate = async |value: Either<LengthyAuthorisedEntry, Infallible>| {
@@ -1023,7 +1023,13 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(namespace_id, region, max_count, max_size, &mut accumulator)
+            .get_region(
+                namespace_id,
+                area_slice,
+                max_count,
+                max_size,
+                &mut accumulator,
+            )
             .await;
 
         Ok(summary)

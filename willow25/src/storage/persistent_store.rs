@@ -1388,19 +1388,17 @@ impl PayloadPrefixStore for PersistentStore {
 }
 
 impl SummarisableStore for PersistentStore {
-    async fn get_region<R, C>(
+    async fn get_region<C>(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
-        R: Reconcilable,
         C: Consumer<Item = LengthyAuthorisedEntry>,
     {
-        let area_slice = region.as_area_slice();
         let area = area_slice.enclosing_area();
 
         let range: Range3d = area.into();
@@ -1468,10 +1466,8 @@ impl SummarisableStore for PersistentStore {
                 Some(info) => info.start_chunk * (CHUNK_SIZE as u64),
             };
 
-            // SAFETY: This entry was inserted into the store with this authorisation
-            let authed_entry = unsafe {
-                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry_unchecked()
-            };
+            let authed_entry =
+                PossiblyAuthorisedEntry::new(entry, token).into_authorised_entry().expect("retrieved an (Entry, AuthorisationToken) pair from the store for which the AuthorisationToken did not authorise the entry");
 
             let lengthy_authed_entry = LengthyAuthorisedEntry::new(authed_entry, bytes_available);
 
@@ -1501,16 +1497,13 @@ impl SummarisableStore for PersistentStore {
         Ok(())
     }
 
-    async fn fingerprint<R>(
+    async fn fingerprint(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        region: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Fingerprint, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<Fingerprint, Self::InternalError> {
         let mut fingerprint = Fingerprint::neutral();
 
         let accumulate =
@@ -1529,16 +1522,13 @@ impl SummarisableStore for PersistentStore {
         Ok(fingerprint)
     }
 
-    async fn count_entries<R>(
+    async fn count_entries(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<u64, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<u64, Self::InternalError> {
         let mut count = 0;
 
         let accumulate =
@@ -1550,23 +1540,26 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(namespace_id, region, max_count, max_size, &mut accumulator)
-            .await
-            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(
+            namespace_id,
+            area_slice,
+            max_count,
+            max_size,
+            &mut accumulator,
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(count)
     }
 
-    async fn summarise<R>(
+    async fn summarise(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &R,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
-    ) -> Result<Summary, Self::InternalError>
-    where
-        R: Reconcilable,
-    {
+    ) -> Result<Summary, Self::InternalError> {
         let mut summary = Summary::neutral();
 
         let accumulate =
@@ -1578,9 +1571,15 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(namespace_id, region, max_count, max_size, &mut accumulator)
-            .await
-            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(
+            namespace_id,
+            area_slice,
+            max_count,
+            max_size,
+            &mut accumulator,
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(summary)
     }

@@ -8,12 +8,10 @@
 //! - The [`Summary`] type, which annotates [`Fingerprint`] values with the number of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) incorporated in the fingerprint value.
 mod area_slice;
 mod lengthy_authorised_entry;
-mod reconcilable;
 mod summary;
 
-pub use area_slice::{AreaSlice, ReconciliationIndex, ReconciliationRange};
+pub use area_slice::{
+    AreaSlice, ReconciliationIndex, ReconciliationRange, reconciliation_cmp, reconciliation_index,
+};
 pub use lengthy_authorised_entry::LengthyAuthorisedEntry;
-pub use reconcilable::{Reconcilable, ReconciliationOrdered};
-pub use summary::{Fingerprint, Summary};
-
-pub use summary::Monoid;
+pub use summary::{Fingerprint, Monoid, Summary};

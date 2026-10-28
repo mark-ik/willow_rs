@@ -50,6 +50,8 @@ fuzz_target!(|data: (
         let mut interesting_collection = Vec::with_capacity(4096);
         let mut complete_collection = Vec::with_capacity(4096);
 
+        let area_slice = AreaSlice::new_from_area(interest.area());
+
         for namespace in [Family, Wiki, Project] {
             complete_collection.clear();
             interesting_collection.clear();
@@ -57,7 +59,7 @@ fuzz_target!(|data: (
             let Ok(()) = store
                 .get_region(
                     &namespace.id(),
-                    interest.area(),
+                    &area_slice,
                     interest.max_count(),
                     interest.max_size(),
                     &mut (&mut interesting_collection).into_consumer(),
@@ -67,7 +69,7 @@ fuzz_target!(|data: (
             let Ok(()) = store
                 .get_region(
                     &namespace.id(),
-                    interest.area(),
+                    &area_slice,
                     u64::MAX,
                     u64::MAX,
                     &mut (&mut complete_collection).into_consumer(),
@@ -96,7 +98,7 @@ fuzz_target!(|data: (
             let Ok(count_from_store) = store
                 .count_entries(
                     &namespace.id(),
-                    &interest,
+                    &area_slice,
                     interest.max_count(),
                     interest.max_size(),
                 )
@@ -110,7 +112,7 @@ fuzz_target!(|data: (
             let Ok(fingerprint_from_store) = store
                 .fingerprint(
                     &namespace.id(),
-                    &interest,
+                    &area_slice,
                     interest.max_count(),
                     interest.max_size(),
                 )
@@ -122,7 +124,7 @@ fuzz_target!(|data: (
             let Ok(summary_from_store) = store
                 .summarise(
                     &namespace.id(),
-                    &interest,
+                    &area_slice,
                     interest.max_count(),
                     interest.max_size(),
                 )
