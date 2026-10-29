@@ -19,7 +19,7 @@ fuzz_target!(
         collection.truncate(4096);
 
         pollster::block_on(async {
-            let summary = Summary::from_entries(collection.iter());
+            let summary = Summary::from_entries(&collection);
 
             // Check A)
             if collection.is_empty() {

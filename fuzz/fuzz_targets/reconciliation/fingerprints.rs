@@ -22,7 +22,7 @@ fuzz_target!(|data: (
     collection.truncate(4096);
 
     pollster::block_on(async {
-        let fingerprint = Fingerprint::from_entries(collection.iter());
+        let fingerprint = Fingerprint::from_entries(&collection);
 
         // Check A)
         if collection.is_empty() {

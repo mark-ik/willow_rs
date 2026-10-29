@@ -59,16 +59,15 @@ impl Fingerprint {
         Self(hasher.finish())
     }
 
-    // This is probably more sensible than making a fingerprint a consumer, isn't it?
-    /// Iteratively computes a [`Fingerprint`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
-    pub fn from_entries<I, E>(iterator: I) -> Self
+    /// Iteratively computes a [`Fingerprint`] from a collection of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+    pub fn from_entries<I, E>(entries: I) -> Self
     where
-        I: Iterator<Item = E>,
+        I: IntoIterator<Item = E>,
         E: Borrow<LengthyAuthorisedEntry>,
     {
         let mut fingerprint = Fingerprint::neutral();
 
-        for entry in iterator {
+        for entry in entries {
             let new_contribution = Fingerprint::new(entry.borrow());
             fingerprint.combine_in_place(&new_contribution);
         }
@@ -107,14 +106,14 @@ impl Summary {
         }
     }
 
-    /// Iteratively computes a [`Summary`] from an iterator of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
-    pub fn from_entries<I, E>(iterator: I) -> Self
+    /// Iteratively computes a [`Summary`] from a collection of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+    pub fn from_entries<I, E>(entries: I) -> Self
     where
-        I: Iterator<Item = E>,
+        I: IntoIterator<Item = E>,
         E: Borrow<LengthyAuthorisedEntry>,
     {
         let mut summary = Summary::neutral();
-        for entry in iterator {
+        for entry in entries {
             summary.combine_in_place(&Summary::new(entry.borrow()));
         }
         summary
@@ -143,7 +142,7 @@ pub trait Monoid {
     /// in sequence.
     fn from_iterator<I, M>(iterator: I) -> Self
     where
-        I: Iterator<Item = M>,
+        I: IntoIterator<Item = M>,
         M: Borrow<Self>,
         Self: Sized,
     {
@@ -155,7 +154,7 @@ pub trait Monoid {
     /// [`Iterator`] with `self`, in sequence.
     fn combine_in_place_from_iterator<I, M>(&mut self, iterator: I)
     where
-        I: Iterator<Item = M>,
+        I: IntoIterator<Item = M>,
         M: Borrow<Self>,
     {
         for value in iterator {
