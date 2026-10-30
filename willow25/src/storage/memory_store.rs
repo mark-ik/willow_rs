@@ -912,7 +912,7 @@ impl SummarisableStore for MemoryStore {
                 }
             };
 
-        if let Some(subspace_id) = area_slice.subspace_id() {
+        if let Some(subspace_id) = area_slice.subspace() {
             let Some(subspace_store) = namespace_store.get_subspace_store(subspace_id) else {
                 return Ok(());
             };

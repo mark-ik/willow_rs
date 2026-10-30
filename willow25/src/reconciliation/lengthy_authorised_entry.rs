@@ -30,7 +30,7 @@ impl LengthyAuthorisedEntry {
         self.available
     }
 
-    /// Splits `self` into the entry, authorisation token, and available byte count of which it is comprised.
+    /// Splits `self` into the [`Entry`], [`AuthorisationToken`], and available byte count of which it is comprised.
     pub fn into_parts(self) -> (Entry, AuthorisationToken, u64) {
         let available = self.available;
         let (entry, auth) = self.entry.into_parts();

@@ -173,11 +173,60 @@ impl ReconciliationRange {
     }
 }
 
-/// An [`Area`]-like [grouping](https://willowprotocol.org/specs/grouping-entries/index.html#grouping_entries) for which the [`TimeRange`] is promoted to a [`ReconciliationRange`].
+/// An [`Area`]-like [grouping](https://willowprotocol.org/specs/grouping-entries/index.html#grouping_entries) for which the associated [`TimeRange`] is promoted to a [`ReconciliationRange`].
 ///
-/// [AreaSlices](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) can be derived directly from an equivalent [`Area`], and can group the corresponding
+/// [`AreaSlices`](https://willowprotocol.org/specs/grouping-entries/index.html#area_slices) can be derived directly from an equivalent [`Area`], and can group the corresponding
 /// [`Entries`](Entry) of a [`Store`] at finer granularity. This makes them ideal for the implementation of [region based set reconciliation](https://willowprotocol.org/specs/rbsr/index.html#region_based_set_reconciliation)
 /// of Willow [`Stores`](Store), which requires that an area be recursively subdivided. They are, however, too expressive for application-level interfaces.
+///
+/// ```
+/// use willow25::prelude::*;
+///
+/// let area = Area::new(None, path!("/ideas"), TimeRange::new_closed(0.into(), 17.into()));
+///
+/// let reconciliation_range = ReconciliationRange::new_closed(
+///     (0.into(), path!("/ideas/chocolate_and_mustard"), [5; 32].into()).into(),
+///     (16.into(), path!("/ideas/nectarine_satay"), [42; 32].into()).into()
+/// );
+///
+/// let area_slice = AreaSlice::new(None, path!("/ideas"), reconciliation_range);
+///
+/// let in_area_but_before_slice_start = (
+///     [7; 32].into(),
+///     path!("/ideas"),
+///     Timestamp::from(0),
+/// );
+///
+/// let early_in_area_and_slice = (
+///     [7; 32].into(),
+///     path!("/ideas/nectarine_satay"),
+///     Timestamp::from(0),
+/// );
+///
+/// let late_in_area_and_slice = (
+///     [41; 32].into(),
+///     path!("/ideas/nectarine_satay"),
+///     Timestamp::from(16),
+/// );
+///
+/// let in_area_but_after_slice_end = (
+///     [42; 32].into(),
+///     path!("/ideas/nectarine_satay"),
+///     Timestamp::from(16),
+/// );
+///
+/// assert!(area.includes(&in_area_but_before_slice_start));
+/// assert!(!area_slice.includes(&in_area_but_before_slice_start));
+///
+/// assert!(area.includes(&early_in_area_and_slice));
+/// assert!(area_slice.includes(&early_in_area_and_slice));
+///
+/// assert!(area.includes(&late_in_area_and_slice));
+/// assert!(area_slice.includes(&late_in_area_and_slice));
+///
+/// assert!(area.includes(&in_area_but_after_slice_end));
+/// assert!(!area_slice.includes(&in_area_but_after_slice_end));
+/// ```
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaSlice {
@@ -228,21 +277,57 @@ impl AreaSlice {
     }
 
     /// Returns the [`SubspaceId`] of all [`Entries`](Entry) included in `self`, if there is any such subspace.
-    pub fn subspace_id(&self) -> Option<&SubspaceId> {
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::new(Some([17;32].into()), Path::new(), ReconciliationRange::full());
+    ///
+    /// assert_eq!(area_slice.subspace(), Some(&[17; 32].into()));
+    /// ```
+    pub fn subspace(&self) -> Option<&SubspaceId> {
         self.subspace.as_ref()
     }
 
     /// Returns the [`Path`] prefixing all [`Entries`](Entry) included in `self`.
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::new(None, path!("/ideas"), ReconciliationRange::full());
+    ///
+    /// assert_eq!(area_slice.path(), &path!("/ideas"));
+    /// ```
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Returns the [`ReconciliationRange`] covered by `self` within the [`subspace`](AreaSlice::subspace_id) and [`path`](AreaSlice::path) of `self`.
+    /// Returns the [`ReconciliationRange`] covered by `self` within the scope of the  [`subspace`](AreaSlice::subspace_id)
+    /// and [`path`](AreaSlice::path) of `self`.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::new(Some([17; 32].into()), path!("/ideas"), ReconciliationRange::full());
+    ///
+    /// assert_eq!(area_slice.reconciliation_range(), &ReconciliationRange::full());
+    /// ```
     pub fn reconciliation_range(&self) -> &ReconciliationRange {
         &self.reconciliation_range
     }
 
     /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) exactly the [`Entries`](Entry) included by the given [`Area`].
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area = Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into()));
+    ///
+    /// let area_slice = AreaSlice::from_area(&area);
+    ///
+    /// let coordinates = ([5; 32].into(), path!("/ideas"), Timestamp::from(9));
+    ///
+    /// assert!(area_slice.includes(&coordinates));
+    /// ```
     pub fn from_area(area: &Area) -> Self {
         let subspace = area.subspace().cloned();
         let path = area.path().clone();
@@ -256,6 +341,15 @@ impl AreaSlice {
 
     /// Returns the [subspace `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#subspace_area_slice), which
     /// [`includes`](Grouping::includes) exactly the [`Entries`](Entry) within the subspace with the given [`SubspaceId`].
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::from_subspace([17; 32].into());
+    ///
+    /// assert!(area_slice.includes(&([17; 32].into(), path!("/plans/holiday"), Timestamp::from(0))));
+    /// assert_eq!(area_slice.subspace(), Some(&[17; 32].into()));
+    /// ```
     pub fn from_subspace(subspace: SubspaceId) -> Self {
         Self {
             subspace: Some(subspace),
@@ -265,6 +359,15 @@ impl AreaSlice {
     }
 
     /// Returns the [`AreaSlice`] which [`includes`](Grouping::includes) all [`Entries`](Entry) with a [`Path`] prefixed by the given path.
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::from_path(path!("/ideas"));
+    ///
+    /// assert!(area_slice.includes(&([17; 32].into(), path!("/ideas/nectarine_satay"), Timestamp::from(7))));
+    /// assert_eq!(area_slice.path(), &path!("/ideas"));
+    /// ```
     pub fn from_path(path: Path) -> Self {
         Self {
             subspace: None,
@@ -274,6 +377,16 @@ impl AreaSlice {
     }
 
     /// Returns the [`AreaSlice`] which includes all [`Entries`](Entry) with a [`Timestamp`] within the given [`TimeRange`].
+    ///
+    /// ```
+    /// use willow25::prelude::*;
+    ///
+    /// let area_slice = AreaSlice::from_time_range(TimeRange::new_closed(1.into(), 17.into()));
+    ///
+    /// assert!(area_slice.includes(&([5; 32].into(), Path::new(), Timestamp::from(5))));
+    /// assert!(!area_slice.includes(&([17; 32].into(), Path::new(), Timestamp::from(0))));
+    /// assert!(!area_slice.includes(&([42; 32].into(), Path::new(), Timestamp::from(17))));
+    /// ```
     pub fn from_time_range(times: TimeRange) -> Self {
         let reconciliation_range = ReconciliationRange::from_time_range(times);
 
@@ -350,6 +463,18 @@ impl Grouping for AreaSlice {
 /// Compares [`Coordinatelike`] values according to their [reconciliation order](https://willowprotocol.org/specs/grouping-entries/index.html#reconciliation_order).
 ///
 /// Note that this comparison is not meaningful between [`Namespaced`] values (such as [`Entries`](Entry)) of differing [`NamespaceId`].
+///
+/// ```
+/// use willow25::prelude::*;
+/// use std::cmp::Ordering;
+///
+/// let a = ([17; 32].into(), path!("/ideas/a"), Timestamp::from(17));
+/// let b = ([17; 32].into(), path!("/ideas/b"), Timestamp::from(17));
+/// let c = ([16; 32].into(), path!("/ideas/b"), Timestamp::from(17));
+///
+/// assert_eq!(reconciliation_cmp(&a, &b), Ordering::Less);
+/// assert_eq!(reconciliation_cmp(&b, &c), Ordering::Greater);
+/// ```
 pub fn reconciliation_cmp<C1, C2>(a: &C1, b: &C2) -> Ordering
 where
     C1: Coordinatelike,
