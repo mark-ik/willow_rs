@@ -243,7 +243,7 @@ impl AreaSlice {
     /// with respect to the given subspace and path, which is to say it will be truncated to exclude entries which cannot
     /// be contained by the slice on the basis of its supspace and path alone.
     ///
-    /// If this normalisation would produce an empty reconciliation range, this method panics. Use the [`AreaSlice::try_new`] method
+    /// If this normalisation would result in an empty reconciliation range, this method panics. Use the [`AreaSlice::try_new`] method
     /// to detect and respond to such cases.
     pub fn new(
         subspace: Option<SubspaceId>,
@@ -261,7 +261,7 @@ impl AreaSlice {
     /// with respect to the given subspace and path, which is to say it will be truncated to exclude entries which cannot
     /// be contained by the slice on the basis of its supspace and path alone.
     ///
-    /// This method will return an [`Err`] variant if this normalisatino would produce an empty reconciliation range.
+    /// This method will return an [`Err`] variant if this normalisation would result in an empty reconciliation range.
     pub fn try_new(
         subspace: Option<SubspaceId>,
         path: Path,
