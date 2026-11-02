@@ -238,16 +238,95 @@ pub struct AreaSlice {
 impl AreaSlice {
     /// Constructs a new [`AreaSlice`] which includes [`Entries`](Entry) from either one specific [`Subspace`](SubspaceId) or arbitrary subspaces,
     /// whose [`Paths`](Path) are prefixed by the given `path`, and which fall into the given [`ReconciliationRange`].
+    ///
+    /// The reconciliation range of the constructed slice will be [normalised](https://willowprotocol.org/specs/grouping-entries/index.html#area_slice_range_normalised)
+    /// with respect to the given subspace and path, which is to say it will be truncated to exclude entries which cannot
+    /// be contained by the slice on the basis of its supspace and path alone.
+    ///
+    /// If this normalisation would produce an empty reconciliation range, this method panics. Use the [`AreaSlice::try_new`] method
+    /// to detect and respond to such cases.
     pub fn new(
         subspace: Option<SubspaceId>,
         path: Path,
         reconciliation_range: ReconciliationRange,
     ) -> Self {
-        Self {
+        Self::try_new(subspace, path, reconciliation_range)
+            .expect("tried to construct empty AreaSlice")
+    }
+
+    /// Constructs a new [`AreaSlice`] which includes [`Entries`](Entry) from either one specific [`Subspace`](SubspaceId) or arbitrary subspaces,
+    /// whose [`Paths`](Path) are prefixed by the given `path`, and which fall into the given [`ReconciliationRange`].
+    ///
+    /// The reconciliation range of the constructed slice will be [normalised](https://willowprotocol.org/specs/grouping-entries/index.html#area_slice_range_normalised)
+    /// with respect to the given subspace and path, which is to say it will be truncated to exclude entries which cannot
+    /// be contained by the slice on the basis of its supspace and path alone.
+    ///
+    /// This method will return an [`Err`] variant if this normalisatino would produce an empty reconciliation range.
+    pub fn try_new(
+        subspace: Option<SubspaceId>,
+        path: Path,
+        reconciliation_range: ReconciliationRange,
+    ) -> Result<Self, EmptyGrouping> {
+        // If the subspace and path of the AreaSlice are unbounded, then there is no work to do
+        if subspace.is_none() && path.is_empty() {
+            return Ok(Self {
+                subspace,
+                path,
+                reconciliation_range,
+            });
+        }
+
+        let (mut start, mut end) = reconciliation_range.into_parts();
+
+        if let Some(subspace_id) = &subspace
+            && &start.2 < subspace_id
+        {
+            start.2 = subspace_id.clone();
+        }
+
+        if start.1 < path {
+            start.1 = path.clone();
+        }
+
+        let greatest_included_subspace = match &subspace {
+            None => SubspaceId::greatest(),
+            Some(subspace_id) => subspace_id.clone(),
+        };
+        let greatest_included_path = path
+            .greater_but_not_prefixed()
+            .as_ref()
+            .map(Path::try_predecessor)
+            .flatten()
+            .unwrap_or(Path::greatest());
+        let greatest_included_timestamp = if let Some(ReconciliationIndex(t, _, _)) = &end {
+            *t
+        } else {
+            Timestamp::greatest()
+        };
+
+        let upper_index = ReconciliationIndex(
+            greatest_included_timestamp,
+            greatest_included_path,
+            greatest_included_subspace,
+        )
+        .try_successor();
+
+        match (&end, &upper_index) {
+            (None, Some(_)) => end = upper_index,
+            (Some(current), Some(bound)) if current > bound => end = upper_index,
+            _ => (),
+        }
+
+        let reconciliation_range = match end {
+            None => ReconciliationRange::new_open(start),
+            Some(end) => ReconciliationRange::try_new_closed(start, end)?,
+        };
+
+        Ok(Self {
             subspace,
             path,
             reconciliation_range,
-        }
+        })
     }
 
     /// Returns the [full `AreaSlice`](https://willowprotocol.org/specs/grouping-entries/index.html#full_area_slice), which [`includes`](Grouping::includes) every [`Entry`] of a given [`Namespace`](NamespaceId).
@@ -264,7 +343,9 @@ impl AreaSlice {
     pub fn enclosing_area(&self) -> Area {
         let start = self.reconciliation_range.start().timestamp();
         let times = match self.reconciliation_range.end() {
-            Some(ReconciliationIndex(end, _, _)) if start < *end => {
+            Some(ReconciliationIndex(end, path, subspace))
+                if start < *end && path.is_least() && subspace.is_least() =>
+            {
                 TimeRange::new_closed(start, *end)
             }
             Some(&ReconciliationIndex(end, _, _)) => match end.try_successor() {
@@ -307,9 +388,14 @@ impl AreaSlice {
     /// ```
     /// use willow25::prelude::*;
     ///
-    /// let area_slice = AreaSlice::new(Some([17; 32].into()), path!("/ideas"), ReconciliationRange::full());
+    /// let area_slice = AreaSlice::new(None, path!("/ideas"), ReconciliationRange::full());
     ///
-    /// assert_eq!(area_slice.reconciliation_range(), &ReconciliationRange::full());
+    /// let normalised_range = ReconciliationRange::new_closed(
+    ///     (Timestamp::from(0), path!("/ideas"), [0;32].into()).into(),
+    ///     (Timestamp::from(!0), path!("/ideas%00"), [0;32].into()).into()
+    /// );
+    ///
+    /// assert_eq!(area_slice.reconciliation_range(), &normalised_range);
     /// ```
     pub fn reconciliation_range(&self) -> &ReconciliationRange {
         &self.reconciliation_range
@@ -488,6 +574,22 @@ where
 }
 
 /// Returns the [`ReconciliationIndex`] composed of the [`Timestamp`], [`Path`], and [`SubspaceId`] of the given coordinate.
+///
+/// ```
+/// use willow25::prelude::*;
+///
+/// let coord1 = ([5; 32].into(), path!("/plans/holiday"), Timestamp::from(5));
+/// let coord2 = ([17; 32].into(), path!("/ideas/chocolate_and_mustard"), Timestamp::from(5));
+///
+/// let index1 = reconciliation_index(&coord1);
+/// let index2 = reconciliation_index(&coord2);
+///
+/// assert!(index1 > index2);
+///
+/// assert_eq!(index1.timestamp(), 5.into());
+/// assert_eq!(index1.path(), &path!("/plans/holiday"));
+/// assert_eq!(index1.subspace_id(), &[5; 32].into());
+/// ```
 pub fn reconciliation_index<C: Coordinatelike>(coord: &C) -> ReconciliationIndex {
     (
         coord.timestamp(),
