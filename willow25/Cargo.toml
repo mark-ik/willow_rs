@@ -22,7 +22,7 @@ derive_more = { workspace = true, features = ["display", "error"] }
 ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
 fjall = "3.0.3"
 frugal_async = "0.1.0"
-hifitime = { version = "4.2.2", default-features = false }
+hifitime = { version = "4.3.2", default-features = false }
 order_theory = "0.1.6"
 pollster = "0.4.0"
 rand_core = "0.6.4"

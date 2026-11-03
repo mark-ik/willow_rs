@@ -1,5 +1,7 @@
 # TBD
 
+Fix a bug in timestamp creation that dated the "present moment" one day into the future.
+
 Fix
 [`EncodePrivateAreaAlmostInArea`](https://willowprotocol.org/specs/encodings/index.html#EncodePrivateAreaAlmostInArea)
 decoding implementation.
