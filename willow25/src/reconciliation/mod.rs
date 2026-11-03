@@ -4,7 +4,7 @@
 //!
 //! - The [`AreaSlice`] and [`ReconciliationRange`] types, which describe fine-grained groupings of the entries in a [`Store`](crate::storage::Store).
 //! - The [`LengthyAuthorisedEntry`] type, which is the type of entry to be synchronised between peers during RBSR.
-//! - The [`Fingerprint`] type, whose values are are the result of (commutatively and associatively) hashing arbitary sets of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
+//! - The [`Fingerprint`] type, whose values are are the result of (commutatively and associatively) hashing arbitrary sets of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry).
 //! - The [`Summary`] type, which annotates [`Fingerprint`] values with the number of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) incorporated in the fingerprint value.
 mod area_slice;
 mod lengthy_authorised_entry;

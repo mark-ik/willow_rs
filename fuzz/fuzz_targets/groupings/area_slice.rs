@@ -55,7 +55,7 @@ fuzz_target!(|data: (
     }
 
     // Check that if an area includes an area slice, then it also includes the `enclosing_area()`
-    // of that slice (i.e. that the calculated enlosing area is the minimal area which includes
+    // of that slice (i.e. that the calculated enclosing area is the minimal area which includes
     // the slice)
     let area_as_area_slice = AreaSlice::from_area(&area);
     if area_as_area_slice >= t1 {

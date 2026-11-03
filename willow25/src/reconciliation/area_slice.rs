@@ -334,7 +334,7 @@ impl AreaSlice {
                             };
                             end_index.0 = timestamp;
 
-                            // Annoyingly, because the "next path down" should be the (lexographically) highest
+                            // Annoyingly, because the "next path down" should be the (lexicographically) highest
                             // normalised path, we have to do this whole thing.
                             let Some(path) = path.greater_but_not_prefixed().map(|p| {
                                 p.try_predecessor()
