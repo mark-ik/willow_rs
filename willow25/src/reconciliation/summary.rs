@@ -158,7 +158,7 @@ pub trait Monoid {
         M: Borrow<Self>,
     {
         for value in iterator {
-            self.combine_in_place(&value.borrow());
+            self.combine_in_place(value.borrow());
         }
     }
 }
