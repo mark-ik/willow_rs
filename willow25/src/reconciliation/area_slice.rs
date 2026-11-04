@@ -228,7 +228,6 @@ impl ReconciliationRange {
 /// assert!(!area_slice.includes(&in_area_but_after_slice_end));
 /// ```
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
-#[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaSlice {
     subspace: Option<SubspaceId>,
     path: Path,
@@ -269,9 +268,11 @@ impl AreaSlice {
     ) -> Result<Self, EmptyGrouping> {
         let (mut start, mut end) = reconciliation_range.into_parts();
 
-        // When normalising a reconciliation range, the normalised range should lie entirely within the original
-        // range. Consequently, the starting reconciliation index should increase if it must change, and the
-        // ending reconciliation index should likewise decrease.
+        // When normalising a reconciliation range, the normalised range should contain exactly the valid entries contained
+        // by the original range (that is, those conforming to the path and subspace constraints).
+        // Consequently, the (inclusive) lower reconciliation index should increase if it must change, and the
+        // (exclusive) upper reconciliation index should *also increase* to avoid excluding valid entries at the
+        // upper limit of the range.
 
         if let Some(subspace_id) = &subspace
             && start.subspace_id() != subspace_id
@@ -317,60 +318,54 @@ impl AreaSlice {
         }
 
         if let Some(end_index) = &mut end {
-            // The logic is mirrored for the end of the range: if the end of the range
-            // has a lower subspace than normalisation allows, we have to jump to an earlier path.
+            // The logic is the same as for the end of the range: if the end of the range
+            // has a higher subspace than normalisation allows, we have to jump to a later path.
+
+            let mut normalised_range_is_open = false;
+
             if let Some(subspace_id) = &subspace
                 && end_index.subspace_id() != subspace_id
             {
-                if end_index.subspace_id() < subspace_id {
+                if end_index.subspace_id() > subspace_id {
                     // If this produces a path which is outside of the normalisation, we will fix it momentarily.
-                    end_index.1 = match end_index.1.try_predecessor() {
+                    end_index.1 = match end_index.1.try_successor() {
                         Some(p) => p,
-                        // If no earlier path exists, we have to jump to the highest available path
+                        // If no later path exists, we have to jump to the earliest available path
                         // of the previous timestamp.
                         None => {
-                            let Some(timestamp) = end_index.0.try_predecessor() else {
-                                return Err(EmptyGrouping);
+                            match end_index.0.try_successor() {
+                                Some(timestamp) => end_index.0 = timestamp,
+                                None => normalised_range_is_open = true,
                             };
-                            end_index.0 = timestamp;
-
-                            // Annoyingly, because the "next path down" should be the (lexicographically) highest
-                            // normalised path, we have to do this whole thing.
-                            let Some(path) = path.greater_but_not_prefixed().map(|p| {
-                                p.try_predecessor()
-                                    .expect("this path is definitionally greater than `path`")
-                            }) else {
-                                return Err(EmptyGrouping);
-                            };
-                            path
+                            path.clone()
                         }
                     }
                 }
                 end_index.2 = subspace_id.clone();
             }
 
-            if !path.is_prefix_of(end_index.path()) {
+            if !path.is_prefix_of(end_index.path()) && !normalised_range_is_open {
                 // If the range end now has a path before a normalised path, we have to
-                // jump to the highest available path in the previous timestamp.
-                if end_index.path() < &path {
-                    let Some(timestamp) = end_index.0.try_predecessor() else {
-                        return Err(EmptyGrouping);
+                // jump to the earliest available path in the following timestamp.
+                if end_index.path() > &path {
+                    match end_index.0.try_successor() {
+                        Some(timestamp) => end_index.0 = timestamp,
+                        None => normalised_range_is_open = true,
                     };
-                    end_index.0 = timestamp;
                 }
-                let Some(p) = path.greater_but_not_prefixed().map(|p| {
-                    p.try_predecessor()
-                        .expect("this path is definitionally greater than `path`")
-                }) else {
-                    return Err(EmptyGrouping);
-                };
+                end_index.1 = path.clone();
 
                 // If there is no restriction on subspaces, all of the subspaces up to this
                 // new path were contained within the non-normalised range, and should remain so.
+                // Making room *beyond* the least subspace in the new path allows new entries into
+                // the range.
                 if subspace.is_none() {
-                    end_index.2 = SubspaceId::greatest();
+                    end_index.2 = SubspaceId::least();
                 }
-                end_index.1 = p;
+            }
+
+            if normalised_range_is_open {
+                end = None;
             }
         }
 
@@ -599,6 +594,18 @@ impl Grouping for AreaSlice {
             path,
             reconciliation_range,
         })
+    }
+}
+
+#[cfg(feature = "dev")]
+impl<'a> Arbitrary<'a> for AreaSlice {
+    fn arbitrary(u: &mut arbitrary::Unstructured<'a>) -> arbitrary::Result<Self> {
+        let subspace = Option::<SubspaceId>::arbitrary(u)?;
+        let path = Path::arbitrary(u)?;
+        let reconciliation_range = ReconciliationRange::arbitrary(u)?;
+
+        AreaSlice::try_new(subspace, path, reconciliation_range)
+            .map_err(|_| arbitrary::Error::IncorrectFormat)
     }
 }
 
