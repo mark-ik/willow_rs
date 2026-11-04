@@ -105,6 +105,13 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "groupings_area_slice_arbitrary_is_normalised"
+path = "fuzz_targets/groupings/area_slice_arbitrary_is_normalised.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "groupings_area_slice_normalisation"
 path = "fuzz_targets/groupings/area_slice_normalisation.rs"
 test = false
