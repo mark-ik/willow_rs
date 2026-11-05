@@ -1004,6 +1004,36 @@ impl SummarisableStore for MemoryStore {
         Ok(count)
     }
 
+    async fn size_of_entries(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_slice: &AreaSlice,
+        max_count: u64,
+        max_size: u64,
+    ) -> Result<u64, Self::InternalError> {
+        let mut size = 0u64;
+
+        let accumulate =
+            async |value: Either<LengthyAuthorisedEntry, Infallible>| -> Result<(), Infallible> {
+                let Left(entry) = value;
+                size += entry.payload_length();
+                Ok(())
+            };
+
+        let mut accumulator = ClosureConsumer::new(accumulate);
+
+        let Ok(()) = self
+            .get_region(
+                namespace_id,
+                area_slice,
+                max_count,
+                max_size,
+                &mut accumulator,
+            )
+            .await;
+
+        Ok(size)
+    }
     async fn summarise(
         &mut self,
         namespace_id: &NamespaceId,

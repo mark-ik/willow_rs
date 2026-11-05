@@ -1481,7 +1481,7 @@ impl SummarisableStore for PersistentStore {
 
         for entry in collected {
             total_count += 1;
-            total_size += entry.as_ref().payload_length();
+            total_size += entry.payload_length();
 
             if (max_count < u64::MAX && total_count > max_count)
                 || (max_size < u64::MAX && total_size > max_size)
@@ -1500,7 +1500,7 @@ impl SummarisableStore for PersistentStore {
     async fn fingerprint(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &AreaSlice,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError> {
@@ -1515,9 +1515,15 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(namespace_id, region, max_count, max_size, &mut accumulator)
-            .await
-            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(
+            namespace_id,
+            area_slice,
+            max_count,
+            max_size,
+            &mut accumulator,
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(fingerprint)
     }
@@ -1551,6 +1557,37 @@ impl SummarisableStore for PersistentStore {
         .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(count)
+    }
+
+    async fn size_of_entries(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_slice: &AreaSlice,
+        max_count: u64,
+        max_size: u64,
+    ) -> Result<u64, Self::InternalError> {
+        let mut size = 0;
+
+        let accumulate =
+            async |item: Either<LengthyAuthorisedEntry, Infallible>| -> Result<(), Infallible> {
+                let Left(entry) = item;
+                size += entry.payload_length();
+                Ok(())
+            };
+
+        let mut accumulator = ClosureConsumer::new(accumulate);
+
+        self.get_region(
+            namespace_id,
+            area_slice,
+            max_count,
+            max_size,
+            &mut accumulator,
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+
+        Ok(size)
     }
 
     async fn summarise(

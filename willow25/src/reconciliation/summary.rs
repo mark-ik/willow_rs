@@ -93,6 +93,7 @@ impl AsRef<[u8; WIDTH]> for Fingerprint {
 #[cfg_attr(feature = "dev", derive(arbitrary::Arbitrary))]
 pub struct Summary {
     count: u64,
+    size: u64,
     fingerprint: Fingerprint,
 }
 
@@ -102,6 +103,7 @@ impl Summary {
         let fingerprint = Fingerprint::new(entry);
         Self {
             count: 1,
+            size: entry.payload_length(),
             fingerprint,
         }
     }
@@ -122,6 +124,12 @@ impl Summary {
     /// Returns the number of [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) in the collection described by `self`.
     pub fn count(&self) -> u64 {
         self.count
+    }
+
+    /// Returns the cumulative [`payload_length`](Entry::payload_length) of the [`LengthyAuthorisedEntries`](LengthyAuthorisedEntry) in the collection
+    /// described by `self`.
+    pub fn size(&self) -> u64 {
+        self.size
     }
 
     /// Returns the [`Fingerprint`] of the collection of [`LenthyAuthorisedEntries`](LengthyAuthorisedEntry) described by `self`.
@@ -196,18 +204,21 @@ impl Monoid for Summary {
     fn combine(&self, other: &Self) -> Self {
         Self {
             count: self.count.saturating_add(other.count),
+            size: self.size.saturating_add(other.size),
             fingerprint: self.fingerprint.combine(&other.fingerprint),
         }
     }
 
     fn combine_in_place(&mut self, other: &Self) {
-        self.count += other.count;
+        self.count = self.count.saturating_add(other.count);
+        self.size = self.size.saturating_add(other.size);
         self.fingerprint.combine_in_place(&other.fingerprint);
     }
 
     fn neutral() -> Self {
         Self {
             count: 0,
+            size: 0,
             fingerprint: Fingerprint::neutral(),
         }
     }

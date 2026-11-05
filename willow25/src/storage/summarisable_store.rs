@@ -42,7 +42,20 @@ pub trait SummarisableStore: Store {
     async fn count_entries(
         &mut self,
         namespace_id: &NamespaceId,
-        region: &AreaSlice,
+        area_slice: &AreaSlice,
+        max_count: u64,
+        max_size: u64,
+    ) -> Result<u64, Self::InternalError>;
+
+    /// Returns the cumulative [`payload_length`](Entry::payload_length) of [`Entries`](Entry) within the given [`AreaSlice`] of the [`Store`].
+    ///
+    /// The total size is evaluated over the [newest](Entry::is_newer_than) subset of the entries in the area slice such that
+    /// the total number of entries is no greater than `max_count`, and the sum of their [payload lengths](Entry::payload_length)
+    /// is not more than `max_size`. If either limit is given as [`u64::MAX`], that limit is ignored.
+    async fn size_of_entries(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_slice: &AreaSlice,
         max_count: u64,
         max_size: u64,
     ) -> Result<u64, Self::InternalError>;
