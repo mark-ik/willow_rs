@@ -1,4 +1,4 @@
-# TBD
+# 0.7.11
 
 Fix a bug in timestamp creation that dated the "present moment" one day into the future.
 
@@ -41,7 +41,7 @@ closed time range of the granted area), so as to not occasionally panic.
 
 Fix a bug in canonic absolute Area decoding.
 
-Change an erronous `Blame::OurFault` to the more appropriate `Blame::TheirFault`
+Change an erroneous `Blame::OurFault` to the more appropriate `Blame::TheirFault`
 in `impl RelativeDecodable<PriorCapEntryPair> for WriteCapability`.
 
 # 0.7.8
