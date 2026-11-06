@@ -782,3 +782,125 @@ pub async fn assert_store_equality<Store1, Store2>(
         }
     }
 }
+
+pub fn filter_ops(ops: &mut Vec<StoreOp>, keep_at_most: usize) {
+    ops.retain(|op| {
+        matches!(
+            op,
+            StoreOp::CreateEntry { .. }
+                | StoreOp::InsertEntry { .. }
+                | StoreOp::ForgetEntry { .. }
+                | StoreOp::ForgetArea { .. }
+                | StoreOp::ForgetNamespace { .. }
+                | StoreOp::Flush
+        )
+    });
+    ops.truncate(keep_at_most);
+}
+
+pub async fn build_store<I: IntoIterator<Item = StoreOp>, S: Store>(ops: I, store: &mut S) {
+    for op in ops {
+        match op {
+            // TODO: Add an `async StoreOp::do<S: Store>(&self, &mut S)` method
+            StoreOp::CreateEntry {
+                namespace,
+                subspace,
+                path,
+                timestamp,
+                payload,
+                nondestructive,
+            } => {
+                let write_capability = write_cap(&namespace, &subspace.id());
+                let secret = subspace.secret();
+                let payload_length = payload.len();
+                let namespace_id = namespace.id();
+                let subspace_id = subspace.id();
+                let mut payload_producer = payload.data().into_producer();
+
+                if nondestructive {
+                    let _ = store
+                        .create_entry_nondestructive(
+                            &namespace_id,
+                            &subspace_id,
+                            &path,
+                            timestamp,
+                            &mut payload_producer,
+                            payload_length,
+                            &write_capability,
+                            &secret,
+                        )
+                        .await;
+                } else {
+                    let _ = store
+                        .create_entry(
+                            &namespace.id(),
+                            &subspace.id(),
+                            &path,
+                            timestamp,
+                            &mut payload_producer,
+                            payload_length,
+                            &write_capability,
+                            &secret,
+                        )
+                        .await;
+                }
+            }
+            StoreOp::InsertEntry {
+                namespace,
+                subspace,
+                path,
+                timestamp,
+                payload,
+            } => {
+                let namespace_id = namespace.id();
+
+                let subspace_id = subspace.id();
+
+                let payload_length = payload.len();
+                let payload_digest = payload.digest();
+
+                let entry: Entry = Entry::builder()
+                    .namespace_id(namespace_id.clone())
+                    .subspace_id(subspace_id.clone())
+                    .path(path.clone())
+                    .timestamp(timestamp)
+                    .payload_digest(payload_digest)
+                    .payload_length(payload_length)
+                    .build();
+
+                let write_capability = write_cap(&namespace, &subspace_id);
+                let subspace_secret = subspace.secret();
+
+                let entry = entry
+                    .into_authorised_entry(&write_capability, &subspace_secret)
+                    .unwrap();
+
+                let _ = store.insert_entry(entry).await;
+            }
+            StoreOp::ForgetEntry {
+                namespace,
+                subspace,
+                path,
+                payload,
+            } => {
+                let _ = store
+                    .forget_entry(
+                        &namespace.id(),
+                        &(subspace.id(), path),
+                        payload.map(|p| p.digest()),
+                    )
+                    .await;
+            }
+            StoreOp::ForgetArea { namespace, area } => {
+                let _ = store.forget_area(&namespace.id(), &area).await;
+            }
+            StoreOp::ForgetNamespace { namespace } => {
+                let _ = store.forget_namespace(&namespace.id()).await;
+            }
+            StoreOp::Flush => {
+                let _ = store.flush().await;
+            }
+            _ => {}
+        }
+    }
+}

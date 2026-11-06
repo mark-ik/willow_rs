@@ -341,6 +341,22 @@ impl<T> RangeBounds<T> for WillowRange<T> {
     }
 }
 
+impl<T> RangeBounds<T> for &WillowRange<T> {
+    fn start_bound(&self) -> Bound<&T> {
+        match *self {
+            WillowRange::Closed(inner) => inner.start_bound(),
+            WillowRange::Open(start) => Bound::Included(start),
+        }
+    }
+
+    fn end_bound(&self) -> Bound<&T> {
+        match *self {
+            WillowRange::Closed(inner) => inner.end_bound(),
+            WillowRange::Open(_) => Bound::Unbounded,
+        }
+    }
+}
+
 #[cfg(feature = "dev")]
 impl<'a, T> Arbitrary<'a> for WillowRange<T>
 where

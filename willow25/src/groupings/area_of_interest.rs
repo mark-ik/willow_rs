@@ -9,8 +9,6 @@ use order_theory::{GreatestElement, LowerSemilattice};
 
 use crate::prelude::*;
 
-pub use core::num::NonZeroU64;
-
 /// An [`AreaOfInterest`](https://willowprotocol.org/specs/grouping-entries/#Area) is an [`Area`] together with a maximum number of entries it may include, and a maximum sum of total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) for the included entries.
 ///
 /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries. A [`max_size`](https://willowprotocol.org/specs/grouping-entries/#aoi_size) of [`u64::MAX`] indicates that there is no limit on the total [payload_lengths](https://willowprotocol.org/specs/data-model/index.html#entry_payload_length) of the entries.
@@ -20,7 +18,7 @@ pub use core::num::NonZeroU64;
 ///
 /// let aoi = AreaOfInterest::new(
 ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-///     NonZeroU64::new(5).unwrap(),
+///     5,
 ///     400,
 /// );
 ///
@@ -28,7 +26,7 @@ pub use core::num::NonZeroU64;
 ///     aoi.area(),
 ///     &Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
 /// );
-/// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
+/// assert_eq!(aoi.max_count(), 5);
 /// assert_eq!(aoi.max_size(), 400);
 /// ```
 ///
@@ -37,7 +35,7 @@ pub use core::num::NonZeroU64;
 #[cfg_attr(feature = "dev", derive(Arbitrary))]
 pub struct AreaOfInterest {
     area: Area,
-    max_count: NonZeroU64,
+    max_count: u64,
     max_size: u64,
 }
 
@@ -51,7 +49,7 @@ impl AreaOfInterest {
     ///
     /// let aoi = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-    ///     NonZeroU64::new(5).unwrap(),
+    ///     5,
     ///     400,
     /// );;
     ///
@@ -59,10 +57,10 @@ impl AreaOfInterest {
     ///     aoi.area(),
     ///     &Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
     /// );
-    /// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
+    /// assert_eq!(aoi.max_count(), 5);
     /// assert_eq!(aoi.max_size(), 400);
     /// ```
-    pub fn new(area: Area, max_count: NonZeroU64, max_size: u64) -> Self {
+    pub fn new(area: Area, max_count: u64, max_size: u64) -> Self {
         Self {
             area,
             max_count,
@@ -77,7 +75,7 @@ impl AreaOfInterest {
     ///
     /// let aoi = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-    ///     NonZeroU64::new(5).unwrap(),
+    ///     5,
     ///     400,
     /// );;
     /// assert_eq!(
@@ -100,14 +98,14 @@ impl AreaOfInterest {
     ///
     /// let aoi = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-    ///     NonZeroU64::new(5).unwrap(),
+    ///     5,
     ///     400,
     /// );;
-    /// assert_eq!(aoi.max_count(), NonZeroU64::new(5).unwrap());
+    /// assert_eq!(aoi.max_count(), 5);
     /// ```
     ///
     /// [Definition](https://willowprotocol.org/specs/grouping-entries/#AreaPath).
-    pub fn max_count(&self) -> NonZeroU64 {
+    pub fn max_count(&self) -> u64 {
         self.max_count
     }
 
@@ -120,7 +118,7 @@ impl AreaOfInterest {
     ///
     /// let aoi = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-    ///     NonZeroU64::new(5).unwrap(),
+    ///     5,
     ///     400,
     /// );;
     /// assert_eq!(aoi.max_size(), 400);
@@ -139,7 +137,7 @@ impl AreaOfInterest {
     /// Sets the [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count).
     ///
     /// A [`max_count`](https://willowprotocol.org/specs/grouping-entries/#aoi_count) of [`u64::MAX`] indicates that there is no limit on the number of entries in this area of interest.
-    pub fn set_max_count(&mut self, new_max_count: NonZeroU64) {
+    pub fn set_max_count(&mut self, new_max_count: u64) {
         self.max_count = new_max_count;
     }
 
@@ -159,12 +157,12 @@ impl AreaOfInterest {
     ///
     /// let aoi1 = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_closed(0.into(), 17.into())),
-    ///     NonZeroU64::new(5).unwrap(),
+    ///     5,
     ///     400,
     /// );
     /// let aoi2 = AreaOfInterest::new(
     ///     Area::new(None, Path::new(), TimeRange::new_open(14.into())),
-    ///     NonZeroU64::new(12).unwrap(),
+    ///     12,
     ///     32,
     /// );
     ///
@@ -176,7 +174,7 @@ impl AreaOfInterest {
     ///             Path::new(),
     ///             TimeRange::new_closed(14.into(), 17.into())
     ///         ),
-    ///         NonZeroU64::new(5).unwrap(),
+    ///         5,
     ///         32,
     ///     )),
     /// );
@@ -219,12 +217,10 @@ impl PartialOrd<Self> for AreaOfInterest {
 
 impl GreatestElement for AreaOfInterest {
     fn greatest() -> Self {
-        Self::new(Area::greatest(), NonZeroU64::MAX, u64::MAX)
+        Self::new(Area::greatest(), u64::MAX, u64::MAX)
     }
 
     fn is_greatest(&self) -> bool {
-        self.area().is_greatest()
-            && self.max_count() == NonZeroU64::MAX
-            && self.max_size() == u64::MAX
+        self.area().is_greatest() && self.max_count() == u64::MAX && self.max_size() == u64::MAX
     }
 }

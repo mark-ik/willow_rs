@@ -216,6 +216,7 @@ pub mod drop_format;
 pub mod entry;
 pub mod groupings;
 pub mod paths;
+pub mod reconciliation;
 pub mod storage;
 
 mod timestamp;
@@ -240,7 +241,8 @@ pub mod prelude {
         Component, InvalidComponentError, OwnedComponent, Path, PathBuilder, PathError,
         PathFromComponentsError, component, path,
     };
-    pub use super::storage::{PayloadPrefixStore, Store};
+    pub use super::reconciliation::*;
+    pub use super::storage::{PayloadPrefixStore, Store, SummarisableStore};
     pub use super::timestamp::Timestamp;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;

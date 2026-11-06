@@ -98,6 +98,27 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "groupings_area_slice"
+path = "fuzz_targets/groupings/area_slice.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "groupings_area_slice_arbitrary_is_normalised"
+path = "fuzz_targets/groupings/area_slice_arbitrary_is_normalised.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "groupings_area_slice_normalisation"
+path = "fuzz_targets/groupings/area_slice_normalisation.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "groupings_range"
 path = "fuzz_targets/groupings/range.rs"
 test = false
@@ -114,6 +135,13 @@ bench = false
 doc = false
 name = "groupings_range_3d_codec"
 path = "fuzz_targets/groupings/range3d_codec.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "groupings_reconciliation_range"
+path = "fuzz_targets/groupings/reconciliation_range.rs"
 test = false
 
 [[bin]]
@@ -231,8 +259,36 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "reconciliation_fingerprint"
+path = "fuzz_targets/reconciliation/fingerprints.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "reconciliation_summary"
+path = "fuzz_targets/reconciliation/summary.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "store_equiv"
 path = "fuzz_targets/store/equiv.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "store_summary_memory"
+path = "fuzz_targets/store/summary_memory.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
+name = "store_summary_persistent"
+path = "fuzz_targets/store/summary_persistent.rs"
 test = false
 
 [dependencies]
