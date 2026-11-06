@@ -1,3 +1,16 @@
+# TBD
+
+Add `SummarisableStore` trait and implementations for `PersistentStore` and `MemoryStore`.
+
+Add `LengthyAuthorisedEntry`, `Fingerprint`, and `Summary` structs, which are
+the core data types used to determine store reconciliation.
+
+Add `AreaSlice`,`ReconciliationRange`, and `ReconciliationIndex` structs, which
+describe groupings useful for store reconciliation.
+
+Add `Monoid` trait describing combination operations for `Fingerprint` and
+`Summary` values.
+
 # 0.7.11
 
 Fix a bug in timestamp creation that dated the "present moment" one day into the future.
