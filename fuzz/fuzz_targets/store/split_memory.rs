@@ -1,5 +1,7 @@
 #![no_main]
 
+use std::num::NonZeroU8;
+
 use libfuzzer_sys::fuzz_target;
 
 use ufotofu::IntoConsumer;
@@ -29,7 +31,7 @@ fuzz_target!(|data: (
     u64,
     u64,
     // Number of subslices to split into
-    u8,
+    NonZeroU8,
     // Test entry to check inclusion properties
     TestSubspace,
     Path,
@@ -42,7 +44,7 @@ fuzz_target!(|data: (
         slice_range,
         slice_count,
         slice_size,
-        mut target_split_count,
+        target_split_count,
         coordinate_subspace,
         coordinate_path,
         coordinate_timestamp,
@@ -57,8 +59,6 @@ fuzz_target!(|data: (
     let max_ops = 4096;
     filter_ops(&mut ops, max_ops);
 
-    target_split_count = target_split_count.max(1);
-
     let test_coordinate = (
         coordinate_subspace.id(),
         coordinate_path,
@@ -67,7 +67,7 @@ fuzz_target!(|data: (
 
     pollster::block_on(async {
         let mut store = MemoryStore::new();
-        let mut splits = Vec::with_capacity(usize::from(target_split_count));
+        let mut splits = Vec::with_capacity(usize::from(target_split_count.get()));
 
         build_store(ops, &mut store).await;
 
@@ -84,19 +84,19 @@ fuzz_target!(|data: (
                 .await;
 
             // Check A)
-            assert_eq!(usize::from(acheived_splits), splits.len());
+            assert_eq!(usize::from(acheived_splits.get()), splits.len());
 
             let (inclusions, sum_count, sum_size) = splits.iter().fold(
                 (0u8, 0u64, 0u64),
-                |(included, counted, sized), (subslice, count, size)| {
+                |(included, counted, sized), (subslice, summary)| {
                     let included = if subslice.includes(&test_coordinate) {
                         included.saturating_add(1)
                     } else {
                         included
                     };
 
-                    let counted = counted.saturating_add(*count);
-                    let sized = sized.saturating_add(*size);
+                    let counted = counted.saturating_add(summary.count());
+                    let sized = sized.saturating_add(summary.size());
                     (included, counted, sized)
                 },
             );

@@ -1,3 +1,5 @@
+use core::num::NonZeroU8;
+
 use crate::prelude::*;
 use crate::storage::{Store, StoreOrConsumerError};
 use ufotofu::prelude::*;
@@ -25,14 +27,13 @@ pub trait SplittableStore: Store {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        // this *could* be a NonZeroU8, which would be more correct but also more annoying?
-        sublice_count: u8,
+        sublice_count: NonZeroU8,
         max_count: u64,
         max_size: u64,
         c: &mut C,
-    ) -> Result<u8, StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<NonZeroU8, StoreOrConsumerError<Self::InternalError, C::Error>>
     where
         // do we also have to return info on the number of entries and their size in each
         // of the splits, to preserve the restrictions given by the max_count and max_size?
-        C: Consumer<Item = (AreaSlice, u64, u64)>;
+        C: Consumer<Item = (AreaSlice, Summary)>;
 }

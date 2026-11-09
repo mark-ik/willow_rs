@@ -1,4 +1,4 @@
-use core::convert::Infallible;
+use core::{convert::Infallible, num::NonZeroU8};
 
 use crate::{
     authorisation::PossiblyAuthorisedEntry,
@@ -1071,19 +1071,14 @@ impl SplittableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        subslice_count: u8,
+        subslice_count: NonZeroU8,
         max_count: u64,
         max_size: u64,
         c: &mut C,
-    ) -> Result<u8, StoreOrConsumerError<Self::InternalError, C::Error>>
+    ) -> Result<NonZeroU8, StoreOrConsumerError<Self::InternalError, C::Error>>
     where
-        C: Consumer<Item = (AreaSlice, u64, u64)>,
+        C: Consumer<Item = (AreaSlice, Summary)>,
     {
-        assert!(
-            subslice_count > 0,
-            "cannot split an AreaSlice into fewer than 1 subslices"
-        );
-
         let mut entries = Vec::new();
         let Ok(()) = self
             .get_region(
@@ -1101,26 +1096,28 @@ impl SplittableStore for MemoryStore {
 
         let mut entries = entries.iter();
 
-        let split_size = entry_count.div_ceil(usize::from(subslice_count));
+        let split_size = entry_count.div_ceil(usize::from(subslice_count.get()));
+        let mut subslice_count = 1;
 
         let mut previous_index = area_slice.reconciliation_range().start().clone();
 
-        let mut entries_in_subslice = 0;
-        let mut payload_bytes_in_subslice = 0;
-        let mut subslice_count = 1;
+        let mut current_summary = Summary::neutral();
         let mut done = false;
 
         loop {
-            let (end, payload_size_contribution, count_contribution) = match entries.next() {
+            let (end, summary_contribution) = match entries.next() {
                 None => {
                     done = true;
-                    (area_slice.reconciliation_range().end().cloned(), 0, 0)
+                    (
+                        area_slice.reconciliation_range().end().cloned(),
+                        Summary::neutral(),
+                    )
                 }
-                Some(entry) => (Some(reconciliation_index(entry)), entry.payload_length(), 1),
+                Some(entry) => (Some(reconciliation_index(entry)), Summary::new(entry)),
             };
 
-            if done || entries_in_subslice == (split_size as u64) {
-                // A namespace will never hold two reconciliation-equivalent entires, so constructing this range should always succeed.
+            if done || current_summary.count() == (split_size as u64) {
+                // A namespace will never hold two reconciliation-equivalent entries, so constructing this range should always succeed.
                 let range = ReconciliationRange::new(previous_index.clone(), end.clone());
 
                 // Entries defining the limits of the range are drawn from this area slice, so this range must be able to satisfy
@@ -1131,7 +1128,7 @@ impl SplittableStore for MemoryStore {
                     range,
                 );
 
-                c.consume_item((subslice, entries_in_subslice, payload_bytes_in_subslice))
+                c.consume_item((subslice, current_summary.clone()))
                     .await
                     .map_err(StoreOrConsumerError::ConsumerError)?;
 
@@ -1139,14 +1136,13 @@ impl SplittableStore for MemoryStore {
                     previous_index = index;
                 }
 
-                subslice_count += count_contribution;
-                entries_in_subslice = 1;
-                payload_bytes_in_subslice = payload_size_contribution;
+                if !done {
+                    subslice_count += 1;
+                }
+
+                current_summary = summary_contribution;
             } else {
-                entries_in_subslice =
-                    entries_in_subslice.saturating_add(u64::from(count_contribution));
-                payload_bytes_in_subslice =
-                    payload_bytes_in_subslice.saturating_add(payload_size_contribution);
+                current_summary.combine_in_place(&summary_contribution);
             }
 
             if done {
@@ -1154,7 +1150,7 @@ impl SplittableStore for MemoryStore {
             }
         }
 
-        Ok(subslice_count)
+        Ok(NonZeroU8::new(subslice_count).expect("subslice_count is initialised to be at least 1"))
     }
 }
 
