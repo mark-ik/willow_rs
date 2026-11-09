@@ -6,6 +6,7 @@ use crate::{
     storage::{
         AppendToPayloadPrefixError, GetPayloadSliceError, GetVerifiableStreamError,
         InternalOrNoSuchEntryError, PayloadPrefixStore, Store, StoreOrConsumerError,
+        splittable_store::SplittableStore,
         store::{CreateEntryError, NondestructiveInsert},
     },
 };
@@ -1062,6 +1063,98 @@ impl SummarisableStore for MemoryStore {
             .await;
 
         Ok(summary)
+    }
+}
+
+impl SplittableStore for MemoryStore {
+    async fn split<C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_slice: &AreaSlice,
+        subslice_count: u8,
+        max_count: u64,
+        max_size: u64,
+        c: &mut C,
+    ) -> Result<u8, StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = (AreaSlice, u64, u64)>,
+    {
+        assert!(
+            subslice_count > 0,
+            "cannot split an AreaSlice into fewer than 1 subslices"
+        );
+
+        let mut entries = Vec::new();
+        let Ok(()) = self
+            .get_region(
+                namespace_id,
+                area_slice,
+                max_count,
+                max_size,
+                &mut (&mut entries).into_consumer(),
+            )
+            .await;
+
+        let entry_count = entries.len();
+
+        entries.sort_by(reconciliation_cmp);
+
+        let mut entries = entries.iter();
+
+        let split_size = entry_count.div_ceil(usize::from(subslice_count));
+
+        let mut previous_index = area_slice.reconciliation_range().start().clone();
+
+        let mut entries_in_subslice = 0;
+        let mut payload_bytes_in_subslice = 0;
+        let mut subslice_count = 1;
+        let mut done = false;
+
+        loop {
+            let (end, payload_size_contribution, count_contribution) = match entries.next() {
+                None => {
+                    done = true;
+                    (area_slice.reconciliation_range().end().cloned(), 0, 0)
+                }
+                Some(entry) => (Some(reconciliation_index(entry)), entry.payload_length(), 1),
+            };
+
+            if done || entries_in_subslice == (split_size as u64) {
+                // A namespace will never hold two reconciliation-equivalent entires, so constructing this range should always succeed.
+                let range = ReconciliationRange::new(previous_index.clone(), end.clone());
+
+                // Entries defining the limits of the range are drawn from this area slice, so this range must be able to satisfy
+                // the normalisation conditions.
+                let subslice = AreaSlice::new(
+                    area_slice.subspace().cloned(),
+                    area_slice.path().clone(),
+                    range,
+                );
+
+                c.consume_item((subslice, entries_in_subslice, payload_bytes_in_subslice))
+                    .await
+                    .map_err(StoreOrConsumerError::ConsumerError)?;
+
+                if let Some(index) = end {
+                    previous_index = index;
+                }
+
+                subslice_count += count_contribution;
+                entries_in_subslice = 1;
+                payload_bytes_in_subslice = payload_size_contribution;
+            } else {
+                entries_in_subslice =
+                    entries_in_subslice.saturating_add(u64::from(count_contribution));
+                payload_bytes_in_subslice =
+                    payload_bytes_in_subslice.saturating_add(payload_size_contribution);
+            }
+
+            if done {
+                break;
+            }
+        }
+
+        Ok(subslice_count)
     }
 }
 
