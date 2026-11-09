@@ -16,6 +16,9 @@ pub use payload_prefix_store::*;
 mod summarisable_store;
 pub use summarisable_store::*;
 
+mod splittable_store;
+pub use splittable_store::*;
+
 #[cfg(feature = "std")]
 mod memory_store;
 #[cfg(feature = "std")]
