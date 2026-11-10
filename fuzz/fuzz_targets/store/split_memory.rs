@@ -12,12 +12,10 @@ use willow25::prelude::*;
 use willow25::storage::{MemoryStore, SplittableStore};
 
 // Build a store from a random sequence of insert/forget operations. Additionally construct both a
-// plausible Entry and a plausible AreaSlice.
+// plausible coordinate (SubspaceId, Path, Timestamp) and a plausible AreaSlice.
 // Then (for each namespace), check:
-//  A   That SplittableStore::split correctly returns the number of subslices created,
-//  B)  That SplittableStore::split provides subslices such that the associated entry count and
-//      size limits totalling no more than those passed to the split, and
-//  C)  That SplittableStore::split returns subslices which exactly cover the inclusions of the
+//  A   That SplittableStore::split correctly returns the number of subslices created, and
+//  B)  That SplittableStore::split returns subslices which exactly cover the inclusions of the
 //      AreaSlice that was split (that is, if the parent AreaSlice includes an Entry, then
 //      exactly one subslice from the split also contains it, else no subslice does).
 
@@ -28,11 +26,9 @@ fuzz_target!(|data: (
     Option<TestSubspace>,
     Path,
     ReconciliationRange,
-    u64,
-    u64,
     // Number of subslices to split into
     NonZeroU8,
-    // Test entry to check inclusion properties
+    // Test coordinate to check inclusion properties
     TestSubspace,
     Path,
     Timestamp,
@@ -42,8 +38,6 @@ fuzz_target!(|data: (
         slice_subspace,
         slice_path,
         slice_range,
-        slice_count,
-        slice_size,
         target_split_count,
         coordinate_subspace,
         coordinate_path,
@@ -77,8 +71,6 @@ fuzz_target!(|data: (
                     &namespace.id(),
                     &area_slice,
                     target_split_count,
-                    slice_count,
-                    slice_size,
                     &mut (&mut splits).into_consumer(),
                 )
                 .await;
@@ -86,26 +78,15 @@ fuzz_target!(|data: (
             // Check A)
             assert_eq!(usize::from(acheived_splits.get()), splits.len());
 
-            let (inclusions, sum_count, sum_size) = splits.iter().fold(
-                (0u8, 0u64, 0u64),
-                |(included, counted, sized), (subslice, summary)| {
-                    let included = if subslice.includes(&test_coordinate) {
-                        included.saturating_add(1)
-                    } else {
-                        included
-                    };
-
-                    let counted = counted.saturating_add(summary.count());
-                    let sized = sized.saturating_add(summary.size());
-                    (included, counted, sized)
-                },
-            );
+            let inclusions = splits.iter().fold(0u8, |included, (subslice, _)| {
+                if subslice.includes(&test_coordinate) {
+                    included.saturating_add(1)
+                } else {
+                    included
+                }
+            });
 
             // Check B)
-            assert!(sum_count <= slice_count);
-            assert!(sum_size <= slice_size);
-
-            // Check C)
             if area_slice.includes(&test_coordinate) {
                 assert_eq!(inclusions, 1);
             } else {

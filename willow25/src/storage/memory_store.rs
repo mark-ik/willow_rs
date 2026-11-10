@@ -1072,20 +1072,18 @@ impl SplittableStore for MemoryStore {
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
         subslice_count: NonZeroU8,
-        max_count: u64,
-        max_size: u64,
         c: &mut C,
     ) -> Result<NonZeroU8, StoreOrConsumerError<Self::InternalError, C::Error>>
     where
-        C: Consumer<Item = (AreaSlice, Summary)>,
+        C: Consumer<Item = (AreaSlice, Fingerprint)>,
     {
         let mut entries = Vec::new();
         let Ok(()) = self
             .get_region(
                 namespace_id,
                 area_slice,
-                max_count,
-                max_size,
+                u64::MAX,
+                u64::MAX,
                 &mut (&mut entries).into_consumer(),
             )
             .await;
@@ -1101,22 +1099,23 @@ impl SplittableStore for MemoryStore {
 
         let mut previous_index = area_slice.reconciliation_range().start().clone();
 
-        let mut current_summary = Summary::neutral();
+        let mut current_fingerprint = Fingerprint::neutral();
+        let mut entries_in_subslice = 0;
         let mut done = false;
 
         loop {
-            let (end, summary_contribution) = match entries.next() {
+            let (end, fingerprint_contribution) = match entries.next() {
                 None => {
                     done = true;
                     (
                         area_slice.reconciliation_range().end().cloned(),
-                        Summary::neutral(),
+                        Fingerprint::neutral(),
                     )
                 }
-                Some(entry) => (Some(reconciliation_index(entry)), Summary::new(entry)),
+                Some(entry) => (Some(reconciliation_index(entry)), Fingerprint::new(entry)),
             };
 
-            if done || current_summary.count() == (split_size as u64) {
+            if done || entries_in_subslice == (split_size as u64) {
                 // A namespace will never hold two reconciliation-equivalent entries, so constructing this range should always succeed.
                 let range = ReconciliationRange::new(previous_index.clone(), end.clone());
 
@@ -1128,7 +1127,7 @@ impl SplittableStore for MemoryStore {
                     range,
                 );
 
-                c.consume_item((subslice, current_summary.clone()))
+                c.consume_item((subslice, current_fingerprint.clone()))
                     .await
                     .map_err(StoreOrConsumerError::ConsumerError)?;
 
@@ -1140,9 +1139,11 @@ impl SplittableStore for MemoryStore {
                     subslice_count += 1;
                 }
 
-                current_summary = summary_contribution;
+                current_fingerprint = fingerprint_contribution;
+                entries_in_subslice = 1;
             } else {
-                current_summary.combine_in_place(&summary_contribution);
+                current_fingerprint.combine_in_place(&fingerprint_contribution);
+                entries_in_subslice += 1;
             }
 
             if done {
