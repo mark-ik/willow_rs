@@ -1620,6 +1620,14 @@ impl SummarisableStore for PersistentStore {
 
         Ok(summary)
     }
+
+    async fn get_interesting_slice(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_of_interest: &AreaOfInterest,
+    ) -> Result<AreaSlice, Self::InternalError> {
+        todo!()
+    }
 }
 
 fn namespace_to_base64(namespace: &NamespaceId) -> String {

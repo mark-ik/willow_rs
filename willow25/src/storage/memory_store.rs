@@ -24,6 +24,7 @@ use bab_rs::{
     storage::SingleSliceStore,
 };
 use frugal_async::RwLock;
+use order_theory::{GreatestElement, LeastElement, TrySuccessor};
 use std::{collections::BTreeMap, rc::Rc};
 use ufotofu::{consumer::compat::fn_mut::ClosureConsumer, prelude::*};
 use unwrap_infallible::UnwrapInfallible;
@@ -1063,6 +1064,55 @@ impl SummarisableStore for MemoryStore {
             .await;
 
         Ok(summary)
+    }
+
+    async fn get_interesting_slice(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_of_interest: &AreaOfInterest,
+    ) -> Result<AreaSlice, Self::InternalError> {
+        let mut least_index = ReconciliationIndex::greatest();
+        let mut greatest_index = ReconciliationIndex::least();
+
+        let filter = async |value: Either<_, Infallible>| {
+            let Left(entry) = value;
+
+            let index = reconciliation_index(&entry);
+            if index < least_index {
+                least_index = index.clone();
+            }
+            if index > greatest_index {
+                greatest_index = index.clone();
+            }
+            Ok::<(), Infallible>(())
+        };
+
+        let mut filter = ClosureConsumer::new(filter);
+
+        self.get_region(
+            namespace_id,
+            &AreaSlice::from_area(area_of_interest.area()),
+            area_of_interest.max_count(),
+            area_of_interest.max_size(),
+            &mut filter,
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+
+        if greatest_index < least_index {
+            return Ok(AreaSlice::from_area(area_of_interest.area()));
+        }
+
+        let interesting_range = match greatest_index.try_successor() {
+            Some(index) => ReconciliationRange::new_closed(least_index, index),
+            None => ReconciliationRange::new_open(least_index),
+        };
+
+        Ok(AreaSlice::new(
+            area_of_interest.area().subspace().cloned(),
+            area_of_interest.area().path().clone(),
+            interesting_range,
+        ))
     }
 }
 

@@ -72,4 +72,11 @@ pub trait SummarisableStore: Store {
         max_count: u64,
         max_size: u64,
     ) -> Result<Summary, Self::InternalError>;
+
+    /// Computes the [`AreaSlice`] which [`includes`](Grouping::includes) the [`Entries`](Entry) included by the given [`AreaOfInterest`].
+    async fn get_interesting_slice(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_of_interest: &AreaOfInterest,
+    ) -> Result<AreaSlice, Self::InternalError>;
 }
