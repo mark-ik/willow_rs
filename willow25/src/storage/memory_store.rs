@@ -1066,7 +1066,7 @@ impl SummarisableStore for MemoryStore {
         Ok(summary)
     }
 
-    async fn get_interesting_slice(
+    async fn area_of_interest_to_area_slice(
         &mut self,
         namespace_id: &NamespaceId,
         area_of_interest: &AreaOfInterest,
