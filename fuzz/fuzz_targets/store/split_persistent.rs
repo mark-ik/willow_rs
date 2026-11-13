@@ -120,7 +120,7 @@ fuzz_target!(|data: (
                 );
 
                 store
-                    .get_region(&namespace.id(), &subslice, &mut fingerprinter)
+                    .get_region(&namespace.id(), subslice, &mut fingerprinter)
                     .await
                     .unwrap();
 
