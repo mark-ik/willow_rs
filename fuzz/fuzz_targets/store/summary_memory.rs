@@ -11,15 +11,14 @@ use willow25::storage::{MemoryStore, SummarisableStore};
 
 // Build a store from a random sequence of insert/forget operations, and a plausible AreaOfInterest.
 // Then (for each namespace), check:
-//  A)  That SummarisableStore::get_region provides no more than max_count entries, with a combined
-//      payload_length of no more than max_size,
-//  B)  That SummarisableStore::get_region satisfies satisfies the size and count restraints using
-//      the most recent entries in the area,
-//  C)  That SummarisableStore::count_entries returns a count matching the number of entries returned
+//  A)  That the AreaSlice returned by SummarisableStore::area_of_interest_to_area_slice includes a
+//      subset of the entries in the associated Area, and that every entry included by the AreaOfInterest
+//      appears in that subset,
+//  B)  That SummarisableStore::count_entries returns a count matching the number of entries returned
 //      by SummarisableStore::get_region,
-//  D)  That SummarisableStore::fingerprint returns a Fingerprint equal to a fingerprint computed
-//      "manually" over the set of entries returned from SummarisableStore::get_region
-//  E)  That SummarisableStore::summarise returns a Summary agreeing with the values from checks C
+//  C)  That SummarisableStore::fingerprint returns a Fingerprint equal to a fingerprint computed
+//      "manually" over the set of entries returned from SummarisableStore::get_region, and
+//  D)  That SummarisableStore::summarise returns a Summary agreeing with the values from checks C
 //      and D.
 
 fuzz_target!(|data: (
@@ -47,20 +46,22 @@ fuzz_target!(|data: (
         build_store(ops, &mut store).await;
 
         let mut interesting_collection = Vec::with_capacity(4096);
-        let mut complete_collection = Vec::with_capacity(4096);
+        let mut reference_collection = Vec::with_capacity(4096);
 
         let area_slice = AreaSlice::from_area(interest.area());
 
         for namespace in [Family, Wiki, Project] {
-            complete_collection.clear();
+            let Ok(interest_slice) = store
+                .area_of_interest_to_area_slice(&namespace.id(), &interest)
+                .await;
+
+            reference_collection.clear();
             interesting_collection.clear();
 
             let Ok(()) = store
                 .get_region(
                     &namespace.id(),
-                    &area_slice,
-                    interest.max_count(),
-                    interest.max_size(),
+                    &interest_slice,
                     &mut (&mut interesting_collection).into_consumer(),
                 )
                 .await;
@@ -69,64 +70,46 @@ fuzz_target!(|data: (
                 .get_region(
                     &namespace.id(),
                     &area_slice,
-                    u64::MAX,
-                    u64::MAX,
-                    &mut (&mut complete_collection).into_consumer(),
+                    &mut (&mut reference_collection).into_consumer(),
                 )
                 .await;
 
             // Check A)
-            let interesting_count = interesting_collection.len() as u64;
-            assert!(interesting_count <= interest.max_count());
-            assert!(interesting_count <= complete_collection.len() as u64);
-
-            let interesting_size = interesting_collection
-                .iter()
-                .fold(0u64, |size, entry| size + entry.payload_length());
-            assert!(interesting_size <= interest.max_size());
-
-            // Check B)
-            complete_collection.sort_by(|a, b| a.cmp_recency(b).reverse());
-            complete_collection.truncate(interesting_collection.len());
-
             for interesting in interesting_collection.iter() {
-                assert!(complete_collection.contains(interesting))
+                assert!(reference_collection.contains(interesting));
             }
 
-            // Check C)
-            let Ok(count_from_store) = store
-                .count_entries(
-                    &namespace.id(),
-                    &area_slice,
-                    interest.max_count(),
-                    interest.max_size(),
-                )
-                .await;
+            reference_collection.sort_by(|a, b| a.cmp_recency(b).reverse());
+
+            if interest.max_count() < u64::MAX || interest.max_size() < u64::MAX {
+                let mut count = 0u64;
+                let mut size = 0u64;
+                reference_collection.retain(|entry| {
+                    count = count.saturating_add(1);
+                    size = size.saturating_add(entry.payload_length());
+                    (count <= interest.max_count()) && (size <= interest.max_size())
+                });
+            }
+
+            for interesting in reference_collection.iter() {
+                assert!(interesting_collection.contains(interesting))
+            }
+
+            // Check B)
+            let interesting_count = interesting_collection.len() as u64;
+            let Ok(count_from_store) = store.count_entries(&namespace.id(), &interest_slice).await;
 
             assert_eq!(count_from_store, interesting_count);
 
-            // Check D)
+            // Check C)
             let manual_fingerprint = Fingerprint::from_entries(interesting_collection.iter());
-            let Ok(fingerprint_from_store) = store
-                .fingerprint(
-                    &namespace.id(),
-                    &area_slice,
-                    interest.max_count(),
-                    interest.max_size(),
-                )
-                .await;
+            let Ok(fingerprint_from_store) =
+                store.fingerprint(&namespace.id(), &interest_slice).await;
 
             assert_eq!(manual_fingerprint, fingerprint_from_store);
 
-            // Check E)
-            let Ok(summary_from_store) = store
-                .summarise(
-                    &namespace.id(),
-                    &area_slice,
-                    interest.max_count(),
-                    interest.max_size(),
-                )
-                .await;
+            // Check D)
+            let Ok(summary_from_store) = store.summarise(&namespace.id(), &interest_slice).await;
 
             assert_eq!(summary_from_store.fingerprint(), &manual_fingerprint);
 

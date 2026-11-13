@@ -287,6 +287,13 @@ test = false
 [[bin]]
 bench = false
 doc = false
+name = "store_split_persistent"
+path = "fuzz_targets/store/split_persistent.rs"
+test = false
+
+[[bin]]
+bench = false
+doc = false
 name = "store_summary_memory"
 path = "fuzz_targets/store/summary_memory.rs"
 test = false

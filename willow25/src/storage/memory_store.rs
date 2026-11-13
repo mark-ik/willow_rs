@@ -24,7 +24,7 @@ use bab_rs::{
     storage::SingleSliceStore,
 };
 use frugal_async::RwLock;
-use order_theory::{GreatestElement, LeastElement, TrySuccessor};
+use order_theory::TrySuccessor;
 use std::{collections::BTreeMap, rc::Rc};
 use ufotofu::{consumer::compat::fn_mut::ClosureConsumer, prelude::*};
 use unwrap_infallible::UnwrapInfallible;
@@ -847,15 +847,11 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
         C: Consumer<Item = LengthyAuthorisedEntry>,
     {
-        let mut collected = Vec::new();
-
         let store = self.rc.write().await;
 
         let Some(namespace_store) = store.namespaces.get(namespace_id) else {
@@ -870,7 +866,9 @@ impl SummarisableStore for MemoryStore {
         };
 
         let mut collect_slice_from_subspace =
-            |subspace_id: &SubspaceId, subspace_store: &SubspaceStore| {
+            async |subspace_id: &SubspaceId,
+                   subspace_store: &SubspaceStore|
+                   -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>> {
                 for (path, entry) in subspace_store.entries.range(&path_range) {
                     let path = path.clone();
                     let subspace_id = subspace_id.clone();
@@ -910,37 +908,22 @@ impl SummarisableStore for MemoryStore {
                     let lengthy_authorised_entry =
                         LengthyAuthorisedEntry::new(authorised_entry, available_bytes);
 
-                    collected.push(lengthy_authorised_entry);
+                    c.consume_item(lengthy_authorised_entry)
+                        .await
+                        .map_err(StoreOrConsumerError::ConsumerError)?
                 }
+                Ok(())
             };
 
         if let Some(subspace_id) = area_slice.subspace() {
             let Some(subspace_store) = namespace_store.get_subspace_store(subspace_id) else {
                 return Ok(());
             };
-            collect_slice_from_subspace(subspace_id, subspace_store)
+            collect_slice_from_subspace(subspace_id, subspace_store).await?
         } else {
             for (subspace_id, subspace_store) in &namespace_store.subspaces {
-                collect_slice_from_subspace(subspace_id, subspace_store)
+                collect_slice_from_subspace(subspace_id, subspace_store).await?
             }
-        }
-
-        collected.sort_by(|a, b| b.cmp_recency(a));
-        let mut total_count = 0;
-        let mut total_size = 0;
-
-        for entry in collected {
-            total_count += 1;
-            total_size += entry.payload_length();
-
-            if (total_count > max_count && max_count < u64::MAX)
-                || (total_size > max_size && max_size < u64::MAX)
-            {
-                break;
-            }
-            c.consume_item(entry)
-                .await
-                .map_err(StoreOrConsumerError::ConsumerError)?
         }
 
         Ok(())
@@ -950,8 +933,6 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError> {
         let mut fingerprint = Fingerprint::neutral();
 
@@ -965,13 +946,7 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(
-                namespace_id,
-                area_slice,
-                max_count,
-                max_size,
-                &mut accumulator,
-            )
+            .get_region(namespace_id, area_slice, &mut accumulator)
             .await;
 
         Ok(fingerprint)
@@ -981,8 +956,6 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<u64, Self::InternalError> {
         let mut count = 0;
 
@@ -994,13 +967,7 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(
-                namespace_id,
-                area_slice,
-                max_count,
-                max_size,
-                &mut accumulator,
-            )
+            .get_region(namespace_id, area_slice, &mut accumulator)
             .await;
 
         Ok(count)
@@ -1010,8 +977,6 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<u64, Self::InternalError> {
         let mut size = 0u64;
 
@@ -1025,13 +990,7 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(
-                namespace_id,
-                area_slice,
-                max_count,
-                max_size,
-                &mut accumulator,
-            )
+            .get_region(namespace_id, area_slice, &mut accumulator)
             .await;
 
         Ok(size)
@@ -1040,8 +999,6 @@ impl SummarisableStore for MemoryStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<Summary, Self::InternalError> {
         let mut summary = Summary::neutral();
 
@@ -1054,13 +1011,7 @@ impl SummarisableStore for MemoryStore {
         let mut accumulator = ClosureConsumer::new(accumulate);
 
         let Ok(()) = self
-            .get_region(
-                namespace_id,
-                area_slice,
-                max_count,
-                max_size,
-                &mut accumulator,
-            )
+            .get_region(namespace_id, area_slice, &mut accumulator)
             .await;
 
         Ok(summary)
@@ -1071,42 +1022,47 @@ impl SummarisableStore for MemoryStore {
         namespace_id: &NamespaceId,
         area_of_interest: &AreaOfInterest,
     ) -> Result<AreaSlice, Self::InternalError> {
-        let mut least_index = ReconciliationIndex::greatest();
-        let mut greatest_index = ReconciliationIndex::least();
+        let max_count = area_of_interest.max_count();
+        let max_size = area_of_interest.max_size();
 
-        let filter = async |value: Either<_, Infallible>| {
-            let Left(entry) = value;
+        let mut entries = Vec::new();
 
-            let index = reconciliation_index(&entry);
-            if index < least_index {
-                least_index = index.clone();
-            }
-            if index > greatest_index {
-                greatest_index = index.clone();
-            }
-            Ok::<(), Infallible>(())
-        };
+        let Ok(()) = self
+            .get_area(
+                namespace_id,
+                area_of_interest.area(),
+                &mut (&mut &mut entries).into_consumer(),
+            )
+            .await;
 
-        let mut filter = ClosureConsumer::new(filter);
+        entries.sort_by(|a, b| b.cmp_recency(a));
 
-        self.get_region(
-            namespace_id,
-            &AreaSlice::from_area(area_of_interest.area()),
-            area_of_interest.max_count(),
-            area_of_interest.max_size(),
-            &mut filter,
-        )
-        .await
-        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        if max_count < u64::MAX || max_size < u64::MAX {
+            let mut count = 0u64;
+            let mut size = 0u64;
+            entries.retain(|entry| {
+                count = count.saturating_add(1);
+                size = size.saturating_add(entry.payload_length());
 
-        if greatest_index < least_index {
-            return Ok(AreaSlice::from_area(area_of_interest.area()));
+                (count <= max_count) && (size <= max_size)
+            });
         }
 
-        let interesting_range = match greatest_index.try_successor() {
-            Some(index) => ReconciliationRange::new_closed(least_index, index),
-            None => ReconciliationRange::new_open(least_index),
+        entries.sort_by(reconciliation_cmp);
+
+        let bounding_slice = AreaSlice::from_area(area_of_interest.area());
+
+        let upper = match entries.last().map(reconciliation_index) {
+            None => bounding_slice.reconciliation_range().end().cloned(),
+            Some(bound) => bound.try_successor(),
         };
+
+        let lower = match entries.first().map(reconciliation_index) {
+            None => bounding_slice.reconciliation_range().start().clone(),
+            Some(bound) => bound,
+        };
+
+        let interesting_range = ReconciliationRange::new(lower, upper);
 
         Ok(AreaSlice::new(
             area_of_interest.area().subspace().cloned(),
@@ -1132,8 +1088,6 @@ impl SplittableStore for MemoryStore {
             .get_region(
                 namespace_id,
                 area_slice,
-                u64::MAX,
-                u64::MAX,
                 &mut (&mut entries).into_consumer(),
             )
             .await;

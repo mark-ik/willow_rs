@@ -1,4 +1,5 @@
 use core::fmt;
+use core::num::NonZeroU8;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -1392,8 +1393,6 @@ impl SummarisableStore for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
         c: &mut C,
     ) -> Result<(), StoreOrConsumerError<Self::InternalError, C::Error>>
     where
@@ -1427,7 +1426,6 @@ impl SummarisableStore for PersistentStore {
             .map_err(|err| StoreOrConsumerError::StoreError(PersistentStoreError::Fjall(err)))?;
 
         let new_iter = namespace_keyspace.range(range_start_key..=range_end_key);
-        let mut collected = Vec::new();
 
         for guard in new_iter {
             let (key, value) = guard.into_inner().map_err(|err| {
@@ -1471,27 +1469,9 @@ impl SummarisableStore for PersistentStore {
 
             let lengthy_authed_entry = LengthyAuthorisedEntry::new(authed_entry, bytes_available);
 
-            collected.push(lengthy_authed_entry);
-        }
-
-        let mut total_count = 0u64;
-        let mut total_size = 0u64;
-
-        collected.sort_by(|a, b| b.cmp_recency(a));
-
-        for entry in collected {
-            total_count += 1;
-            total_size += entry.payload_length();
-
-            if (max_count < u64::MAX && total_count > max_count)
-                || (max_size < u64::MAX && total_size > max_size)
-            {
-                break;
-            }
-
-            c.consume_item(entry)
+            c.consume_item(lengthy_authed_entry)
                 .await
-                .map_err(StoreOrConsumerError::ConsumerError)?;
+                .map_err(StoreOrConsumerError::ConsumerError)?
         }
 
         Ok(())
@@ -1501,8 +1481,6 @@ impl SummarisableStore for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<Fingerprint, Self::InternalError> {
         let mut fingerprint = Fingerprint::neutral();
 
@@ -1515,15 +1493,9 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(
-            namespace_id,
-            area_slice,
-            max_count,
-            max_size,
-            &mut accumulator,
-        )
-        .await
-        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(namespace_id, area_slice, &mut accumulator)
+            .await
+            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(fingerprint)
     }
@@ -1532,8 +1504,6 @@ impl SummarisableStore for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<u64, Self::InternalError> {
         let mut count = 0;
 
@@ -1546,15 +1516,9 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(
-            namespace_id,
-            area_slice,
-            max_count,
-            max_size,
-            &mut accumulator,
-        )
-        .await
-        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(namespace_id, area_slice, &mut accumulator)
+            .await
+            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(count)
     }
@@ -1563,8 +1527,6 @@ impl SummarisableStore for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<u64, Self::InternalError> {
         let mut size = 0;
 
@@ -1577,15 +1539,9 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(
-            namespace_id,
-            area_slice,
-            max_count,
-            max_size,
-            &mut accumulator,
-        )
-        .await
-        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(namespace_id, area_slice, &mut accumulator)
+            .await
+            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(size)
     }
@@ -1594,8 +1550,6 @@ impl SummarisableStore for PersistentStore {
         &mut self,
         namespace_id: &NamespaceId,
         area_slice: &AreaSlice,
-        max_count: u64,
-        max_size: u64,
     ) -> Result<Summary, Self::InternalError> {
         let mut summary = Summary::neutral();
 
@@ -1608,15 +1562,9 @@ impl SummarisableStore for PersistentStore {
 
         let mut accumulator = ClosureConsumer::new(accumulate);
 
-        self.get_region(
-            namespace_id,
-            area_slice,
-            max_count,
-            max_size,
-            &mut accumulator,
-        )
-        .await
-        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+        self.get_region(namespace_id, area_slice, &mut accumulator)
+            .await
+            .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
 
         Ok(summary)
     }
@@ -1626,10 +1574,157 @@ impl SummarisableStore for PersistentStore {
         namespace_id: &NamespaceId,
         area_of_interest: &AreaOfInterest,
     ) -> Result<AreaSlice, Self::InternalError> {
-        todo!()
+        let max_count = area_of_interest.max_count();
+        let max_size = area_of_interest.max_size();
+
+        let mut entries = Vec::new();
+
+        self.get_area(
+            namespace_id,
+            area_of_interest.area(),
+            &mut (&mut &mut entries).into_consumer(),
+        )
+        .await
+        .map_err(|StoreOrConsumerError::StoreError(err)| err)?;
+
+        entries.sort_by(|a, b| b.cmp_recency(a));
+
+        if max_count < u64::MAX || max_size < u64::MAX {
+            let mut count = 0u64;
+            let mut size = 0u64;
+            entries.retain(|entry| {
+                count = count.saturating_add(1);
+                size = size.saturating_add(entry.payload_length());
+
+                (max_count < u64::MAX && count <= max_count)
+                    || (max_size < u64::MAX && size <= max_size)
+            });
+        }
+
+        let bounding_slice = AreaSlice::from_area(area_of_interest.area());
+
+        let most_recent = match entries.first().map(reconciliation_index) {
+            None => bounding_slice
+                .reconciliation_range()
+                .end()
+                .cloned()
+                .unwrap_or(ReconciliationIndex::greatest()),
+            Some(bound) => bound,
+        };
+
+        let oldest = match entries.last().map(reconciliation_index) {
+            None => bounding_slice.reconciliation_range().start().clone(),
+            Some(bound) => bound,
+        };
+
+        // Recency ordering does not necessarily coincide with reconciliation ordering,
+        // so to correctly define the span of entries we need to put our bounds in
+        // reconciliation order manually.
+        let (upper, lower) = if most_recent > oldest {
+            (most_recent.try_successor(), oldest)
+        } else {
+            (oldest.try_successor(), most_recent)
+        };
+
+        let interesting_range = ReconciliationRange::new(lower, upper);
+
+        Ok(AreaSlice::new(
+            area_of_interest.area().subspace().cloned(),
+            area_of_interest.area().path().clone(),
+            interesting_range,
+        ))
     }
 }
 
+impl SplittableStore for PersistentStore {
+    async fn split<C>(
+        &mut self,
+        namespace_id: &NamespaceId,
+        area_slice: &AreaSlice,
+        subslice_count: NonZeroU8,
+        c: &mut C,
+    ) -> Result<NonZeroU8, StoreOrConsumerError<Self::InternalError, C::Error>>
+    where
+        C: Consumer<Item = (AreaSlice, Fingerprint)>,
+    {
+        let mut entries = Vec::new();
+        if let Err(StoreOrConsumerError::StoreError(err)) = self
+            .get_region(
+                namespace_id,
+                area_slice,
+                &mut (&mut entries).into_consumer(),
+            )
+            .await
+        {
+            return Err(StoreOrConsumerError::StoreError(err));
+        }
+
+        let entry_count = entries.len();
+
+        entries.sort_by(reconciliation_cmp);
+
+        let mut entries = entries.iter();
+
+        let split_size = entry_count.div_ceil(usize::from(subslice_count.get()));
+        let mut subslice_count = 1;
+
+        let mut previous_index = area_slice.reconciliation_range().start().clone();
+
+        let mut current_fingerprint = Fingerprint::neutral();
+        let mut entries_in_subslice = 0;
+        let mut done = false;
+
+        loop {
+            let (end, fingerprint_contribution) = match entries.next() {
+                None => {
+                    done = true;
+                    (
+                        area_slice.reconciliation_range().end().cloned(),
+                        Fingerprint::neutral(),
+                    )
+                }
+                Some(entry) => (Some(reconciliation_index(entry)), Fingerprint::new(entry)),
+            };
+
+            if done || entries_in_subslice == (split_size as u64) {
+                // A namespace will never hold two reconciliation-equivalent entries, so constructing this range should always succeed.
+                let range = ReconciliationRange::new(previous_index.clone(), end.clone());
+
+                // Entries defining the limits of the range are drawn from this area slice, so this range must be able to satisfy
+                // the normalisation conditions.
+                let subslice = AreaSlice::new(
+                    area_slice.subspace().cloned(),
+                    area_slice.path().clone(),
+                    range,
+                );
+
+                c.consume_item((subslice, current_fingerprint.clone()))
+                    .await
+                    .map_err(StoreOrConsumerError::ConsumerError)?;
+
+                if let Some(index) = end {
+                    previous_index = index;
+                }
+
+                if !done {
+                    subslice_count += 1;
+                }
+
+                current_fingerprint = fingerprint_contribution;
+                entries_in_subslice = 1;
+            } else {
+                current_fingerprint.combine_in_place(&fingerprint_contribution);
+                entries_in_subslice += 1;
+            }
+
+            if done {
+                break;
+            }
+        }
+
+        Ok(NonZeroU8::new(subslice_count).expect("subslice_count is initialised to be at least 1"))
+    }
+}
 fn namespace_to_base64(namespace: &NamespaceId) -> String {
     BASE64_STANDARD.encode(namespace.as_bytes())
 }
@@ -1676,7 +1771,7 @@ async fn encode_spt_key(subspace: &SubspaceId, path: &Path, timestamp: Timestamp
     {
         // Append the timestamp.
         let mut consumer = (&mut encoding).into_consumer();
-        consumer.encode_u64_be(u64::from(timestamp)).await;
+        let Ok(()) = consumer.encode_u64_be(u64::from(timestamp)).await;
     }
 
     encoding
