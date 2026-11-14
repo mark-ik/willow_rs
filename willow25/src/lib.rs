@@ -242,7 +242,7 @@ pub mod prelude {
         PathFromComponentsError, component, path,
     };
     pub use super::reconciliation::*;
-    pub use super::storage::{PayloadPrefixStore, Store, SummarisableStore};
+    pub use super::storage::{PayloadPrefixStore, SplittableStore, Store, SummarisableStore};
     pub use super::timestamp::Timestamp;
     pub use super::{MCC, MCL, MPL};
     pub use hifitime::prelude::*;
