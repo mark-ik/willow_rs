@@ -879,11 +879,16 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
         if del_len > 0 {
             let how_many_shared = nice_hack.saturating_sub(1);
 
+            let mut last_shared_delegation = None;
             for (i, del) in prior_cap.delegations().iter().enumerate() {
                 if (i as u64) < how_many_shared {
                     decoded_cap
                         .try_append_delegation(del.clone())
                         .map_err(|_| DecodeError::Other(Blame::TheirFault))?;
+
+                    if (i as u64) == how_many_shared - 1 {
+                        last_shared_delegation = Some(del);
+                    }
                 }
             }
 
@@ -891,7 +896,10 @@ impl RelativeDecodable<PriorCapEntryPair> for WriteCapability {
                 .checked_sub(how_many_shared)
                 .ok_or(DecodeError::Other(Blame::TheirFault))?;
 
-            let mut prev_area = Area::new_subspace_area(entry.subspace_id().clone());
+            let mut prev_area = match last_shared_delegation {
+                None => Area::new_subspace_area(entry.subspace_id().clone()),
+                Some(del) => del.area.clone(),
+            };
 
             for _i in 0..how_many_to_decode {
                 let private_interest = PrivateInterest::new(
