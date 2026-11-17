@@ -21,39 +21,18 @@ impl Fingerprint {
 
     /// Computes the [`Fingerprint`] of a single [`LengthyAuthorisedEntry`].
     pub fn new(entry: &LengthyAuthorisedEntry) -> Self {
-        // TODO: streamline this with ufotofu integrations for (bab) hashers.
-        // - re-use the internal buffers of the hasher
-        // - simplify this implementation
-
         let mut hasher = William3Hasher::new();
 
         pollster::block_on(async {
-            let mut buffer = Vec::with_capacity(
-                entry
-                    .as_ref()
-                    .authorisation_token()
-                    .len_of_encoding()
-                    .max(entry.as_ref().len_of_encoding()),
-            );
-
             hasher.write(entry.available().to_be_bytes().as_slice());
 
             let Ok(()) = entry
                 .as_ref()
                 .authorisation_token()
-                .encode(&mut (&mut buffer).into_consumer())
+                .encode(&mut hasher)
                 .await;
 
-            hasher.write(&buffer);
-
-            buffer.clear();
-
-            let Ok(()) = entry
-                .as_ref()
-                .encode_entry(&mut (&mut buffer).into_consumer())
-                .await;
-
-            hasher.write(&buffer);
+            let Ok(()) = entry.as_ref().encode_entry(&mut hasher).await;
         });
 
         Self(hasher.finish())
