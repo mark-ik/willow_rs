@@ -1,6 +1,8 @@
-# TBD
+# 0.7.12-alpha.1
 
 Add `SummarisableStore` trait and implementations for `PersistentStore` and `MemoryStore`.
+
+Add `SplittableStore` trait and implementations for `PersistentStore` and `MemoryStore`.
 
 Add `LengthyAuthorisedEntry`, `Fingerprint`, and `Summary` structs, which are
 the core data types used to determine store reconciliation.
@@ -10,6 +12,8 @@ describe groupings useful for store reconciliation.
 
 Add `Monoid` trait describing combination operations for `Fingerprint` and
 `Summary` values.
+
+Update `bab_rs` dependency to `0.8.2`, and enable its `ufotofu-compat` feature.
 
 # 0.7.11
 
