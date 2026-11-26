@@ -1,3 +1,7 @@
+# 0.7.12
+
+Fix possible under/overflows when decoding ill-formed drop format data, reporting errors in these cases.
+
 # 0.7.12-alpha.1
 
 Add `SummarisableStore` trait and implementations for `PersistentStore` and `MemoryStore`.
