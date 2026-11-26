@@ -205,16 +205,33 @@ where
 
                         let prior_end = self.chunk_offset;
 
-                        self.chunk_offset += cu64_decode(slice_header, 3, 1, &mut bytes)
-                            .await
-                            .map_err(|err| err.map_other_infallible())?;
+                        match self.chunk_offset.checked_add(
+                            cu64_decode(slice_header, 3, 1, &mut bytes)
+                                .await
+                                .map_err(|err| err.map_other_infallible())?,
+                        ) {
+                            Some(offset) => self.chunk_offset = offset,
+                            None => return Err(DecodeError::Other(Blame::TheirFault)),
+                        }
 
                         let chunk_count = cu64_decode(slice_header, 4, 4, &mut bytes)
                             .await
                             .map_err(|err| err.map_other_infallible())?;
 
-                        let left_skip =
-                            optimal_left_skip(chunk_count, prior_end, self.chunk_offset);
+                        if self.chunk_offset > max_chunks {
+                            return Err(DecodeError::Other(Blame::TheirFault));
+                        }
+
+                        match chunk_count.checked_add(self.chunk_offset) {
+                            None => return Err(DecodeError::Other(Blame::TheirFault)),
+                            Some(upper_chunk_bound) => {
+                                if upper_chunk_bound > max_chunks {
+                                    return Err(DecodeError::Other(Blame::TheirFault));
+                                }
+                            }
+                        }
+
+                        let left_skip = optimal_left_skip(max_chunks, prior_end, self.chunk_offset);
 
                         (chunk_count, left_skip, true)
                     }

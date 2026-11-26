@@ -1,6 +1,6 @@
 [package]
 name = "willow25"
-version = "0.7.12-alpha.1"
+version = "0.7.12"
 edition = "2024"
 description = "A ready-to-use implementation of the Willow specifications."
 homepage = "https://willowprotocol.org/rust/"

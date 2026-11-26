@@ -59,12 +59,22 @@ impl DropSliceMetadata {
                 .map_err(|_| SliceMetadataError::OtherError(Blame::OurFault))?,
         );
 
-        if first_chunk > max_chunks {
-            return Err(SliceMetadataError::OutOfBounds);
+        match first_chunk.checked_mul(CHUNK_SIZE as u64) {
+            Some(first_byte) => {
+                if first_byte > entry.payload_length() {
+                    return Err(SliceMetadataError::OutOfBounds);
+                }
+            }
+            None => return Err(SliceMetadataError::OutOfBounds),
         }
 
-        if first_chunk + chunk_count > max_chunks {
-            return Err(SliceMetadataError::TooManyChunks);
+        match first_chunk.checked_add(chunk_count) {
+            None => return Err(SliceMetadataError::TooManyChunks),
+            Some(final_chunk) => {
+                if final_chunk > max_chunks {
+                    return Err(SliceMetadataError::TooManyChunks);
+                }
+            }
         }
 
         Ok(DropSliceMetadata {
