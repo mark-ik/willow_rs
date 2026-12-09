@@ -136,7 +136,7 @@ impl Encodable for PayloadDigest {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(self.0.as_bytes())
+            .bulk_consume_full_slice(self.0.as_bytes())
             .await
             .map_err(|err| err.into_reason())
     }

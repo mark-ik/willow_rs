@@ -49,7 +49,7 @@ impl Encodable for SubspaceSignature {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(&self.0.to_bytes())
+            .bulk_consume_full_slice(&self.0.to_bytes())
             .await
             .map_err(|err| err.reason)
     }

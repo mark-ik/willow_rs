@@ -141,7 +141,7 @@ impl Encodable for VerifyingKeyOrDummy {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(self.as_bytes())
+            .bulk_consume_full_slice(self.as_bytes())
             .await
             .map_err(|err| err.into_reason())
     }
