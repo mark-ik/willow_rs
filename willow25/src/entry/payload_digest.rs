@@ -159,7 +159,7 @@ impl Decodable for PayloadDigest {
         Self: Sized,
     {
         let mut buf = [0; PAYLOAD_DIGEST_WIDTH];
-        producer.overwrite_full_slice(&mut buf).await?;
+        producer.bulk_overwrite_full_slice(&mut buf).await?;
         Ok(Self(buf.into()))
     }
 }

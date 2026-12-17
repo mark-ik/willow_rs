@@ -164,7 +164,7 @@ impl Decodable for VerifyingKeyOrDummy {
         Self: Sized,
     {
         let mut buf = [0; 32];
-        producer.overwrite_full_slice(&mut buf).await?;
+        producer.bulk_overwrite_full_slice(&mut buf).await?;
         Ok(Self::from_bytes(&buf))
     }
 }
