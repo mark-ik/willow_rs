@@ -50,5 +50,5 @@ std = ["hifitime/std", "ufotofu/std"]
 [lints]
 workspace = true
 
-[patch.crates-io]
-bab_rs = { path = "../../bab_rs" }
+# [patch.crates-io]
+# bab_rs = { path = "../../bab_rs" }
