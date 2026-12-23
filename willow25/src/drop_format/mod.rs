@@ -36,7 +36,7 @@ pub use slice_metadata::{DropSliceMetadata, SliceMetadataError};
 
 const EXPORT_BUFFER_SIZE: usize = 16384;
 
-/// An opaque [`BulkProducer`] of the bytes of a payload slice [exported](export_drop) from a [`PayloadPrefixStore`] .
+/// A [`BulkProducer`] of the bytes of a payload slice [exported](export_drop) from a [`PayloadPrefixStore`] .
 pub struct ExportSlice(
     Receiver<
         Rc<State<Contiguous<[u8; EXPORT_BUFFER_SIZE], u8>, ()>>,
