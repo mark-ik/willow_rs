@@ -1,6 +1,6 @@
 [package]
 name = "willow25"
-version = "0.7.12"
+version = "0.8.0"
 edition = "2024"
 description = "A ready-to-use implementation of the Willow specifications."
 homepage = "https://willowprotocol.org/rust/"
@@ -10,7 +10,7 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 anyhash = "0.1.3"
 async-fs = "2.2.0"
-bab_rs = {version = "0.8.2", features = ["ufotofu-compat"]}
+bab_rs = {version = "0.8.3", features = ["ufotofu-compat"]}
 base32 = "0.5.1"
 base64 = "0.22.1"
 bon = { workspace = true, features = ["experimental-overwritable"] }
@@ -49,3 +49,6 @@ std = ["hifitime/std", "ufotofu/std"]
 
 [lints]
 workspace = true
+
+[patch.crates-io]
+bab_rs = { path = "../../bab_rs" }
