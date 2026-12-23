@@ -92,6 +92,8 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 [[package]]
 name = "bab_rs"
 version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "add78648c378e0d68cb62c146ffea63dc7cb04c33403145bbbcf1950f43f0c93"
 dependencies = [
  "anyhash",
  "arbitrary",
