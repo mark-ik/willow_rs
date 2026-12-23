@@ -1,3 +1,15 @@
+# 0.8.0
+
+#### Breaking
+
+Convert drop format export payload producer to opaque `ExportSlice` type.
+
+#### Non-Breaking
+
+Improve throughput of some codecs using `ufotofu` bulk processing APIs.
+
+Update `bab_rs` dependency to version `0.8.3` for improved throughput of `PersistentStore` payload operations.
+
 # 0.7.12
 
 Fix possible under/overflows when decoding ill-formed drop format data, reporting errors in these cases.

@@ -136,7 +136,7 @@ impl Encodable for PayloadDigest {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(self.0.as_bytes())
+            .bulk_consume_full_slice(self.0.as_bytes())
             .await
             .map_err(|err| err.into_reason())
     }
@@ -159,7 +159,7 @@ impl Decodable for PayloadDigest {
         Self: Sized,
     {
         let mut buf = [0; PAYLOAD_DIGEST_WIDTH];
-        producer.overwrite_full_slice(&mut buf).await?;
+        producer.bulk_overwrite_full_slice(&mut buf).await?;
         Ok(Self(buf.into()))
     }
 }

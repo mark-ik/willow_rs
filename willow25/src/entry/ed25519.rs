@@ -141,7 +141,7 @@ impl Encodable for VerifyingKeyOrDummy {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(self.as_bytes())
+            .bulk_consume_full_slice(self.as_bytes())
             .await
             .map_err(|err| err.into_reason())
     }
@@ -164,7 +164,7 @@ impl Decodable for VerifyingKeyOrDummy {
         Self: Sized,
     {
         let mut buf = [0; 32];
-        producer.overwrite_full_slice(&mut buf).await?;
+        producer.bulk_overwrite_full_slice(&mut buf).await?;
         Ok(Self::from_bytes(&buf))
     }
 }

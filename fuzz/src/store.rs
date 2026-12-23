@@ -110,8 +110,8 @@ pub async fn assert_store_equality<Store1, Store2>(
 ) where
     Store1: Store + PayloadPrefixStore,
     Store2: Store + PayloadPrefixStore,
-    Store1::InternalError: std::fmt::Debug,
-    Store2::InternalError: std::fmt::Debug,
+    <Store1 as Store>::InternalError: std::fmt::Debug,
+    <Store2 as Store>::InternalError: std::fmt::Debug,
 {
     for op in ops.iter() {
         match op {
@@ -601,12 +601,6 @@ pub async fn assert_store_equality<Store1, Store2>(
                         (_, Err(StoreOrConsumerError::StoreError(err))) => {
                             panic!("Encountered a StoreError while testing stores:\n{err:?}")
                         }
-                        (
-                            Err(StoreOrConsumerError::ConsumerError(err1)),
-                            Err(StoreOrConsumerError::ConsumerError(err2)),
-                        ) => {
-                            assert_eq!(err1, err2);
-                        }
                         (Ok(ok), Err(err)) => {
                             panic!(
                                 "First store returned an Ok, second store an Err:\n{ok:?}\n{err:?}"
@@ -801,7 +795,6 @@ pub fn filter_ops(ops: &mut Vec<StoreOp>, keep_at_most: usize) {
 pub async fn build_store<I: IntoIterator<Item = StoreOp>, S: Store>(ops: I, store: &mut S) {
     for op in ops {
         match op {
-            // TODO: Add an `async StoreOp::do<S: Store>(&self, &mut S)` method
             StoreOp::CreateEntry {
                 namespace,
                 subspace,

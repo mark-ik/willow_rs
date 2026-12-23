@@ -49,7 +49,7 @@ impl Encodable for NamespaceSignature {
         C: BulkConsumer<Item = u8> + ?Sized,
     {
         consumer
-            .consume_full_slice(&self.0.to_bytes())
+            .bulk_consume_full_slice(&self.0.to_bytes())
             .await
             .map_err(|err| err.reason)
     }
@@ -74,7 +74,7 @@ impl Decodable for NamespaceSignature {
         Self: Sized,
     {
         let mut buf = [0; Signature::BYTE_SIZE];
-        producer.overwrite_full_slice(&mut buf).await?;
+        producer.bulk_overwrite_full_slice(&mut buf).await?;
         Ok(Self(Signature::from_bytes(&buf)))
     }
 }

@@ -13,15 +13,16 @@ use crate::{
         PayloadPrefixStore,
     },
 };
+use alloc::rc::Rc;
 use bab_rs::CHUNK_SIZE;
 use futures_lite::future::zip;
 use ufotofu::{
     ExpectedFinalError, PipeError, ProduceAtLeastError,
-    channels::{new_sssr, sssr::Receiver},
+    channels::{advanced::new_sssr, advanced::sssr::Receiver, advanced::sssr::State},
     consumer::compat::fn_mut::*,
     pipe,
     prelude::*,
-    queues::{UnboundedElastic, new_unbounded_elastic},
+    queues::{Contiguous, new_static},
 };
 
 mod decode;
@@ -33,6 +34,45 @@ pub use encode::*;
 mod slice_metadata;
 pub use slice_metadata::{DropSliceMetadata, SliceMetadataError};
 
+const EXPORT_BUFFER_SIZE: usize = 16384;
+
+/// A [`BulkProducer`] of the bytes of a payload slice [exported](export_drop) from a [`PayloadPrefixStore`] .
+pub struct ExportSlice(
+    Receiver<
+        Rc<State<Contiguous<[u8; EXPORT_BUFFER_SIZE], u8>, ()>>,
+        Contiguous<[u8; EXPORT_BUFFER_SIZE], u8>,
+        (),
+    >,
+);
+
+impl Producer for ExportSlice {
+    type Item = u8;
+
+    type Final = ();
+
+    type Error = Infallible;
+
+    async fn produce(&mut self) -> Result<Either<Self::Item, Self::Final>, Self::Error> {
+        self.0.produce().await
+    }
+
+    async fn slurp(&mut self) -> Result<(), Self::Error> {
+        self.0.slurp().await
+    }
+}
+
+impl BulkProducer for ExportSlice {
+    async fn expose_items_gracefully<F, R>(
+        &mut self,
+        f: F,
+    ) -> Result<Either<R, (F, Self::Final)>, (F, Self::Error)>
+    where
+        F: AsyncFnOnce(&[Self::Item]) -> (usize, R),
+    {
+        self.0.expose_items_gracefully(f).await
+    }
+}
+
 /// Reads entries from the given `entry_producer`, retrieves their payloads from the `store`, computes corresponding [`DropSliceMetadata`], and writes that data into the given `consumer`. Using a [`DropEncoder`] as the `consumer` will result in an encoding of the produced entries in the [Willow drop format](https://willowprotocol.org/specs/drop-format/index.html#drop).
 pub async fn export_drop<S, C, P>(
     store: &mut S,
@@ -40,17 +80,18 @@ pub async fn export_drop<S, C, P>(
     consumer: &mut C,
 ) -> Result<(), ExportDropError<S::InternalError, C::Error, P::Error>>
 where
-    C: Consumer<Item = (DropSliceMetadata, Receiver<UnboundedElastic<u8>, ()>), Final = ()>,
+    C: Consumer<Item = (DropSliceMetadata, ExportSlice), Final = ()>,
     S: PayloadPrefixStore + Clone,
     P: Producer<Item = AuthorisedEntry>,
 {
-    let mut s = store.clone();
+    // let mut s = store.clone();
+    let state = Rc::new(State::new(new_static::<u8, EXPORT_BUFFER_SIZE>()));
 
     let f =
         async |value: Either<AuthorisedEntry, _>| -> Result<(), ExportDropError<S::InternalError, C::Error, P::Error>> {
             match value {
                 Left(authorised_entry) => {
-                    let byte_count = match s
+                    let byte_count = match store
                         .length_of_payload_prefix(
                             authorised_entry.namespace_id(),
                             &authorised_entry,
@@ -84,12 +125,14 @@ where
                         ).expect("metadata generated from a known entry in the store should be valid");
 
                     // Hmm. Should this function take a configurable queue type via a Fn() -> Q: Queue parameter?
-                    let (mut sender, receiver) = new_sssr(new_unbounded_elastic());
+                    let (mut sender, receiver) = new_sssr(Rc::clone(&state));
+
+                    let exported = ExportSlice(receiver);
 
                     let stream_options = metadata.streaming_options();
 
                     let slice_stream_generator = async {
-                        match s
+                        match store
                             .get_verifiable_stream(
                                 authorised_entry.namespace_id(),
                                 &authorised_entry,
@@ -123,7 +166,7 @@ where
                     // Zshwoop!
                     let (generator_result, consumer_result) = zip(
                         slice_stream_generator,
-                        consumer.consume_item((metadata, receiver)),
+                        consumer.consume_item((metadata, exported)),
                     )
                     .await;
 
@@ -134,7 +177,7 @@ where
             }
         };
 
-    pipe(entry_producer, &mut ClosureConsumer::new(f))
+    pipe(entry_producer, ClosureConsumer::new(f))
         .await
         .map_err(|err| match err {
             PipeError::Producer(err) => ExportDropError::ProducerError(err),
