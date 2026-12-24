@@ -4,7 +4,7 @@ use core::fmt;
 use arbitrary::Arbitrary;
 
 use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 use signature::{Keypair, Signer};
 
 #[cfg(feature = "dev")]
@@ -19,10 +19,10 @@ wrapper! {
     /// This type is a fairly thin wrapper around [`SigningKey`], use the [`From`] implementations to convert between the two.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     ///
-    /// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+    /// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
     ///
     /// let (namespace_id1, _secret1) = randomly_generate_communal_namespace(&mut csprng);
     /// assert!(namespace_id1.is_communal());
@@ -44,10 +44,10 @@ impl NamespaceSecret {
     /// Computes the [`NamespaceId`] corresponding to `self`, i.e., the [`NamespaceId`] which can be used to verify [`NamespaceSignatures`](super::NamespaceSignature) issued by `self`.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     ///
-    /// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+    /// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
     ///
     /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
     ///
@@ -82,14 +82,14 @@ impl NamespaceSecret {
 /// See also [`randomly_generate_communal_namespace`] and [`randomly_generate_owned_namespace`] if you need control over whether to generate an [owned namespace](https://willowprotocol.org/specs/meadowcap/#owned_namespace) or a [communal namespace](https://willowprotocol.org/specs/meadowcap/#communal_namespace).
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 ///
 /// let (_namespace_id, _secret) = randomly_generate_namespace(&mut csprng);
 /// ```
-pub fn randomly_generate_namespace<R: CryptoRngCore + ?Sized>(
+pub fn randomly_generate_namespace<R: CryptoRng + ?Sized>(
     csprng: &mut R,
 ) -> (NamespaceId, NamespaceSecret) {
     let signing_key = SigningKey::generate(csprng);
@@ -104,15 +104,15 @@ pub fn randomly_generate_namespace<R: CryptoRngCore + ?Sized>(
 /// Randomly generate a [`NamespaceSecret`] for a [communal namespace](https://willowprotocol.org/specs/meadowcap/#communal_namespace) and the corresponding [`NamespaceId`].
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 ///
 /// let (namespace_id, _secret) = randomly_generate_communal_namespace(&mut csprng);
 /// assert!(namespace_id.is_communal());
 /// ```
-pub fn randomly_generate_communal_namespace<R: CryptoRngCore + ?Sized>(
+pub fn randomly_generate_communal_namespace<R: CryptoRng + ?Sized>(
     csprng: &mut R,
 ) -> (NamespaceId, NamespaceSecret) {
     loop {
@@ -127,15 +127,15 @@ pub fn randomly_generate_communal_namespace<R: CryptoRngCore + ?Sized>(
 /// Randomly generate a [`NamespaceSecret`] for an [owned namespace](https://willowprotocol.org/specs/meadowcap/#owned_namespace) and the corresponding [`NamespaceId`].
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 ///
 /// let (namespace_id, _secret) = randomly_generate_owned_namespace(&mut csprng);
 /// assert!(namespace_id.is_owned());
 /// ```
-pub fn randomly_generate_owned_namespace<R: CryptoRngCore + ?Sized>(
+pub fn randomly_generate_owned_namespace<R: CryptoRng + ?Sized>(
     csprng: &mut R,
 ) -> (NamespaceId, NamespaceSecret) {
     loop {

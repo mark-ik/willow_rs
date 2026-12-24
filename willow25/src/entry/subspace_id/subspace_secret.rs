@@ -4,7 +4,7 @@ use core::fmt;
 use arbitrary::Arbitrary;
 
 use ed25519_dalek::{SECRET_KEY_LENGTH, SigningKey};
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 use signature::{Keypair, Signer};
 
 #[cfg(feature = "dev")]
@@ -19,10 +19,10 @@ wrapper! {
     /// This type is a fairly thin wrapper around [`SigningKey`], use the [`From`] implementations to convert between the two.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     ///
-    /// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+    /// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
     ///
     /// let (_subspace_id, _secret) = randomly_generate_subspace(&mut csprng);
     /// ```
@@ -40,10 +40,10 @@ impl SubspaceSecret {
     /// Computes the [`SubspaceId`] corresponding to `self`, i.e., the [`SubspaceId`] which can be used to verify [`SubspaceSignatures`](super::SubspaceSignature) issued by `self`.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     ///
-    /// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+    /// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
     ///
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     ///
@@ -76,14 +76,14 @@ impl SubspaceSecret {
 /// Randomly generate a [`SubspaceSecret`] and the corresponding [`SubspaceId`].
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 ///
 /// let (_subspace_id, _secret) = randomly_generate_subspace(&mut csprng);
 /// ```
-pub fn randomly_generate_subspace<R: CryptoRngCore + ?Sized>(
+pub fn randomly_generate_subspace<R: CryptoRng + ?Sized>(
     csprng: &mut R,
 ) -> (SubspaceId, SubspaceSecret) {
     let signing_key = SigningKey::generate(csprng);

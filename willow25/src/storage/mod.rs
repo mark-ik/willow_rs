@@ -1,6 +1,6 @@
 //! Storage for Willow entries.
 //!
-//! This module provides traits for abstracting over concrete storage backends for [Willow stores](https://willowprotocol.org/specs/data-model/index.html#store), and it provides two concrete store implementations: a non-persistent, in-memory store ([`MemoryStore`]), and a persistent store ([`PersistentStore`]).
+//! This module provides traits for abstracting over concrete storage backends for [Willow stores](https://willowprotocol.org/specs/data-model/index.html#store), and it provides one concrete store implementation: a non-persistent, in-memory store ([`MemoryStore`]). This fork leaves out upstream's persistent store and the database under it.
 //!
 //! An overview of the different traits:
 //!
@@ -24,7 +24,3 @@ mod memory_store;
 #[cfg(feature = "std")]
 pub use memory_store::*;
 
-#[cfg(feature = "std")]
-mod persistent_store;
-#[cfg(feature = "std")]
-pub use persistent_store::*;

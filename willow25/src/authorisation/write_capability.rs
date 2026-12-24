@@ -23,11 +23,11 @@ use crate::{
 /// A [valid](https://willowprotocol.org/specs/meadowcap/index.html#cap_valid) write capability.
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::{prelude::*, authorisation::*};
 ///
 /// # #[cfg(feature = "dev")] {
-/// let mut csprng = OsRng;
+/// let mut csprng = rng();
 /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 ///
@@ -101,11 +101,11 @@ impl WriteCapability {
     /// This method is slightly inconvenient to work with (you need special logic if there are no delegation steps), but it is efficient because it never explicitly creates a new area value. For the more convenient version, see [`granted_area`](WriteCapability::granted_area).
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -152,11 +152,11 @@ impl WriteCapability {
     /// Returns `true` if and only if this is an owned capability.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
@@ -179,11 +179,11 @@ impl WriteCapability {
     /// Returns the [`Delegations`](Delegation) of this capability as a slice.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -231,11 +231,11 @@ impl WriteCapability {
     /// Creates a new [owned](https://willowprotocol.org/specs/meadowcap/index.html#owned_capabilities) write capability with no delegations.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (namespace_id, secret) = randomly_generate_namespace(&mut csprng);
     /// let subspace_id = SubspaceId::from_bytes(&[17; 32]);
     ///
@@ -292,11 +292,11 @@ impl WriteCapability {
     /// Prefer using [`includes`](WriteCapability::includes), [`includes_area`](WriteCapability::includes_area) or [`granted_area_ref`](WriteCapability::granted_area_ref) whenever applicable, as these are more efficient.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (namespace_id, namespace_secret) = randomly_generate_namespace(&mut csprng);
     /// let (subspace_id, subspace_secret) = randomly_generate_subspace(&mut csprng);
     ///
@@ -355,11 +355,11 @@ impl WriteCapability {
     /// Delegates this capability, returning an error if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let (_subspace_id2, secret2) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
@@ -439,11 +439,11 @@ impl WriteCapability {
     /// Delegates this capability, panicking if the resulting granted area would not be included in the previous granted area, or if the public key of the keypair was not the receiver of the capability pre-delegation.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);
@@ -463,12 +463,12 @@ impl WriteCapability {
     /// ```
     ///
     /// ```should_panic
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let (_subspace_id2, secret2) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
@@ -489,12 +489,12 @@ impl WriteCapability {
     /// ```
     ///
     /// ```should_panic
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::{prelude::*, authorisation::*};
     ///
     /// # #[cfg(not(feature = "dev"))] {panic!()}
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     /// let new_receiver = SubspaceId::from_bytes(&[18; 32]);

@@ -35,10 +35,10 @@ pub const NAMESPACE_ID_WIDTH: usize = 32;
 /// You will typically obtain a namespace id either by [randomly generating a key pair](super::randomly_generate_namespace), by cloning an existing namespace id, or by creating it from raw bytes via [`NamespaceId::from_bytes`]. See the [Willow25 specification](https://willowprotocol.org/specs/willow25/index.html#willow25_crypto) if you want to work with raw bytes — while every `[u8; 32]` can be converted into a [`NamespaceId`], some of these do not correspond to canonic public key encodings and thus always fail signature verification.
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 /// let (namespace_id, _secret) = randomly_generate_communal_namespace(&mut csprng);
 /// assert!(namespace_id.is_communal());
 ///

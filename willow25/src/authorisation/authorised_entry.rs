@@ -8,12 +8,12 @@ use crate::prelude::*;
 /// An entry, together with an authorisation token that may or may not [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) the entry.
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 /// use willow25::authorisation::PossiblyAuthorisedEntry;
 ///
 /// # #[cfg(feature = "dev")] {
-/// let mut csprng = OsRng;
+/// let mut csprng = rng();
 /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 ///
@@ -62,12 +62,12 @@ impl PossiblyAuthorisedEntry {
     /// Checks whether `self.authorisation_token` [authorises](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`. If so, converts self into an [`AuthorisedEntry`], otherwise returns `Err(self)`.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -118,12 +118,12 @@ impl PossiblyAuthorisedEntry {
     /// Converts self into an [`AuthorisedEntry`], without checking if `self.authorisation_token` [authorise](https://willowprotocol.org/specs/data-model/index.html#is_authorised_write) `self.entry`.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -201,12 +201,12 @@ impl Entrylike for PossiblyAuthorisedEntry {
 /// There are two typical scenarios for creating these: authorising an [`Entry`] yourself (via [`Entry::into_authorised_entry`] or [`crate::entry::EntrylikeExt::authorise`]), or receiving and verifying an untrusted authorisation token ([`PossiblyAuthorisedEntry::into_authorised_entry`]).
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 /// use willow25::authorisation::PossiblyAuthorisedEntry;
 ///
 /// # #[cfg(feature = "dev")] {
-/// let mut csprng = OsRng;
+/// let mut csprng = rng();
 /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 ///

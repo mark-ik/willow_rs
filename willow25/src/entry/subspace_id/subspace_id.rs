@@ -34,10 +34,10 @@ pub const SUBSPACE_ID_WIDTH: usize = 32;
 /// You will typically obtain a subspace id either by [randomly generating a key pair](super::randomly_generate_subspace), by cloning an existing subspace id, or by creating it from raw bytes via [`SubspaceId::from_bytes`]. See the [Willow25 specification](https://willowprotocol.org/specs/willow25/index.html#willow25_crypto) if you want to work with raw bytes — while every `[u8; 32]` can be converted into a [`SubspaceId`], some of these do not correspond to canonic public key encodings and thus always fail signature verification.
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 ///
-/// let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+/// let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 /// let (_subspace_id, _secret) = randomly_generate_subspace(&mut csprng);
 ///
 /// let subspace_id2 = SubspaceId::from_bytes(&[17; SUBSPACE_ID_WIDTH]);

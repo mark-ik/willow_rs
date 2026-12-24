@@ -19,12 +19,12 @@ use crate::prelude::*;
 /// Authorising an entry of your own:
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 /// use willow25::authorisation::raw::*;
 ///
 /// # #[cfg(feature = "dev")] {
-/// let mut csprng = OsRng;
+/// let mut csprng = rng();
 /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 ///
@@ -50,12 +50,12 @@ use crate::prelude::*;
 /// Verifying an untrusted entry, creating the authorisation token from raw parts, which fails if those parts are invalid:
 ///
 /// ```
-/// use rand::rngs::OsRng;
+/// use rand::rng;
 /// use willow25::prelude::*;
 /// use willow25::authorisation::raw::*;
 ///
 /// # #[cfg(feature = "dev")] {
-/// let mut csprng = OsRng;
+/// let mut csprng = rng();
 /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 ///
@@ -100,12 +100,12 @@ impl AuthorisationToken {
     /// Manually creates a new [`AuthorisationToken`] from a write capability and a signature (as opposed to using [`AuthorisationToken::new_for_entry`](AuthorisationToken::new_for_entry) to create the correct signature yourself).
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -157,12 +157,12 @@ impl AuthorisationToken {
     /// Returns an error if the capability does not grant write access to the entry being authorised, or if the secret key does not correspond to the receiver of the write capability.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///
@@ -214,12 +214,12 @@ impl AuthorisationToken {
     /// Return `true` iff `self` is a valid authorisation token for the given entry.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::raw::*;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///

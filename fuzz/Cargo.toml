@@ -280,22 +280,8 @@ test = false
 [[bin]]
 bench = false
 doc = false
-name = "store_equiv"
-path = "fuzz_targets/store/equiv.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
 name = "store_split_memory"
 path = "fuzz_targets/store/split_memory.rs"
-test = false
-
-[[bin]]
-bench = false
-doc = false
-name = "store_split_persistent"
-path = "fuzz_targets/store/split_persistent.rs"
 test = false
 
 [[bin]]
@@ -305,17 +291,10 @@ name = "store_summary_memory"
 path = "fuzz_targets/store/summary_memory.rs"
 test = false
 
-[[bin]]
-bench = false
-doc = false
-name = "store_summary_persistent"
-path = "fuzz_targets/store/summary_persistent.rs"
-test = false
-
 [dependencies]
 arbitrary = { version = "1.0.2", features = ["derive"] }
 bab_rs = "0.8.0"
-ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
 libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
 order_theory = { version = "0.1.6", features = ["dev"] }
 pollster = "0.4.0"

@@ -171,12 +171,12 @@ impl Entry {
     /// Turns `self` into an [`AuthorisedEntry`] by creating an authorisation token for it.
     ///
     /// ```
-    /// use rand::rngs::OsRng;
+    /// use rand::rng;
     /// use willow25::prelude::*;
     /// use willow25::authorisation::PossiblyAuthorisedEntry;
     ///
     /// # #[cfg(feature = "dev")] {
-    /// let mut csprng = OsRng;
+    /// let mut csprng = rng();
     /// let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
     /// let namespace_id = NamespaceId::from_bytes(&[17; 32]);
     ///

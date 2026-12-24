@@ -9,10 +9,10 @@
 //! Access control is rooted in cryptography, more specifically, in a [digital signature scheme](https://en.wikipedia.org/wiki/Digital_signature). You prove your identity by possessing a secret key (of type [`SubspaceSecret`](crate::prelude::SubspaceSecret)). You can generate a new random secret with the [`entry::randomly_generate_subspace`](crate::entry::randomly_generate_subspace) function.
 //!
 //! ```
-//! use rand::rngs::OsRng;
+//! use rand::rng;
 //! use willow25::prelude::*;
 //!
-//! let mut csprng = OsRng; // cryptographically secure pseudo-random number generator
+//! let mut csprng = rng(); // cryptographically secure pseudo-random number generator
 //!
 //! // Generate a new keypair, which roughly corresponds to a new user identity.
 //! let (_subspace_id, _secret) = randomly_generate_subspace(&mut csprng);
@@ -25,11 +25,11 @@
 //! You can create fresh write-capabilities with the [`WriteCapability::new_communal`] and [`WriteCapability::new_owned`] methods, or you can delegate an existing write capability via [`WriteCapability::delegate`]. When delegating, you can change the *receiver*, allowing you to give other people access to your data. You can also restrict the granted area when delegating.
 //!
 //! ```
-//! use rand::rngs::OsRng;
+//! use rand::rng;
 //! use willow25::{prelude::*, authorisation::*};
 //!
 //! # #[cfg(feature = "dev")] {
-//! let mut csprng = OsRng;
+//! let mut csprng = rng();
 //! let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 //! let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 //! let new_receiver = SubspaceId::from_bytes(&[18; 32]);
@@ -56,12 +56,12 @@
 //! Once you have a write capability and the secret key corresponding to its receiver, you can easily create [`AuthorisedEntries`](AuthorisedEntry) via [`Entry::into_authorised_entry`](crate::prelude::Entry::into_authorised_entry). Unlike regular [`Entries`](crate::prelude::Entry), [`AuthorisedEntries`](AuthorisedEntry) contain cryptographic proof of their authenticity — they are the only entries that will be accepted by other peers.
 //!
 //! ```
-//! use rand::rngs::OsRng;
+//! use rand::rng;
 //! use willow25::prelude::*;
 //! use willow25::authorisation::PossiblyAuthorisedEntry;
 //!
 //! # #[cfg(feature = "dev")] {
-//! let mut csprng = OsRng;
+//! let mut csprng = rng();
 //! let (subspace_id, secret) = randomly_generate_subspace(&mut csprng);
 //! let namespace_id = NamespaceId::from_bytes(&[17; 32]);
 //!
